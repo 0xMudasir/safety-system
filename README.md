@@ -151,9 +151,13 @@ git clone https://github.com/0xMudasir/safety-system.git
 cd safety-system
 git config core.hooksPath .githooks       # once per clone: turn on the commit message check
 
+# development services: PostgreSQL 18 + coturn (after step S2)
+cd infra && cp .env.example .env          # replace every change-me value; never commit .env
+docker compose up -d --wait               # PostgreSQL on 127.0.0.1:5433, TURN on port 3478
+cd ..
+
 # backend (after step B1)
-cd infra && docker compose up -d          # PostgreSQL 18 + coturn for development
-cd ../backend && cp .env.example .env     # fill in local values; never commit .env
+cd backend && cp .env.example .env        # fill in local values; never commit .env
 npm install && npm run migrate && npm run dev
 
 # mobile (after step F1)

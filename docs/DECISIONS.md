@@ -149,7 +149,7 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - Date: 2026-12-02 · Step: S1 · Decided by: team
 - Decision: **GitHub**, one private repository under the developer's personal account; teammates join as collaborators. **GitHub Actions** (`.github/workflows/ci.yml`) runs on every pull request to `main` and every push to `main`: repository checks always, then lint and tests for each app once it exists (backend from B1, mobile from F1, admin from A1).
 - Reason: Free private repositories and CI minutes; the GitHub CLI is already installed on the development PC.
-- Note: GitHub Free cannot enforce branch protection on a private repository (it needs GitHub Pro, which is free with the GitHub Student Developer Pack). Until it is turned on, the team rule is: changes reach `main` only through a pull request with green CI and one teammate's review (SRS 5.5 CI/CD step 1).
+- Workflow (one active developer, so no second reviewer): each step is built on its own branch and reaches `main` through a pull request, merged by the developer after reviewing the diff and seeing CI green (SRS 5.5 CI/CD step 1, "merged only after review"). GitHub Free cannot enforce this on a private repository (branch protection needs GitHub Pro, free with the GitHub Student Developer Pack), so it is followed by discipline.
 - SRS impact: 5.5 CI/CD (name GitHub and GitHub Actions).
 
 ### D-007 · Repository conventions and how they are checked

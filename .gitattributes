@@ -1,0 +1,7 @@
+# Text files use LF in the repository and in every checkout, on Windows, macOS and Linux,
+# so the shell scripts (Git hook, CI) and generated files behave the same for every teammate.
+* text=auto eol=lf
+
+# Windows scripts (for example the Gradle wrapper) keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf

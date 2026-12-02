@@ -1,0 +1,52 @@
+# Files Git must never track. CI fails if a tracked file matches any rule here
+# (.github/workflows/ci.yml → "No ignored files are tracked").
+
+# --- Secrets and local configuration (CLAUDE.md §5: never commit) ---
+.env
+.env.*
+!.env.example
+**/env/*.json
+!**/env/*.example.json
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+
+# --- Signing keys and certificates ---
+*.jks
+*.keystore
+key.properties
+*.p8
+*.p12
+*.pem
+*.mobileprovision
+
+# --- Node.js (backend, admin) ---
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# --- Flutter and Dart (mobile) ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+build/
+.gradle/
+local.properties
+Pods/
+.symlinks/
+xcuserdata/
+DerivedData/
+
+# --- Editors and operating systems ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,33 @@
+#!/bin/sh
+# Checks the first line of a commit message against the team convention
+# (docs/DEVELOPMENT_PLAN.md, Definition of Done item 7):
+#
+#   <type>(<optional scope>): <description> [<step ID>]
+#   e.g.  feat(backend): accept trusted contact invite [B5]
+#
+# Runs as a local Git hook after `git config core.hooksPath .githooks`,
+# and in CI for every commit of a pull request (.github/workflows/ci.yml).
+# Usage: commit-msg <file containing the message>
+
+message_file="$1"
+
+subject=$(tr -d '\r' < "$message_file" | grep -v '^#' | grep -v '^[[:space:]]*$' | head -n 1)
+
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+step_id='[A-Z][0-9]{1,2}'
+convention="^($types)(\([a-z0-9-]+\))?!?: .+ \[$step_id(, $step_id)*\]$"
+git_generated='^(Merge|Revert) '
+
+if printf '%s\n' "$subject" | grep -Eq "$convention|$git_generated"; then
+  exit 0
+fi
+
+cat >&2 <<EOF
+Commit message does not follow the team convention:
+  "$subject"
+
+Expected: <type>(<optional scope>): <description> [<step ID>]
+Example:  feat(backend): accept trusted contact invite [B5]
+Types:    ${types}
+EOF
+exit 1

@@ -1,0 +1,183 @@
+# AI-Enabled Intelligent Personal Safety & Threat Detection System
+
+Final Year Project (FYP2 → FYP3), BS Software Engineering, Air University Islamabad.
+
+A mobile personal safety system for **Android and iOS**. It helps a person (the *safety user*) get help from people they trust (*trusted contacts*) before, during and after an unsafe situation. Critical safety functions run **on the phone and keep working without internet**. A backend handles alerts, sync and voice setup, and a web **admin dashboard** lets administrators run the system without seeing anyone's personal safety data.
+
+> **Status:** development starting. Progress is tracked in [`CLAUDE.md`](CLAUDE.md) and the full plan in [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md).
+
+---
+
+## The problem and the idea
+
+Most safety apps depend on the user noticing the danger and pressing SOS, and many stop working without internet. This system:
+
+- gives the user **several ways to call for help**: press-and-hold SOS, a hardware button pattern, and a discreet action;
+- **notices problems itself** during a journey (route deviation, delay, unusual risk) and first asks *"Are you safe?"*. If the user can't answer, it escalates automatically;
+- **reaches contacts even offline**: push alerts when the phone has internet, SMS with a map link when it doesn't;
+- keeps the user's **location and routines on the phone** by default. Location is shared only during an emergency, and only with contacts the user chose.
+
+---
+
+## System at a glance
+
+```
+                 Firebase Authentication · Firebase Cloud Messaging · Mapbox
+                          ▲                     ▲                 ▲
+                          │                     │                 │
+┌──────────────────────────────┐  HTTPS / WSS  ┌──────────────────────────────────┐   HTTPS   ┌────────────────────┐
+│ Mobile app (Flutter)         │◄────────────► │ Linux VM (Docker)                │◄──────────│ Admin dashboard    │
+│ Android + iOS                │               │  Nginx → Backend (Node.js 24,    │           │ React + Vite + TS  │
+│ M1–M8 · encrypted local DB   │◄── WebRTC ───►│  Express 5, Socket.IO 4)         │           └────────────────────┘
+│ offline queue · on-device    │   via TURN    │  PostgreSQL 18 · coturn (TURN)   │
+│ risk detection               │               └──────────────────────────────────┘
+└──────────────┬───────────────┘
+               │ SMS when there is no internet
+               ▼
+        Trusted contacts' phones
+```
+
+| Subsystem | Technology | Role |
+|---|---|---|
+| Mobile application | Flutter (Dart); drift with SQLCipher | Every user-facing feature, risk detection on the phone, journey monitoring, SMS fallback, encrypted local storage, sync queue |
+| Backend services | Node.js 24 LTS, Express 5, TypeScript, Socket.IO 4 | Verifies sign-in tokens, sync endpoints, push alerts through FCM, voice signaling, admin API, security logging |
+| Server database | PostgreSQL 18 | Synced user, contact, journey, incident and alert data; reachable only by the backend |
+| TURN server | coturn | Relays SOS voice when phones can't connect directly |
+| Reverse proxy | Nginx | HTTPS, serves the admin dashboard, forwards API and Socket.IO traffic |
+| Admin dashboard | React, Vite, TypeScript | Account management, system health, alert totals, security logs, default settings |
+
+**Architecture style:** client-server, **offline-first**, modular, layered and event-driven (SRS Section 4.2, ADR-1 to ADR-15).
+
+---
+
+## The eight modules
+
+| Module | What it does |
+|---|---|
+| **M1** Emergency Activation | Manual SOS (hold 2 s), hardware trigger, discreet activation, safety check, escalation, "I'm safe" |
+| **M2** Context-Aware Risk Detection | Rule-based risk scoring plus on-device learning of the user's normal patterns, during journeys |
+| **M3** Smart Journey Monitoring | Driving route at start, location tracking, route deviation, ETA, delay detection, offline monitoring |
+| **M4** Emergency Communication | Push alerts, SMS fallback, location sharing, retry, per-contact alert status |
+| **M5** Instant SOS Voice | In-app push-to-talk voice over WebRTC; authorized contacts join automatically |
+| **M6** Evidence Capture and Security | Incident location and typed details, sync, per-incident sharing, restore on a new phone |
+| **M7** System Reliability | Connectivity detection, offline queue, retry, low-battery handling, recovery, status |
+| **M8** Privacy and Consent | Sign-in, mandatory onboarding permissions, trusted contacts, preferences, consent, profile backup |
+
+---
+
+## Technology stack (finalized: do not change without team approval)
+
+| # | Item | Choice |
+|---|---|---|
+| 1 | Mobile framework | Flutter (Dart), one codebase for Android and iOS |
+| 2 | On-device database | drift with SQLCipher (via the `sqlite3` package's SQLCipher source) |
+| 3 | Backend | Node.js 24 LTS + Express 5, TypeScript |
+| 4 | Server database | PostgreSQL 18 |
+| 5 | Authentication | Firebase Authentication (email + password; admin role via custom claims) |
+| 6 | Real-time signaling | Socket.IO 4 |
+| 7 | Voice | flutter_webrtc + coturn |
+| 8 | Push notifications | Firebase Cloud Messaging (HTTP v1 via firebase-admin) |
+| 9 | SMS fallback | On-device SMS (no SMS gateway) |
+| 10 | Maps and routing | Mapbox (Maps SDK for Flutter, Directions API, driving profile only) |
+| 11 | Hosting | Single Linux VM with Docker |
+| 12 | Build environment | VS Code for coding; Android SDK and emulators from Android Studio; Codemagic for iOS builds |
+| 13 | Admin dashboard | React + Vite + TypeScript |
+| 14 | Reverse proxy | Nginx |
+
+Platforms: Android 10 (API 29) to Android 16 (API 36) as primary, iOS 15 and later. Admin dashboard: current desktop Chrome, Edge, Firefox and Safari. Languages: the mobile app is in English and Urdu (right-to-left); the admin dashboard is English only.
+
+---
+
+## Repository structure
+
+```
+safety-system/
+├── CLAUDE.md                 ← progress tracker and rules for Claude Code (read first)
+├── README.md                 ← this file
+├── docs/
+│   ├── DEVELOPMENT_PLAN.md   ← every step, its acceptance criteria and the 60 % checkpoint
+│   ├── DECISIONS.md          ← decisions made during development + SRS sections still to complete
+│   ├── SESSION_LOG.md        ← older session notes moved out of CLAUDE.md
+│   └── srs/SRS.md            ← searchable copy of the SRS & SDS (Word file is the master)
+├── backend/                  ← Node.js 24 + Express 5 + TypeScript API, Socket.IO signaling
+├── mobile/                   ← Flutter app (Android + iOS)
+├── admin/                    ← React + Vite + TypeScript admin dashboard
+├── infra/                    ← Docker Compose, Nginx and coturn configuration, deploy scripts
+├── .github/workflows/ci.yml  ← GitHub Actions: lint and tests on every pull request
+└── .githooks/commit-msg      ← commit message check (local hook and CI)
+```
+
+---
+
+## How development is organized
+
+1. **Backend first, completely**: all 35 REST endpoints (API-01 to API-35), Socket.IO voice signaling, push alerts, admin API, scheduled jobs, tests and API documentation.
+2. **Then the mobile app**: the foundation, then the major modules one by one, with the UI built from the finalized Figma design.
+3. **60 % checkpoint**: the complete backend plus **three major frontend modules** working end to end, exactly as they will work in the finished app (see below).
+4. **Then the rest**: remaining modules, the admin dashboard, deployment and final testing.
+
+Every step has acceptance criteria and must pass lint and tests before it is marked done.
+
+---
+
+## Major modules chosen for the 60 % checkpoint
+
+Sign-in is not a major module, so it doesn't count. The checkpoint shows these three, built completely:
+
+| Module | Why it was chosen |
+|---|---|
+| **M1 Emergency Activation** | It is the purpose of the whole system: every other module exists to support an emergency. It covers SOS (press and hold for 2 s), the safety check with its countdown, automatic escalation when the user can't answer, and ending the emergency with "I'm safe". |
+| **M4 Emergency Communication** | An SOS only helps if it reaches someone. This module shows the system's key differentiator: **push alerts with internet, SMS with a Google Maps link without it**, retries, and the delivery status of every alert. It also exercises most of the backend (alerts, FCM, incidents, the trusted contact's emergency screen). |
+| **M3 Smart Journey Monitoring** | It shows the "smart", proactive side: the system notices a **route deviation or delay by itself** and starts a safety check. Monitoring keeps working **offline** once the route is stored. It also demonstrates Mapbox integration and journey sync. |
+
+Together they form one complete story for the demo: *start a journey → go off route → no answer to the safety check → contacts get a push alert or SMS with your location → "I'm safe" tells them you're fine.*
+
+**Supporting pieces built only as far as these three need them:** sign-in and onboarding permissions (M8), trusted contacts with invites (M8), the incident record created by an SOS (M6), and the offline queue and connectivity detection (M7).
+
+**Why not the others yet:**
+- **M2 Risk Detection** needs real journey data from M3 to learn from, so it comes right after the checkpoint.
+- **M5 SOS Voice** depends on a deployed TURN server and two live apps, which adds infrastructure risk to a demo.
+- **M6, M7 and M8** are only partly needed for the checkpoint, and their remaining screens are lower-risk.
+
+---
+
+## Getting started (filled in as steps are completed)
+
+Prerequisites: Git, Node.js 24 LTS, Docker Desktop, Flutter SDK (stable), Android Studio (Android SDK and an emulator), and VS Code with the extensions it recommends from `.vscode/extensions.json`.
+
+```bash
+# once per clone: turn on the commit message check
+git config core.hooksPath .githooks
+
+# backend (after step B1)
+cd infra && docker compose up -d          # PostgreSQL 18 + coturn for development
+cd ../backend && cp .env.example .env     # fill in local values; never commit .env
+npm install && npm run migrate && npm run dev
+
+# mobile (after step F1)
+cd mobile && cp env/dev.example.json env/dev.json
+flutter pub get
+flutter run --dart-define-from-file=env/dev.json
+```
+
+Accounts the team needs (Firebase, Mapbox, Apple Developer, Codemagic, a cloud VM) are listed in `docs/DEVELOPMENT_PLAN.md`, with the step at which each one is needed.
+
+---
+
+## Security
+
+- No secret, key or password is ever committed. Each app has an `.env.example` (or `env/*.example.json`) with placeholder values only.
+- The phone's database is encrypted (SQLCipher) and its key is kept in secure storage (Android Keystore / iOS Keychain).
+- The backend verifies a Firebase ID token on every protected request and checks the admin claim on admin routes.
+- Logs never contain locations, incident text, passwords, tokens or passphrases (SEC-8).
+
+---
+
+## Documentation
+
+| File | Purpose |
+|---|---|
+| [`CLAUDE.md`](CLAUDE.md) | Rules, current progress and the next step, for each Claude Code session |
+| [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) | Full step-by-step plan, accounts needed, checkpoint definition |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Every decision taken during development, and the SRS sections to complete afterwards |
+| [`docs/srs/SRS.md`](docs/srs/SRS.md) | Searchable copy of the SRS & SDS |

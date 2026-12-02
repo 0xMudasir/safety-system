@@ -1,0 +1,198 @@
+# Decisions Log
+
+This file records every decision made during development, so the team can explain each one in the viva and finish the pending SRS sections afterwards.
+
+**How Claude Code uses this file**
+
+1. Before a step that needs a decision, check Sections A and B.
+2. If the item is still **Proposed** or **Open**, STOP and ask the team. Never pick a value silently.
+3. When the team answers, update the item's status here and add an entry to Section C.
+4. If the decision changes or completes any SRS text, add it to Section D.
+
+Status values: **Proposed** (developer suggestion, waiting for the team) · **Open** (the team must choose) · **Confirmed** (the team agreed) · **Replaced** (the team chose something else; the new choice is written next to it).
+
+---
+
+## A. Proposed choices to confirm before coding (step S3)
+
+The SRS fixes the stack and pins the main packages in **5.2** (baseline checked on 20 Oct 2026; "exact versions are pinned when development starts"). The items below are **not** in the SRS and need the team's yes or no. Each one was picked to stay simple and easy to defend in the viva.
+
+### A1. Package versions
+
+| ID | Proposal | Status |
+|---|---|---|
+| A1.1 | Start from the SRS 5.2 versions: firebase_auth 7.0.0, firebase_core 5.0.0, firebase_messaging 17.0.0, Firebase JS SDK 13.0.0, firebase-admin 14.5.0, mapbox_maps_flutter 3.33.0, flutter_webrtc 1.6.2+hotfix.4, socket.io 4.8.4, socket_io_client 3.1.6, drift 2.35.2, sqlite3 3.7.1 (SQLCipher source). At S1, check each for a newer patch release. Pin the exact versions used and update SRS 5.2 if any changed. **S1 check (2 Dec 2026), latest releases:** newer **patch** only: firebase-admin 14.5.1, drift 2.35.4. Newer **minor**: Firebase JS SDK 13.4.0, firebase_auth 7.1.0, firebase_core 5.2.0, firebase_messaging 17.1.0, mapbox_maps_flutter 3.36.0, flutter_webrtc 1.7.0, sqlite3 3.9.2. Unchanged: socket.io 4.8.4, socket_io_client 3.1.6. **Team to decide at S3:** take the two patches only (suggested), or the minors too. Versions are pinned when installed (B1, F1). | Proposed |
+
+### A2. Backend libraries (Node.js 24 + Express 5 + TypeScript)
+
+| ID | Purpose | Proposal | Why | Status |
+|---|---|---|---|---|
+| A2.1 | Database access | `pg` (node-postgres) with plain parameterized SQL in repository classes | No ORM to learn or explain; full control of the SQL schema from 4.4 | Proposed |
+| A2.2 | Migrations | `node-pg-migrate` | Plain SQL migrations with up and down steps | Proposed |
+| A2.3 | Request validation and API docs | `zod` schemas, with the OpenAPI document generated from them (`@asteasolutions/zod-to-openapi`) | One source for validation and docs, so they can't drift apart (MNT-3) | Proposed |
+| A2.4 | Logging | `pino` | Structured logs with levels; fields can be redacted (SEC-8) | Proposed |
+| A2.5 | HTTP hardening | `helmet` and `cors` (dashboard origin only) | Standard security headers | Proposed |
+| A2.6 | Scheduled jobs | `node-cron`, inside the backend service | Health checks every 5 min (AVL-1) and daily log deletion (90 days), with no extra container | Proposed |
+| A2.7 | Tests | Vitest + Supertest; a real PostgreSQL 18 in Docker for repository tests | Fast TypeScript tests; the database rules are tested for real | Proposed |
+| A2.8 | Code quality | ESLint (typescript-eslint, strict) + Prettier; TypeScript `strict: true` | Consistent, smell-free code | Proposed |
+
+### A3. Mobile libraries (Flutter)
+
+Platform plugins are added to SRS 5.2 once confirmed (5.2 note: *"If the team picks a Flutter plugin for any of these during development, it is added to this table then."*).
+
+| ID | Purpose | Proposal | Why | Status |
+|---|---|---|---|---|
+| A3.1 | State management and dependency injection | `flutter_riverpod` | One library for both; easy to test with overrides | Proposed |
+| A3.2 | Navigation | `go_router` | Declarative routes, redirects for sign-in, onboarding and App blocked | Proposed |
+| A3.3 | HTTP client | `dio` | Interceptors for the ID token and error mapping | Proposed |
+| A3.4 | Secure key storage | `flutter_secure_storage` | Database key in Android Keystore / iOS Keychain | Proposed |
+| A3.5 | Connectivity | `connectivity_plus` | Connection status (FR-42, FR-49) | Proposed |
+| A3.6 | Location | `geolocator` | Foreground and background location | Proposed |
+| A3.7 | Permissions | `permission_handler` (Kotlin code only for the two Android settings it doesn't cover) | Onboarding checks (FR-50, FR-55) | Proposed |
+| A3.8 | Battery | `battery_plus` | Low-battery level (FR-46) | Proposed |
+| A3.9 | Picking a phone contact | `flutter_contacts` | Add contact (FR-52) | Proposed |
+| A3.10 | Local notifications | `flutter_local_notifications` | Showing pushes in the foreground; the safety check over the lock screen | Proposed |
+| A3.11 | IDs | `uuid` | IDs generated on the phone for idempotent sync | Proposed |
+| A3.12 | Localization | `flutter_localizations` + `intl` (ARB files) | English and Urdu, right-to-left (UI-6) | Proposed |
+| A3.13 | Background journey service | Decided at **J3** after a short test of two options: `geolocator`'s Android foreground notification, or a small Kotlin foreground service | ADR-13 needs an ongoing notification while a journey runs | Open (J3) |
+| A3.14 | Tests and lint | `flutter_test`, `mocktail`, `integration_test`; `flutter_lints` plus stricter rules | Standard Flutter tooling | Proposed |
+
+### A4. Admin dashboard libraries (React + Vite + TypeScript)
+
+| ID | Purpose | Proposal | Status |
+|---|---|---|---|
+| A4.1 | Routing | `react-router` | Proposed |
+| A4.2 | Tests | Vitest + React Testing Library | Proposed |
+| A4.3 | UI components | Decided at A1 together with B-5 (admin screen designs) | Open (A1) |
+
+### A5. System default values and limits
+
+The SRS (BR-2, FR-51, 4.4 SystemDefaults) says these values have **system defaults** that users can change and admins can set, but it gives a number only for the low-battery level (**15 %**, FR-46). The rest need the team's decision.
+
+| ID | Setting | Proposed default | Proposed allowed range | Note | Status |
+|---|---|---|---|---|---|
+| A5.1 | Safety check response time | 60 s | 15–300 s | Countdown on the safety check (FR-5, FR-6) | Proposed |
+| A5.2 | Route deviation threshold | 100 m | 50–1000 m | 100 m is also the example used in the SRS's UT-04 | Proposed |
+| A5.3 | Journey delay threshold | 10 min | 5–120 min | Beyond the expected arrival time (FR-18) | Proposed |
+| A5.4 | Low-battery level | **15 %** (from the SRS) | 5–50 % | FR-46 | Default Confirmed (SRS); range Proposed |
+| A5.5 | Deviation confirmation | 3 readings in a row beyond the threshold | — | FR-16: "a single reading beyond it shall not be identified as a deviation" | Proposed |
+| A5.6 | Location interval during a journey | 15 s | — | PER-2 requires ≤ 30 s | Proposed |
+| A5.7 | Location sharing interval during an emergency | 15 s | — | C5 | Proposed |
+| A5.8 | Retry waits (queue and alerts) | 5 s, doubling each time, maximum 5 min, no limit on attempts | — | FR-25, FR-45: retry until it succeeds | Proposed |
+| A5.9 | Hardware SOS pattern (Android) | Power button pressed **3 times within 3 seconds** | — | FR-2 says only "configured pattern, such as a power-button multi-press". 3 presses avoids Android's own 5-press Emergency SOS and the double-press camera shortcut. Android apps can only see the presses as screen on/off events. | Proposed |
+| A5.10 | Invite code | 8 characters, letters and digits without look-alikes (0/O, 1/I), single use, no expiry | — | FR-52, API-09; the SRS doesn't mention expiry, so none is added | Proposed |
+| A5.11 | TURN credential lifetime | 1 hour; the app asks for new ones when it reconnects | — | API-22 "short-lived" | Proposed |
+| A5.12 | Learned-profile backup encryption | PBKDF2-HMAC-SHA256 (600,000 iterations, random 16-byte salt) and AES-256-GCM, done on the phone with the `cryptography` package | — | FR-58, BR-19; the parameters go into SRS 5.1 | Proposed (confirm at R4) |
+
+---
+
+## B. Open decisions: Claude Code must ask the team at the step shown
+
+| ID | Decision needed | Blocks step | What the SRS says now | Options to offer | Status |
+|---|---|---|---|---|---|
+| B-1 | Which **discreet activation** action to build (FR-3) | E5 | FR-3 defines what it must do but not which action | The team names the action | Open |
+| B-2 | **Photo evidence** in incident details | I2 | FR-38 and UC-11: typed text only, no photos. Scope (Out of Scope) says "typed text and captured photos only". | (a) text only, as FR-38; (b) text plus photos from the phone gallery; (c) text plus camera photos. If (b) or (c), FR-38, the Evidence entity, API-13, storage and Out of Scope all change. | Open (deferred by the team on 22 Oct 2026) |
+| B-3 | **Destination search** on Start journey (SCR-10) | J1 | SCR-10 has "Destination search", but 5.2 lists only Mapbox Maps SDK and the Directions API | (a) add Mapbox's search/geocoding API (Mapbox stays the only map provider); (b) the user taps the destination on the map, with no search | Open |
+| B-4 | How "**failed sync requests**" is counted for admin statistics (API-31) | B11 | API-31 lists it but doesn't define it | (a) sync requests that reached the backend and failed (4xx or 5xx); simplest, no API change. (b) the app also reports how many operations are waiting in its queue, which needs a new field in `PUT /me`. | Open (developer suggests a) |
+| B-5 | **Admin dashboard screens**: no Figma designs exist | A1 | 5.4 summary mentions the admin dashboard UI; no admin FRs or use cases (left out on purpose) | (a) the team designs them in Figma first; (b) build a simple, consistent layout directly from the API list | Open |
+| B-6 | **Cloud provider**, **domain name** and **HTTPS certificate** source | D1 | "Cloud provider to be selected; region chosen by latency from Pakistan" (2.1, DEP-3, 4.2, 5.5) | Team chooses the provider and domain; certificate from Let's Encrypt (free, auto-renewing) is suggested | Open |
+| B-7 | **Git host** and **CI tool** | S1 | 5.5: tests run before each merge; no tool named | If GitHub, GitHub Actions runs lint and tests on each pull request | Decided (D-006): GitHub, private repo; GitHub Actions |
+| B-8 | **App ID / bundle ID** and the **app name** shown on the phone | F1 | Product name is the full title; the Figma may show a shorter name | Team chooses | Open |
+| B-9 | **Risk scoring** indicators, weights, threshold and the **learning method** (M2) | R1, R2 | FR-7 to FR-12, ADR-12 describe what, not the numbers | Developer prepares a short proposal at R1 for the team to approve; it feeds SRS 5.1 | Open (R1) |
+| B-10 | Figma file link | F2 | — | Team shares the final Figma file | Open (F2) |
+
+---
+
+## C. Decision log
+
+One entry per decision, newest at the bottom. Every entry says which SRS text it affects, so Section D stays complete.
+
+```
+### D-000 · <short title>
+- Date: YYYY-MM-DD · Step: <step ID> · Decided by: team / developer (confirmed by team)
+- Decision: <what was decided>
+- Reason: <one or two lines>
+- SRS impact: <section IDs, or "none">
+```
+
+### D-001 · Development environment
+- Date: 2026-12-02 · Step: — · Decided by: team
+- Decision: Code is written in **Visual Studio Code** by **Claude Code**. Android Studio stays installed only to provide the Android SDK and emulators (and to sign Android builds if needed). iOS builds use Codemagic, as before.
+- Reason: Team's instruction for the development phase.
+- SRS impact: 2.3 (build environment row) and 5.5 (Development environment: "Flutter app in Android Studio").
+
+### D-002 · Major modules for the 60 % checkpoint
+- Date: 2026-12-02 · Step: — · Decided by: developer; to be confirmed by the team at S3
+- Decision: **M1 Emergency Activation, M4 Emergency Communication, M3 Smart Journey Monitoring**, on top of the complete backend.
+- Reason: M1 is the core purpose; M4 makes the SOS reach someone and shows the push/SMS fallback; M3 shows proactive detection and offline monitoring. Together they form one end-to-end demo. M2 needs M3's journey data first; M5 depends on deployed TURN infrastructure. (Full reasoning in `README.md`.)
+- SRS impact: 4.7 Sprint Plan.
+
+### D-003 · Development order
+- Date: 2026-12-02 · Step: — · Decided by: team (backend first) and developer (module order)
+- Decision: Backend complete → mobile foundation → M1 → M4 → M3 → **checkpoint** → M6 → M2 → M5 → M7 completion, Settings and Language → admin dashboard → deployment → final testing.
+- Reason: Team's instruction to build the backend completely first; module order follows dependencies.
+- SRS impact: 4.7 Sprint Plan.
+
+### D-004 · Code architecture
+- Date: 2026-12-02 · Step: — · Decided by: developer; to be confirmed by the team at S3
+- Decision: Backend: a modular monolith with routes → controller → service → repository per feature, external services behind interfaces, one composition root. Mobile: feature-first clean architecture (data / domain / presentation), platform code behind interfaces in `core/platform`.
+- Reason: Matches the modular, layered architecture in SRS 4.2; each layer can be tested on its own; easy to explain in the viva.
+- SRS impact: 4.2 (can be mentioned under Architecture Style), 5.1.
+
+### D-005 · SRS snapshot for searching
+- Date: 2026-12-02 · Step: — · Decided by: developer
+- Decision: `docs/srs/SRS.md` is a Markdown copy of the 2 Dec 2026 Word file, so Claude Code can search requirements by ID instead of reading the whole document. The Word file stays the master copy.
+- Reason: Saves tokens and time in each session.
+- SRS impact: none.
+
+### D-006 · Git host and CI tool (answers B-7)
+- Date: 2026-12-02 · Step: S1 · Decided by: team
+- Decision: **GitHub**, one private repository under the developer's personal account; teammates join as collaborators. **GitHub Actions** (`.github/workflows/ci.yml`) runs on every pull request to `main` and every push to `main`: repository checks always, then lint and tests for each app once it exists (backend from B1, mobile from F1, admin from A1).
+- Reason: Free private repositories and CI minutes; the GitHub CLI is already installed on the development PC.
+- Note: GitHub Free cannot enforce branch protection on a private repository (it needs GitHub Pro, which is free with the GitHub Student Developer Pack). Until it is turned on, the team rule is: changes reach `main` only through a pull request with green CI and one teammate's review (SRS 5.5 CI/CD step 1).
+- SRS impact: 5.5 CI/CD (name GitHub and GitHub Actions).
+
+### D-007 · Repository conventions and how they are checked
+- Date: 2026-12-02 · Step: S1 · Decided by: developer; to be confirmed by the team at S3
+- Decision: Commit messages follow `<type>(<scope>): <description> [<step ID>]`. One shell script, `.githooks/commit-msg`, checks this both as a local Git hook (enabled once per clone with `git config core.hooksPath .githooks`) and in CI for every commit of a pull request. CI also fails if any tracked file matches `.gitignore`, which catches a secret added with `git add -f`. `.gitattributes` keeps LF line endings for every teammate; `.editorconfig` sets UTF-8, LF and 2-space indents (4 for Kotlin, Gradle, Java, Swift). `.vscode/extensions.json` also recommends the EditorConfig extension, because VS Code ignores `.editorconfig` without it.
+- Reason: No new dependency (commitlint or husky would need team confirmation, `CLAUDE.md` §3), and the same rule runs locally and in CI.
+- SRS impact: none.
+
+---
+
+## D. SRS sections to complete or correct after development
+
+The team asked to finish the pending SRS sections after development. This list says **what** is needed and **which step produces the input**. Step Q3 turns it into SRS-ready text.
+
+### D1. Sections still pending
+
+| SRS section | What's needed | Input comes from |
+|---|---|---|
+| **5.1 Algorithms** (says "Pending") | Algorithms for: safety check and escalation; deviation, ETA and delay detection; risk scoring and on-device learning; alert channel choice and retry; offline queue processing; profile backup encryption | E3, J4, R1, R2, C1, C4, F5, R4 (+ D-004) |
+| **5.2 External APIs/SDKs** | Pin the exact versions used; add confirmed plugins (Section A3); add Mapbox search if B-3 = (a) | S3, F1, J1 |
+| **5.4 Implemented User Interface** | Replace the Figma images with screenshots of the real app; add the admin dashboard screens (the 5.4 summary mentions them) | Q2, A1–A5 |
+| **5.5 Deployment** | Cloud provider, domain, certificate; name the Git host and CI tool in CI/CD (GitHub, GitHub Actions) | B-6, D1, D-006 |
+| **4.7 Risk Analysis and Sprint Plan** | Rewrite (see D2 items 9 and 10) from the real phases and dates | D-002, D-003, `CLAUDE.md` progress |
+| **6.1–6.6 Testing** and **Requirements Traceability Matrix** | Real test cases and measured results; RTM from test names (requirement IDs in test names) | J6, I4, R5, V4, P4, A5, Q1, Q2 |
+| **Admin FRs and use cases** | Left out on purpose earlier; write them from what is built | A1–A5, B-5 |
+| **FR-3 Discreet activation** | Name the action | B-1 |
+| **BR-2 / 4.4 default values** | State the confirmed default values (only 15 % is in the SRS now) | A5 |
+| **Figures** | Not in the 2 Dec Word file: Figure 4.1 box-and-line (drawn earlier, needs inserting in 4.2); Figure 4.2 deployment diagram (text refers to it, not drawn yet); the component diagram the Chapter 4 summary mentions | Team / later diagram session |
+
+### D2. Inconsistencies found in the 2 Dec 2026 SRS (fix during handoff)
+
+| # | Where | Problem | Fix |
+|---|---|---|---|
+| 1 | 1.2 Scope, Out of Scope | "incident details are typed text and captured photots only": conflicts with FR-38 and UC-11 (no photos), and has a typo | Depends on B-2 |
+| 2 | 1.3 Modules (M1), FR-5, UC-02 step 6 | Still say a safety check follows an SOS. The agreed rule: **SOS goes straight to the emergency**; safety checks come only from risk detection and journey anomalies (BR-1 already says this) | Remove the SOS → safety check wording |
+| 3 | FR-4 | "start the safety check (FR-5) or the emergency workflow, according to configuration" | Agreed behaviour: a high-risk condition always starts the safety check first (BR-1) |
+| 4 | Chapter 1 opening paragraph | Ends with a stray phrase: "...safety platform Implementation of children tracking system on Android mobile terminals" (reference [2]'s title pasted into the text) | Delete the phrase |
+| 5 | 1.1 Purpose | Says "Android-based" although the system targets Android and iOS; the second paragraph has repeated and jumbled sentences ("...the system.developers, and AI/system developers...", "System architects and designers..." twice); missing comma in "journey monitoring resilient" | Rewrite the paragraph |
+| 6 | UC-02 | Preconditions hold the Postconditions text; stray bold and periods in Postconditions ("queueing**.**.") | Fix preconditions and formatting |
+| 7 | SEC-8 measure | Lists "locations, incident details or passwords"; SED-18 and 4.6 also exclude tokens and passphrases | Align SEC-8 with SED-18 |
+| 8 | FR-52 | Typo "invzzzite" | "invite" |
+| 9 | 4.7 Risk table | Each risk is repeated across every column (R01 in every cell, and so on) | Rebuild the table |
+| 10 | 4.7 Sprint plan | Sprint 2 says "**FastAPI** setup" (the backend is Node.js + Express, ADR-4); Sprints 1–2 marked "Completed" and Sprint 3 "In progress" although no code existed on 2 Dec; Sprint 3 describes server-side GPS ingestion and stored location history (journey sync is summary only, FR-21) | Rewrite from D-003 and actual progress |
+| 11 | 6.1 Unit Testing | UT-01 to UT-10 show actual results and Pass/Fail before any code was written; they test server-side journey creation and location updates, "duplicate active journeys" and a "journey description" field, none of which are in the design; UT-04 sets "risk level high" on a deviation (BR-1 says a deviation starts a safety check); 6.6 totals come from these | Replace with real tests (Q1) |
+| 12 | 3.3 BR-19 | Priority cell empty | Fill in (team) |
+| 13 | 2.3 and 5.5 | Development environment says Flutter in Android Studio | Update per D-001 |

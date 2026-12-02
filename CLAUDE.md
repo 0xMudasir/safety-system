@@ -1,0 +1,262 @@
+# CLAUDE.md: read this first, every session
+
+You are building the **AI-Enabled Intelligent Personal Safety & Threat Detection System** (FYP, BSSE, Air University). This file is the single source of truth for **where the work stands**. It is kept short on purpose: **do not re-read the whole project to find your place.**
+
+---
+
+## 1. Session protocol (saves tokens)
+
+1. Read **this file only**. Go to **§9 Progress**: the **▶ NEXT STEP** line tells you what to do.
+2. Open `docs/DEVELOPMENT_PLAN.md` **only at that step's heading** (search for `### <ID>`, e.g. `### B4`). Do not read the other steps.
+3. Look up any requirement ID (FR-, BR-, UC-, API-, SED-, SEC-, PER-, SCR-...) with a search in `docs/srs/SRS.md`. **Never read the SRS file whole.**
+4. Check `docs/DECISIONS.md` Sections A and B for anything the step needs. **If it is Proposed or Open, stop and ask** (§6).
+5. Read only the source files the step touches. Use search and the code map in §8 instead of opening folders one by one.
+6. Build the step, then meet the **Definition of Done** (top of `docs/DEVELOPMENT_PLAN.md`): lint clean, tests passing, no hardcoding, decisions recorded.
+7. Before ending the session, update this file:
+   - tick the step;
+   - move **▶ NEXT STEP**;
+   - update the progress %;
+   - add a 2–3 line entry to §10 (keep only the latest 5; move older ones to `docs/SESSION_LOG.md`).
+8. Commit with a Conventional Commit message ending in the step ID, e.g. `feat(backend): add contacts module [B5]`.
+9. Tell the user: the step finished, the progress %, the next step, and anything they must provide.
+
+If a session ends halfway through a step, write **"IN PROGRESS: <what is done> / <what is left>"** under the step in §9, so the next session continues from there.
+
+---
+
+## 2. The project in one paragraph
+
+A mobile personal-safety app for **Android and iOS** (Flutter), with a backend (Node.js 24 + Express 5 + TypeScript, PostgreSQL 18, Socket.IO 4) and a web admin dashboard (React + Vite + TypeScript). The app works **offline-first**. SOS, safety checks, journey monitoring and SMS fallback run on the phone. The backend handles push alerts (FCM), sync, voice signaling (WebRTC through coturn) and admin functions. The app has eight modules, M1–M8 (see `README.md`). Requirements live in `docs/srs/SRS.md`. The **60 % checkpoint** is the complete backend plus **M1, M4 and M3** working end to end.
+
+---
+
+## 3. Locked technology stack: never change without asking the team
+
+| Area | Choice |
+|---|---|
+| Mobile app | Flutter (Dart); Android 10–16 (API 29–36), iOS 15+ |
+| On-device database | drift + SQLCipher (`sqlite3` package with `source: sqlcipher`) |
+| Backend | Node.js 24 LTS + Express 5, TypeScript: **one service** with REST API, Socket.IO signaling and admin API |
+| Server database | PostgreSQL 18 |
+| Auth | Firebase Authentication: email + password, email verification; admin role = Firebase custom claim |
+| Push | Firebase Cloud Messaging (firebase-admin on the server) |
+| Voice | flutter_webrtc + coturn (TURN), signaling over Socket.IO 4 |
+| SMS fallback | On-device SMS (no SMS gateway) |
+| Maps | Mapbox Maps SDK for Flutter + Directions API, **driving profile only** |
+| Admin dashboard | React + Vite + TypeScript, English only |
+| Hosting | Single Linux VM, Docker Compose: Nginx, backend, PostgreSQL, coturn |
+| Tools | VS Code + Claude Code; Android SDK and emulators via Android Studio; Codemagic for iOS builds |
+
+**Package versions:** start from SRS 5.2 (see DECISIONS A1.1). **No new dependency** unless it is listed in DECISIONS Section A as Confirmed; otherwise ask.
+
+---
+
+## 4. Agreed behaviour that overrides older SRS text
+
+Where the SRS text differs, **these win**. The SRS will be corrected afterwards (DECISIONS Section D2).
+
+1. **SOS (manual, hardware, discreet) goes straight to the emergency.** There is no safety check first. Safety checks come **only** from risk detection and journey anomalies (BR-1).
+2. **A high-risk condition always starts a safety check first**, never the emergency directly (FR-4 wording is to be fixed).
+3. **Manual SOS = press and hold for 2 seconds.**
+4. **Ending an emergency:** "I'm safe" → confirm → `endedAt` set once → contacts selected for SOS sharing are told the user is safe (push through the backend, or SMS when offline). Cancel keeps the emergency active.
+5. **Safety check outcomes:** safe, help requested, no response (no response → escalate). Stored as a RiskEvent with reason `risk_threshold` / `route_deviation` / `journey_delay`.
+6. **Journey sync is summary only** (destination, start and end times, status, safety-check outcomes). The **location trail stays on the phone** and is deleted 30 days after the journey ends.
+7. **Incident details are typed text only** until DECISIONS B-2 is answered.
+8. **Trusted contacts** must install the app, sign in and accept an SMS invite; a contact is active only after accepting. Alerts go only to active contacts with SOS sharing on.
+9. **Learned profile** stays on the phone. The optional backup is encrypted **on the phone** with the user's passphrase; the server never sees the passphrase or key (FR-58, BR-19).
+10. **Admins never see** locations, journeys, incident text, contact details, voice or full phone numbers (last 4 digits only). Every admin action is logged.
+11. **Account deletion is admin-only**; there is no data export. *Development note (not in the SRS):* when the backend reports that the account no longer exists, the app clears its local database.
+12. **Logs:** ERROR/WARN/INFO only; never locations, incident text, passwords, tokens or passphrases. Security and admin logs are deleted after 90 days. SecurityLog types: `invalid_token`, `unauthorized_request`.
+13. **Formats:** phone numbers E.164; timestamps ISO 8601 UTC; distances in metres; times in seconds or minutes; battery in %.
+14. **API conventions (SRS 5.3):** base `/api/v1`; JSON; errors `{ "error": { "code", "message" } }` with codes `VALIDATION_FAILED`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR`. Sync uses **PUT with IDs generated on the phone** (idempotent, BR-13).
+15. **Colours:** white base; jet black accent; **red only** for SOS, Hold to talk and "I need help"; **green only** for "I'm safe".
+16. **Languages:** app in English and Urdu (RTL); SMS text in the user's language; admin dashboard in English.
+
+---
+
+## 5. Engineering rules (we present this code; it must be clean)
+
+**Architecture**
+- **Backend:** each feature module follows `routes → controller → service → repository`, with `schemas` for validation.
+  - Services hold the business rules.
+  - Repositories hold the SQL.
+  - Controllers only translate HTTP.
+  - External services (Firebase, FCM, TURN, clock, ID generator) sit behind interfaces in `src/integrations/` and are injected through `src/container.ts`.
+  - A module never imports another module's repository; it calls that module's service.
+- **Mobile:** feature-first clean architecture: `data / domain / presentation` per feature, shared code in `lib/core/`.
+  - Widgets contain no business logic.
+  - Kotlin and Swift code is reached only through interfaces in `lib/core/platform/`.
+- **SOLID**, small single-purpose functions, composition over inheritance, dependency injection everywhere.
+
+**No hardcoding**
+- **Secrets** only in environment variables (`.env`, never committed). Each app keeps an example file with placeholders.
+- **URLs, ports, keys:** read from config (`backend/src/config`, `mobile/env/*.json` via `--dart-define-from-file`, `admin` `VITE_*`). Config is validated at start-up, and the app fails fast on a missing value.
+- **Thresholds and defaults:** come from user preferences or `system_defaults`, never from literals in logic. Fixed technical constants go in one named constants file per app, with a comment citing the SRS ID.
+- **User-facing text:** only from the localization files (mobile) or one strings module (admin).
+- **Colours, spacing, typography:** only from theme tokens.
+- **No magic numbers or strings:** use enums or constants for statuses, event names, error codes and routes.
+
+**Code quality**
+- TypeScript `strict`; Dart null-safety with strict analysis; **zero lint warnings**.
+- Clear names (no abbreviations except the SRS's own IDs). No dead code, no commented-out code, no `console.log`/`print`.
+- Errors are typed and handled at the boundary; never swallow an error silently.
+- SQL is **parameterized only**; validate every request body, parameter and query.
+- Each **TODO** must carry a step ID (`// TODO(J4): ...`).
+
+**Tests**
+- Every service and use case has unit tests. Every endpoint has success and error tests.
+- **Test names include the requirement ID**, e.g. `API-09 rejects an already-used invite (409)`. The traceability matrix is built from these.
+- Use fakes for Firebase, FCM, SMS and location; there are no real network calls in unit tests.
+
+**Scope**
+- Build **only what the SRS and this file describe**. No extra features, settings or screens.
+- The team said: *"don't complicate things or add extra functionality; we also have to give a viva."*
+
+**Git**
+- Conventional Commits; one step can be several commits, each ending with the step ID.
+- Never commit secrets, `.env`, `google-services.json` or `GoogleService-Info.plist` (they come from the team).
+
+---
+
+## 6. STOP and ask the user (never assume)
+
+Stop and ask before continuing when:
+- **An account, key or file is needed** that you don't have. Say which step needs it and why. See the table in `docs/DEVELOPMENT_PLAN.md` → *Accounts, tools and hardware*.
+  - Git host (S1)
+  - Firebase project and service account (B3)
+  - Firebase app files (F1)
+  - **Figma file link (F2)**
+  - test phones (F8)
+  - Mapbox token (J1)
+  - Apple Developer membership and APNs key, Codemagic (iOS checks, D4)
+  - cloud VM, domain and certificate (D1)
+- **A decision is Proposed or Open** in DECISIONS Sections A/B. In particular:
+  - FR-3 discreet action (E5)
+  - photo evidence (I2)
+  - destination search (J1)
+  - failed-sync metric (B11)
+  - admin screen designs (A1)
+  - risk-scoring numbers (R1)
+- **The SRS is unclear or contradicts this file**, and §4 doesn't settle it.
+- **A change would alter the stack, add a dependency, add a feature or change an API contract** in SRS 5.3.
+- **Something can't be done as the SRS says on a platform.** Explain the options and let the team choose.
+
+When asking, give the options and your recommendation in two or three lines, then wait.
+
+---
+
+## 7. Development-only notes (do NOT write these into the SRS)
+
+iOS limitations agreed with the team. Apply them in code, but the SRS doesn't mention them:
+- **SMS on iOS** cannot be sent automatically. The app opens a pre-filled message that the user taps to send.
+- **Hardware (power-button) SOS is Android only.** Hide the switch on iOS.
+- **iOS background limits:** journey and risk monitoring need "Always" location, and background running can be less reliable.
+- **iOS push and TestFlight** need the paid Apple Developer Program and an APNs key in Firebase.
+
+Other notes:
+- The team mainly develops and tests on **Android**. Keep the iOS build passing on Codemagic at the end of F10, J6, V4 and D4.
+
+---
+
+## 8. Code map and commands (fill in as parts are built)
+
+| Path | What | Run |
+|---|---|---|
+| `infra/` | Docker Compose (dev: PostgreSQL 18 + coturn) | `docker compose up -d` |
+| `backend/` | API + Socket.IO | `npm run dev` · `npm test` · `npm run lint` · `npm run migrate` |
+| `mobile/` | Flutter app | `flutter run --dart-define-from-file=env/dev.json` · `flutter test` · `flutter analyze` |
+| `admin/` | Admin dashboard | `npm run dev` · `npm test` |
+| `.github/workflows/ci.yml` | CI: repository checks, then lint + tests per app once it exists | runs on every PR and push to `main` |
+| `.githooks/commit-msg` | Commit message rule `<type>(<scope>): <text> [<step ID>]` | once per clone: `git config core.hooksPath .githooks` |
+
+*(Add key files here as they are created, one line each. Example: `backend/src/container.ts`: composition root.)*
+
+---
+
+## 9. Progress
+
+**Overall: 0 %** · **Checkpoint target: 60 %**
+
+**▶ NEXT STEP: S1 · Repository and tooling** (ask the team for the Git host first, DECISIONS B-7)
+
+### Phase 0 · Setup (2 %)
+- [ ] S1 Repository and tooling
+- [ ] S2 Development infrastructure (Docker: PostgreSQL 18 + coturn)
+- [ ] S3 Team confirms DECISIONS Section A
+
+### Phase 1 · Backend (30 % → 32 %)
+- [ ] B1 Backend scaffold, health endpoint (API-01)
+- [ ] B2 Database schema and migrations
+- [ ] B3 Auth, authorization, security logging *(needs Firebase)*
+- [ ] B4 Users, preferences, consent (API-02–05)
+- [ ] B5 Trusted contacts and invites (API-06–09)
+- [ ] B6 Journey and risk event sync (API-10–11)
+- [ ] B7 Incidents, evidence, sharing (API-12–17)
+- [ ] B8 Emergency alerts (API-18–21)
+- [ ] B9 Voice: TURN credentials, sessions, Socket.IO signaling (API-22–23)
+- [ ] B10 Learned-profile backup (API-24–26)
+- [ ] B11 Admin API (API-27–35) *(decide B-4)*
+- [ ] B12 Jobs, OpenAPI docs, security review → **backend complete, tag v0.3.0-backend**
+
+### Phase 2 · Mobile foundation (10 % → 42 %)
+- [ ] F1 Flutter setup, Android + iOS *(needs Firebase app files)*
+- [ ] F2 Design system from Figma *(needs Figma link)*
+- [ ] F3 Localization scaffold (EN/UR, RTL)
+- [ ] F4 Encrypted local database
+- [ ] F5 Network layer, connectivity, sync queue
+- [ ] F6 Account screens (SCR-01–06)
+- [ ] F7 Mandatory onboarding + App blocked (SCR-07–08)
+- [ ] F8 Push notifications *(needs 2 Android phones)*
+- [ ] F9 Trusted contacts (SCR-16–19)
+- [ ] F10 Home shell + first iOS build
+
+### Phase 3 · M1 Emergency Activation (6 % → 48 %)
+- [ ] E1 Manual SOS (hold 2 s) + emergency state
+- [ ] E2 Emergency active screen + "I'm safe"
+- [ ] E3 Safety check + escalation
+- [ ] E4 Hardware SOS (Android)
+- [ ] E5 Discreet activation *(decide B-1)*
+
+### Phase 4 · M4 Emergency Communication (6 % → 54 %)
+- [ ] C1 Alert orchestration (push / SMS / queue)
+- [ ] C2 Push alerts + contact's emergency screen
+- [ ] C3 SMS fallback with Google Maps link
+- [ ] C4 Retry + alert status
+- [ ] C5 Emergency location sharing
+
+### Phase 5 · M3 Smart Journey Monitoring (6 % → 60 %)
+- [ ] J1 Map and destination *(needs Mapbox; decide B-3)*
+- [ ] J2 Route at journey start
+- [ ] J3 Location tracking (foreground service)
+- [ ] J4 Deviation, ETA, delay detection
+- [ ] J5 Active journey screen, ending, sync
+- [ ] J6 Module tests and polish
+
+### ✅ CHECKPOINT 60 %: complete backend + M1 + M4 + M3, demo script passes on real phones
+
+### Phase 6 · M6 Evidence and Incidents (6 % → 66 %)
+- [ ] I1 Incident list and details  · [ ] I2 Add details *(decide B-2)* · [ ] I3 Sharing + privacy overview · [ ] I4 Tests
+
+### Phase 7 · M2 Risk Detection + backup (8 % → 74 %)
+- [ ] R1 Rule-based scoring *(decide B-9)* · [ ] R2 On-device learning · [ ] R3 Low battery · [ ] R4 Profile backup/restore · [ ] R5 Tests
+
+### Phase 8 · M5 SOS Voice (7 % → 81 %)
+- [ ] V1 Signaling + TURN · [ ] V2 Push-to-talk screen · [ ] V3 Auto-join + failure handling · [ ] V4 Tests
+
+### Phase 9 · M7, Settings, Language (5 % → 86 %)
+- [ ] P1 Status + recovery · [ ] P2 Settings screens · [ ] P3 Urdu translation · [ ] P4 Tests
+
+### Phase 10 · Admin dashboard (7 % → 93 %)
+- [ ] A1 Setup + admin sign-in *(decide B-5)* · [ ] A2 Users · [ ] A3 Health + stats · [ ] A4 Logs + defaults · [ ] A5 Tests
+
+### Phase 11 · Deployment (4 % → 97 %)
+- [ ] D1 Production server *(needs VM, domain; B-6)* · [ ] D2 Deploy, rollback, backups · [ ] D3 Monitoring · [ ] D4 Release builds *(Apple, Codemagic)* · [ ] D5 Production smoke test
+
+### Phase 12 · Final testing and SRS handoff (3 % → 100 %)
+- [ ] Q1 Full test run · [ ] Q2 Screenshots + traceability · [ ] Q3 SRS handoff (DECISIONS Section D)
+
+---
+
+## 10. Session log (latest 5; older ones in `docs/SESSION_LOG.md`)
+
+- **2026-12-02 · Planning:** Created README, CLAUDE.md, DEVELOPMENT_PLAN, DECISIONS and the SRS snapshot. Checkpoint modules: M1, M4, M3. SRS conflicts listed in DECISIONS D2. Next: S1 (ask for Git host), then S3 (confirm Section A) before B1.

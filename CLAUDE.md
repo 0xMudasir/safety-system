@@ -175,13 +175,12 @@ Other notes:
 
 ## 9. Progress
 
-**Overall: 0 %** (S1 nearly done) · **Checkpoint target: 60 %**
+**Overall: 1 %** · **Checkpoint target: 60 %**
 
-**▶ NEXT STEP: finish S1**: check that CI has run green on PR #1 (`gh pr checks 1`), tick S1, set Overall to 1 %, merge the PR. Then **S2 · Development infrastructure** (Docker Desktop is installed; no account needed), then S3: ask the team to confirm DECISIONS Section A.
+**▶ NEXT STEP: S2 · Development infrastructure** (Docker Desktop is installed; no account needed). First make sure PR #1 is merged, then `git switch main && git pull`. After S2, S3: ask the team to confirm DECISIONS Section A.
 
 ### Phase 0 · Setup (2 %)
-- [ ] S1 Repository and tooling: https://github.com/0xMudasir/safety-system (private)
-  - IN PROGRESS: everything is built, committed and pushed; test PR #1 is open / left: CI has not run on PR #1 yet because of a GitHub Actions outage on 2 Dec 2026 (the push run on `main` passed).
+- [x] S1 Repository and tooling: https://github.com/0xMudasir/safety-system (private); CI passed on test PR #1
 - [ ] S2 Development infrastructure (Docker: PostgreSQL 18 + coturn)
 - [ ] S3 Team confirms DECISIONS Section A
 
@@ -261,4 +260,4 @@ Other notes:
 ## 10. Session log (latest 5; older ones in `docs/SESSION_LOG.md`)
 
 - **2026-12-02 · Planning:** Created README, CLAUDE.md, DEVELOPMENT_PLAN, DECISIONS and the SRS snapshot. Checkpoint modules: M1, M4, M3. SRS conflicts listed in DECISIONS D2. Next: S1 (ask for Git host), then S3 (confirm Section A) before B1.
-- **2026-12-02 · S1:** Private GitHub repo created and pushed; GitHub Actions CI runs repository checks (commit messages, no ignored files tracked) and each app's lint + tests once that app exists; `.githooks/commit-msg`, `.gitignore`, `.gitattributes`, `.editorconfig`, `.vscode/extensions.json`. Decisions D-006 (answers B-7) and D-007; A1.1 version check recorded for S3. Heads-up for F1: `flutter --version` fails on this PC (`git fetch --tags` exits 128). Left: CI on test PR #1 (GitHub Actions outage). Next: finish S1, then S2, then S3.
+- **2026-12-02 · S1:** Private GitHub repo created and pushed; GitHub Actions CI runs repository checks (commit messages, no ignored files tracked) and each app's lint + tests once that app exists; `.githooks/commit-msg`, `.gitignore`, `.gitattributes`, `.editorconfig`, `.vscode/extensions.json`. Decisions D-006 (answers B-7) and D-007; A1.1 version check recorded for S3. Heads-up for F1: `flutter --version` fails on this PC (`git fetch --tags` exits 128). CI passed on test PR #1, though runs showed up late because of a GitHub Actions outage that day. Next: S2, then S3.

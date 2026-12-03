@@ -18,6 +18,12 @@ export const ApiRoute = {
   ME_PREFERENCES: '/me/preferences',
   /** API-05 */
   ME_CONSENT: '/me/consent',
+  /** API-06 */
+  CONTACTS: '/contacts',
+  /** API-07, API-08 */
+  CONTACT: '/contacts/:id',
+  /** API-09 */
+  INVITES_ACCEPT: '/invites/accept',
   /** Prefix of the admin endpoints API-27 to API-35; every one needs the admin claim (CON-5). */
   ADMIN: '/admin',
 } as const;
@@ -50,6 +56,16 @@ export const SAFETY_PREFERENCE_RANGES = {
   delayThresholdMinutes: { min: 5, max: 120 },
   lowBatteryPercent: { min: 5, max: 50 },
 } as const;
+
+/**
+ * Invite codes (DECISIONS A5.10): 8 characters from capital letters and digits without
+ * the look-alikes 0/O and 1/I. The database checks the same format.
+ */
+export const INVITE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const INVITE_CODE_LENGTH = 8;
+export const INVITE_CODE_PATTERN = new RegExp(
+  `^[${INVITE_CODE_ALPHABET}]{${String(INVITE_CODE_LENGTH)}}$`,
+);
 
 /**
  * Longest accepted value of free-text request fields. The SRS sets no limits; these only

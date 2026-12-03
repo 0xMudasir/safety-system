@@ -176,19 +176,19 @@ Other notes:
 - `backend/src/core/`: `errors/` (AppError, 5.3 codes, messages) · `http/` (error handler, 404, `validateRequest(schema, handler)`, HTTP status) · `logging/logger.ts` (pino; ERROR/WARN/INFO; redaction)
 - `backend/src/core/auth/`: `authentication.ts` (`requireUser`, `requireAdmin`) · `signed-in-user.ts` (`getSignedInUser(request)` in controllers) · `ownership.ts` (`assertOwnedBy`, `assertNewOrOwnedBy`) · `security-event*.ts` (every 401/403 → one SecurityLog row)
 - `backend/src/core/validation/request-fields.ts`: shared zod fields (`e164PhoneNumber`, `utcTimestamp`, `requiredText`, `integerInRange`, `noParams`, `noQuery`)
-- `backend/src/integrations/`: `auth/token-verifier.ts` (interface) · `firebase/` (app from the key file, token verifier, admin role, `grant-admin.ts` CLI: `npm run admin:grant -- <email>`)
-- `backend/src/modules/<name>/`: `<name>.routes.ts → .controller.ts → .service.ts` (+ repository, schemas) · modules: `health` (API-01), `users` (API-02–05, account status), `system-defaults` (read defaults), `security-logs` (record)
+- `backend/src/integrations/`: `auth/token-verifier.ts` (interface) · `firebase/` (app from the key file, token verifier, admin role, `grant-admin.ts` CLI: `npm run admin:grant -- <email>`) · `invite-codes/` (`InviteCodeGenerator`, random A5.10 codes)
+- `backend/src/modules/<name>/`: `<name>.routes.ts → .controller.ts → .service.ts` (+ repository, schemas, model) · modules: `health` (API-01), `users` (API-02–05, account status, `findProfile`), `system-defaults` (read defaults), `contacts` (API-06–09, invites), `security-logs` (record)
 - `backend/migrations/NNNN_<name>.sql`: plain SQL, `-- Up Migration` / `-- Down Migration`; never edit a merged one, add a new file
 - `backend/src/db/`: `sql.ts` (`sql` tag → parameters) · `query-runner.ts` (`many`/`one`/`execute`, rows parsed with zod) · `database.ts` (pool, `transaction`) · `migrations.ts` + `migrate.ts` (runner, CLI)
-- `backend/tests/`: mirrors `src/`; `support/build-test-app.ts` builds the real app with a `RecordingLogger` and auth fakes (`support/auth/`: `FakeTokenVerifier` with `TestToken`s, `FakeAccountStanding`, `RecordingSecurityEventRecorder`); `*.db.test.ts` (endpoint tests on the real database: `*.api.db.test.ts`) run one file at a time against `TEST_DATABASE_URL` (recreated per run; `support/database/`: `useTestDatabase`, fixtures, SQLSTATE codes)
+- `backend/tests/`: mirrors `src/`; `support/build-test-app.ts` builds the real app with a `RecordingLogger` and auth fakes (`support/auth/`: `FakeTokenVerifier` with `TestToken`s, `FakeAccountStanding`, `RecordingSecurityEventRecorder`); `*.db.test.ts` (endpoint tests on the real database: `*.api.db.test.ts`) run one file at a time against `TEST_DATABASE_URL` (recreated per run; `support/database/`: `useTestDatabase`, fixtures, SQLSTATE codes) · `support/request-body.ts`: `withField` for invalid-body tests
 
 ---
 
 ## 9. Progress
 
-**Overall: 12 %** · **Checkpoint target: 60 %**
+**Overall: 14.5 %** · **Checkpoint target: 60 %**
 
-**▶ NEXT STEP: B5 · Trusted contacts and invites (API-06–09).** Before starting, make sure the B4 pull request is merged, then `git switch main && git pull`. Use `assertOwnedBy` for DELETE (403 vs 404), the shared request fields for phone numbers, and the invite code rules of DECISIONS A5.10. Mount the router in `userRouters`. Database tests need Docker Desktop running and `docker compose up -d --wait` in `infra/`.
+**▶ NEXT STEP: B6 · Journey and risk event sync (API-10–11).** Before starting, make sure the B5 pull request is merged, then `git switch main && git pull`. Both endpoints are idempotent PUTs with IDs from the phone (BR-13): use `assertNewOrOwnedBy` (403 for another user's ID), the shared `utcTimestamp` field, and the contacts module as the pattern. Journeys are **summary only**: no location trail on the server (§4 item 6). Mount the routers in `userRouters`. Database tests need Docker Desktop running and `docker compose up -d --wait` in `infra/`.
 
 ### Phase 0 · Setup (2 %)
 - [x] S1 Repository and tooling: https://github.com/0xMudasir/safety-system (private); CI passed on test PR #1
@@ -200,7 +200,7 @@ Other notes:
 - [x] B2 Database schema and migrations
 - [x] B3 Auth, authorization, security logging
 - [x] B4 Users, preferences, consent (API-02–05)
-- [ ] B5 Trusted contacts and invites (API-06–09)
+- [x] B5 Trusted contacts and invites (API-06–09)
 - [ ] B6 Journey and risk event sync (API-10–11)
 - [ ] B7 Incidents, evidence, sharing (API-12–17)
 - [ ] B8 Emergency alerts (API-18–21)
@@ -270,8 +270,8 @@ Other notes:
 
 ## 10. Session log (latest 5; older ones in `docs/SESSION_LOG.md`)
 
-- **2026-12-02 · S3:** Section A confirmed as proposed (D-009); A1.1 takes patches only (firebase-admin 14.5.1, drift 2.35.4). D-002, D-004, D-007 confirmed. Still open: A3.13 (J3), A4.3 (A1). Phase 0 complete. Next: B1.
 - **2026-12-03 · B1:** Merged PRs #1–#3 (merge commits). Backend scaffold: Express 5 + TypeScript 6.0.3 strict (typescript-eslint doesn't support TS 7 yet), config validated at start-up, pino logger with SEC-8 redaction, central error handler with the six 5.3 codes, `validateRequest`, helmet, API-01, multi-stage non-root Dockerfile; 29 Vitest + Supertest tests. Checked by hand: dev server, fail-fast, Docker image (non-root, clean SIGTERM stop). D-010. Next: B2.
 - **2026-12-03 · B2:** Merged PR #4. 10 SQL migrations for the 14 server tables of SRS 4.4: named CHECK constraints for every enum and A5 range, E.164, non-blank text, consistency rules, cascade from users, the 4.4 indexes, and the `system_defaults` seed. Added the `sql` tag, `QueryRunner` and `database.transaction`; 125 tests (33 unit, 92 against a real PostgreSQL); CI gained a postgres:18.7 service. Checked by hand: migrate, migrate:down ×10, migrate again, the migration command inside the Docker image, the `_test` guard. D-011. Next: B3 (needs Firebase).
 - **2026-12-03 · B3:** Merged PR #5. Deny-by-default routing (public / user / admin groups); `requireUser` (401 bad token or unverified email, 403 suspended) and `requireAdmin` (admin claim); Firebase token verifier (local check, no per-request call); ownership helpers; one SecurityLog row per 401/403; `npm run admin:grant -- <email>`; firebase-admin 14.5.1. 191 tests, and mutations caught. Checked live with the team's key: 401s with one row each, a forged JWT refused after Google's keys download, the key file kept out of the image. Found Firebase Authentication not yet started in the project (team to-do). D-012. Next: B4.
 - **2026-12-03 · B4:** Merged PR #6; the team enabled Email/Password in Firebase (confirmed with `admin:grant`). API-02 to API-05: `GET /me` (profile, preferences with system defaults applied, consent; profile null before registration, as the team chose), `PUT /me`, `/me/preferences` (all four values, A5 ranges), `/me/consent`; new `system-defaults` module and shared request fields. 261 tests; mutations caught. D-013. Next: B5.
+- **2026-12-03 · B5:** Merged PR #7. API-06 to API-09: list, add/edit (invite code returned while pending, so retries are idempotent), remove, accept (single use enforced in one SQL update; the same person accepting again gets 200). Own number 400, duplicate 409, own invite 400, unknown code 404, used code 409, another user's contact 403. `InviteCodeGenerator` integration. 304 tests, including two people accepting at once; 11 of 11 mutations caught. D-014. Next: B6.

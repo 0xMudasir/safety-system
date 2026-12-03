@@ -56,6 +56,11 @@ export class UsersService implements AccountStanding {
     return (await this.repository.findAccountStatus(userId)) === AccountStatus.SUSPENDED;
   }
 
+  /** The registered profile, or undefined before API-03. Other modules ask for it here. */
+  async findProfile(userId: string): Promise<Profile | undefined> {
+    return (await this.repository.findUser(userId))?.profile;
+  }
+
   /** API-02: the profile, preferences with defaults applied (BR-2) and consent. */
   async getMe(userId: string): Promise<Me> {
     const [user, defaults, consent] = await Promise.all([

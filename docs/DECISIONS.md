@@ -285,6 +285,25 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - Reason: Follows API-02 to API-05, FR-51, FR-53, FR-57 and BR-2 without changing the 5.3 contract. Every request is checked against the 4.4 units and the A5 ranges before it reaches the database, which checks the same rules again.
 - SRS impact: 5.3 API-02 to API-05 (the response shapes above; 400 before the profile exists); 4.4 (text limits).
 
+### D-014 · Trusted contacts and invites API (step B5)
+- Date: 2026-12-03 · Step: B5 · Decided by: developer
+- Decision:
+  - **`PUT /contacts/{id}` (API-07)** adds the contact as `invite_pending` with a new invite code, or edits the owner's settings (name, phone number, SOS sharing, voice).
+    - The response is the contact, plus `inviteCode` **for as long as the invite is open**, not only on the first PUT. A retried sync (BR-13) or a resend (FR-52) gets the same code; no second row or code is made. Once accepted, the code is never shown again.
+    - Refused: the owner's own phone number (400), a number already among the owner's contacts (409, also when an edit changes the number), and another user's contact ID (403, logged as `unauthorized_request`). Two different owners may add the same person.
+    - An edit keeps the status: an active contact stays active, and accepting again is not needed.
+  - **`GET /contacts` (API-06)** returns exactly the six fields of 5.3, in the order added. No invite code.
+  - **`DELETE /contacts/{id}` (API-08):** 204, 404 unknown, 403 another user's. The removed contact's code no longer works (404).
+  - **`POST /invites/accept` (API-09)** answers 200 `{ id, ownerName, status: "active", acceptedAt }`, so the contact's app can show whose contact they now are.
+    - The code is trimmed and upper-cased first, so a typed `abcd 2345`-style mistake in case or spacing still works.
+    - Refused: the owner's own invite (400), an unknown code (404), a code another person used (409). The same person accepting again gets the same 200 answer (a safe retry).
+    - Single use is enforced in the database: the accept is one `UPDATE … WHERE contact_user_id IS NULL`, so two people accepting at once give one 200 and one 409 (tested).
+  - **Both sides need a profile** (`PUT /me` first), or the request gets 400 "Create the profile first".
+  - **`invite_failed` is set only on the phone** (the SMS could not be sent); the server never sets it.
+  - **Invite codes** come from an `InviteCodeGenerator` integration: 8 characters from A5.10's alphabet, drawn with `crypto.randomInt`. With about 10¹² codes a clash is very unlikely; if one happens, the unique constraint refuses it (500, logged), and the phone's sync retry gets a new code.
+- Reason: Follows API-06 to API-09, FR-52, BR-13 and BR-18 and keeps the 5.3 contract; the extra 403 on API-07 comes from SED-2 ownership. Returning the open code keeps PUT idempotent, which the offline sync relies on.
+- SRS impact: 5.3 API-07 ("including inviteCode while the invite is pending"; add 403), API-09 (the response fields above).
+
 ---
 
 ## D. SRS sections to complete or correct after development

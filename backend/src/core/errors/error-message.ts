@@ -13,4 +13,10 @@ export const ErrorMessage = {
   ADMIN_ROLE_REQUIRED: 'This endpoint needs the admin role.',
   NOT_OWN_RECORD: 'This record belongs to another account.',
   PROFILE_REQUIRED: 'Create the profile first (PUT /me).',
+  CONTACT_IS_OWN_NUMBER: 'A trusted contact cannot have your own phone number.',
+  CONTACT_ALREADY_ADDED: 'This phone number is already one of your trusted contacts.',
+  CONTACT_NOT_FOUND: 'No such trusted contact.',
+  INVITE_NOT_FOUND: 'No invite has this code.',
+  OWN_INVITE: 'You cannot accept your own invite.',
+  INVITE_ALREADY_USED: 'This invite has already been used.',
 } as const;

@@ -5,6 +5,7 @@ const VALID_ENVIRONMENT = {
   NODE_ENV: 'development',
   PORT: '3000',
   LOG_LEVEL: 'info',
+  DATABASE_URL: 'postgres://safety_system:secret-password@127.0.0.1:5433/safety_system',
 };
 
 function configErrorMessage(environment: Record<string, string | undefined>): string {
@@ -23,6 +24,7 @@ describe('loadConfig', () => {
       nodeEnvironment: 'development',
       port: 3000,
       logLevel: 'info',
+      databaseUrl: VALID_ENVIRONMENT.DATABASE_URL,
     });
   });
 
@@ -32,6 +34,7 @@ describe('loadConfig', () => {
     expect(message).toContain('NODE_ENV');
     expect(message).toContain('PORT');
     expect(message).toContain('LOG_LEVEL');
+    expect(message).toContain('DATABASE_URL');
   });
 
   it.each([
@@ -40,6 +43,8 @@ describe('loadConfig', () => {
     ['PORT', 'not-a-port'],
     ['NODE_ENV', 'staging'],
     ['LOG_LEVEL', 'debug'],
+    ['DATABASE_URL', 'mysql://safety_system:secret-password@127.0.0.1/safety_system'],
+    ['DATABASE_URL', 'secret-password'],
   ])('rejects %s=%s without repeating the value', (name, value) => {
     const message = configErrorMessage({ ...VALID_ENVIRONMENT, [name]: value });
 

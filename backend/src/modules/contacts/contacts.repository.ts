@@ -19,6 +19,8 @@ const contactRow = z.object({
 
 const idRow = z.object({ id: z.string() });
 
+const contactUserIdRow = z.object({ contact_user_id: z.string() });
+
 function toTrustedContact(row: z.output<typeof contactRow>): TrustedContact {
   return {
     id: row.id,
@@ -82,6 +84,30 @@ export class ContactsRepository {
       idRow,
     );
     return row?.id;
+  }
+
+  /** Accounts of the owner's active contacts selected for SOS sharing (BR-7). */
+  async listSosRecipientUserIds(ownerUserId: string): Promise<string[]> {
+    const rows = await this.database.many(
+      sql`
+        SELECT contact_user_id FROM trusted_contacts
+        WHERE owner_user_id = ${ownerUserId}
+          AND status = ${ContactStatus.ACTIVE}
+          AND sos_sharing
+        ORDER BY invited_at, id
+      `,
+      contactUserIdRow,
+    );
+    return rows.map((row) => row.contact_user_id);
+  }
+
+  /** IDs of the links in which this account is someone's trusted contact. */
+  async listLinkIdsForContact(contactUserId: string): Promise<string[]> {
+    const rows = await this.database.many(
+      sql`SELECT id FROM trusted_contacts WHERE contact_user_id = ${contactUserId}`,
+      idRow,
+    );
+    return rows.map((row) => row.id);
   }
 
   /** A new, pending contact with its invite code; invited now. */

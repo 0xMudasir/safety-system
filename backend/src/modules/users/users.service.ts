@@ -73,6 +73,11 @@ export class UsersService implements AccountStanding {
     return profile;
   }
 
+  /** The push tokens of these users, for pushes to their phones (FCM). */
+  findPushTokens(userIds: readonly string[]): Promise<string[]> {
+    return this.repository.findPushTokens(userIds);
+  }
+
   /** API-02: the profile, preferences with defaults applied (BR-2) and consent. */
   async getMe(userId: string): Promise<Me> {
     const [user, defaults, consent] = await Promise.all([

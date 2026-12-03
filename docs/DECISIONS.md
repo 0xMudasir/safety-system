@@ -323,6 +323,31 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - Reason: Follows API-10, API-11, FR-5, FR-14, FR-19, FR-21 and BR-13 and keeps the 5.3 contract (400, 401, 403). Checking the links in the service gives the phone a clear 400 or 403 instead of a database error, and keeps one user's records from pointing at another's.
 - SRS impact: 5.3 API-10 and API-11 (the response fields; API-11's 400 includes a journey or incident that isn't synced yet); 5.1 Algorithms, offline queue processing (keep the order, F5).
 
+### D-016 · Incidents, evidence, sharing and the "user is safe" push (step B7)
+- Date: 2026-12-04 · Step: B7 · Decided by: developer
+- Decision:
+  - **`PUT /incidents/{id}` (API-12).** An incident is created once and then only ended.
+    - Its trigger and start never change; a resend returns the stored incident (BR-13).
+    - **The end is set once** (§4 item 4). A later different `endedAt`, or a stale copy with `endedAt: null`, changes nothing.
+    - **The first time the end arrives**, the backend pushes "user is safe" to the owner's **active** contacts with **SOS sharing on** whose phone has a push token. That includes an incident whose first sync is already ended (an emergency that happened offline), so such contacts may also have had the phone's SMS.
+    - **Exactly once:** the end is written by one `UPDATE … WHERE ended_at IS NULL`, and only the request that changed the row sends the pushes, even when two requests arrive together (tested).
+    - **A refused push** is logged at WARN with counts only (no token, name or text), and the sync still answers 200, because the end is already stored (BR-14). The "safe" push is not retried; alert retries are B8.
+  - **Push format** (input for F8 and C2):
+    - Pushes are FCM **data messages**: `event` (`user_safe`) plus data (`incidentId`, `ownerName`). The app shows the notification itself, in the receiver's language (A3.10, §4 item 16); the server sends no notification text.
+    - Android: high priority. iOS: a background push (`apns-push-type: background`, priority 5), which iOS delivers when the system allows; to revisit at D4 when iOS push is set up.
+    - **FCM targeting:** firebase-admin 14.5 marks token-addressed messages as deprecated in favour of Firebase Installation IDs. They still work, and API-03 stores the app's FCM registration token (`fcmToken`), so the server sends to that token; F8 confirms what the app sends.
+  - **`PUT /incidents/{id}/evidence/{evidenceId}` (API-13).** Evidence never changes; a resend returns the stored evidence.
+    - A **location** has `locationAvailable`, and `latitude`, `longitude` and `accuracyMeters` (≥ 0) are all set when it is true and all null when it is false (FR-36: location unavailable).
+    - A **text detail** is 1–2000 characters, stored trimmed. Only `location` and `text_detail` exist; photos are refused (FR-38, B-2 still open).
+    - 404 unknown incident; 403 another user's incident (so a contact can't add to an incident shared with them); 400 an evidence ID already used for another of the user's incidents; 403 one used by another user.
+  - **`GET /incidents` (API-14):** newest first, each with `evidence` (oldest first) and `shares` (`contactId`, `sharedAt`), for restore and the privacy overview.
+  - **`PUT /incidents/{id}/shares/{contactId}` (API-15):** only the owner's own **active** contact (pending 400, another user's contact 403, unknown 404). Sharing again keeps the first `sharedAt`. Response `{ incidentId, contactId, sharedAt }`.
+  - **`DELETE …/shares/{contactId}` (API-16):** 204, also when the incident isn't shared with that contact (already in the wanted state, so a retried sync succeeds). 404 unknown incident or contact. **Input for F5:** a DELETE answered 404 means the record is already gone, so the queue drops it.
+  - **`GET /shared-incidents` (API-17):** for the signed-in contact, the incidents shared with them, newest first, each once, with `ownerName` and all evidence. Read only: a contact's changes get 403. Removing a contact removes their shares.
+  - **Code:** the incidents module has three repositories (incidents, evidence, shares) and a `UserSafeNotification`; `PushSender` is an integration with an FCM implementation. `container.ts` exports `createServices` and `createUserRouters`, so database tests use the production wiring with fakes only for push, invite codes and logging. `text`, `fcmToken` and `deviceToken` were added to the redacted log fields.
+- Reason: Follows API-12 to API-17, FR-1, FR-36, FR-38 to FR-41, FR-54, BR-8, BR-11, BR-13 and BR-14 and keeps the 5.3 contract. Treating incidents and evidence as records that are created once makes every resend safe and keeps "set once" simple to explain.
+- SRS impact: 5.3 API-12 (the end is set once), API-13 (400 for an evidence ID of another incident), API-14, API-15 and API-17 (response fields), API-16 (204 when not shared); 4.4 Evidence (text detail up to 2000 characters).
+
 ---
 
 ## D. SRS sections to complete or correct after development

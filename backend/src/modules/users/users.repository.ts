@@ -40,6 +40,8 @@ const savedPreferencesRow = z.object({
   low_battery_percent: z.int(),
 });
 
+const pushTokenRow = z.object({ fcm_token: z.string() });
+
 const consentRow = z.object({
   onboarding_confirmed_at: z.date(),
   profile_backup_enabled: z.boolean(),
@@ -200,5 +202,17 @@ export class UsersRepository {
       consentRow,
     );
     return row && toConsent(row);
+  }
+
+  /** The push tokens of these users, leaving out users whose phone has none yet. */
+  async findPushTokens(userIds: readonly string[]): Promise<string[]> {
+    const rows = await this.database.many(
+      sql`
+        SELECT fcm_token FROM users
+        WHERE id = ANY(${userIds}::text[]) AND fcm_token IS NOT NULL
+      `,
+      pushTokenRow,
+    );
+    return rows.map((row) => row.fcm_token);
   }
 }

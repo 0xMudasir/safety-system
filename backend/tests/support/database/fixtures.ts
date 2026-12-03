@@ -130,17 +130,23 @@ export async function insertTrustedContact(
   return contact;
 }
 
-/** Inserts a contact who accepted the invite, as its own user account. */
+/**
+ * Inserts a contact who accepted the invite, as its own user account. The overrides can
+ * change the contact's account (for example its push token) and the link (for example
+ * SOS sharing).
+ */
 export async function insertActiveTrustedContact(
   database: QueryRunner,
   ownerUserId: string,
+  overrides: { user?: Partial<UserRow>; link?: Partial<TrustedContactRow> } = {},
 ): Promise<TrustedContactRow> {
-  const contactUser = await insertUser(database, { name: 'Sara Ahmed' });
+  const contactUser = await insertUser(database, { name: 'Sara Ahmed', ...overrides.user });
   return insertTrustedContact(database, ownerUserId, {
     contact_user_id: contactUser.id,
     phone_number: contactUser.phone_number,
     status: 'active',
     accepted_at: LATER,
+    ...overrides.link,
   });
 }
 

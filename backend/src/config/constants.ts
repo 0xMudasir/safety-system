@@ -28,6 +28,16 @@ export const ApiRoute = {
   JOURNEY: '/journeys/:id',
   /** API-11 */
   RISK_EVENT: '/risk-events/:id',
+  /** API-14 */
+  INCIDENTS: '/incidents',
+  /** API-12 */
+  INCIDENT: '/incidents/:id',
+  /** API-13 */
+  INCIDENT_EVIDENCE: '/incidents/:id/evidence/:evidenceId',
+  /** API-15, API-16 */
+  INCIDENT_SHARE: '/incidents/:id/shares/:contactId',
+  /** API-17 */
+  SHARED_INCIDENTS: '/shared-incidents',
   /** Prefix of the admin endpoints API-27 to API-35; every one needs the admin claim (CON-5). */
   ADMIN: '/admin',
 } as const;
@@ -84,6 +94,7 @@ export const INVITE_CODE_PATTERN = new RegExp(
 export const TextLimit = {
   PERSON_NAME: 100,
   DESTINATION_NAME: 200,
+  INCIDENT_DETAIL: 2000,
   APP_VERSION: 50,
   FCM_TOKEN: 4096,
 } as const;
@@ -104,6 +115,8 @@ export const REDACTED_LOG_FIELDS = [
   'token',
   'idToken',
   'pushToken',
+  'fcmToken',
+  'deviceToken',
   'password',
   'passphrase',
   'latitude',
@@ -112,4 +125,11 @@ export const REDACTED_LOG_FIELDS = [
   'destinationName',
   'destinationLatitude',
   'destinationLongitude',
+  'text',
 ] as const;
+
+/**
+ * Data field that names the event of a push, so the app knows what to show (DECISIONS
+ * D-016). The app shows the notification itself, in the user's language (DECISIONS A3.10).
+ */
+export const PUSH_EVENT_DATA_KEY = 'event';

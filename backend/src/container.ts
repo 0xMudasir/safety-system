@@ -1,13 +1,20 @@
-import type { Express } from 'express';
+import type { Express, Router } from 'express';
 import { getAuth } from 'firebase-admin/auth';
+import { getMessaging } from 'firebase-admin/messaging';
 import { buildApp } from './app.ts';
 import type { AppConfig } from './config/config.ts';
 import { createAuthentication } from './core/auth/authentication.ts';
 import { createLogger, type Logger } from './core/logging/logger.ts';
 import { createDatabase, type Database } from './db/database.ts';
+import type { QueryRunner } from './db/query-runner.ts';
+import { FcmPushSender } from './integrations/firebase/fcm-push-sender.ts';
 import { createFirebaseApp } from './integrations/firebase/firebase-app.ts';
 import { FirebaseTokenVerifier } from './integrations/firebase/firebase-token-verifier.ts';
-import { RandomInviteCodeGenerator } from './integrations/invite-codes/invite-code-generator.ts';
+import {
+  RandomInviteCodeGenerator,
+  type InviteCodeGenerator,
+} from './integrations/invite-codes/invite-code-generator.ts';
+import type { PushSender } from './integrations/push/push-sender.ts';
 import { ContactsController } from './modules/contacts/contacts.controller.ts';
 import { ContactsRepository } from './modules/contacts/contacts.repository.ts';
 import { createContactsRouter } from './modules/contacts/contacts.routes.ts';
@@ -15,8 +22,13 @@ import { ContactsService } from './modules/contacts/contacts.service.ts';
 import { HealthController } from './modules/health/health.controller.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
 import { HealthService } from './modules/health/health.service.ts';
+import { EvidenceRepository } from './modules/incidents/evidence.repository.ts';
+import { IncidentSharesRepository } from './modules/incidents/incident-shares.repository.ts';
+import { IncidentsController } from './modules/incidents/incidents.controller.ts';
 import { IncidentsRepository } from './modules/incidents/incidents.repository.ts';
+import { createIncidentsRouter } from './modules/incidents/incidents.routes.ts';
 import { IncidentsService } from './modules/incidents/incidents.service.ts';
+import { UserSafeNotification } from './modules/incidents/user-safe-notification.ts';
 import { JourneysController } from './modules/journeys/journeys.controller.ts';
 import { JourneysRepository } from './modules/journeys/journeys.repository.ts';
 import { createJourneysRouter } from './modules/journeys/journeys.routes.ts';
@@ -40,6 +52,73 @@ export interface Container {
   readonly database: Database;
 }
 
+/** The outside services the modules use. Tests pass fakes (CLAUDE.md §5). */
+export interface Integrations {
+  readonly inviteCodes: InviteCodeGenerator;
+  readonly pushSender: PushSender;
+  readonly logger: Logger;
+}
+
+export interface Services {
+  readonly usersService: UsersService;
+  readonly contactsService: ContactsService;
+  readonly journeysService: JourneysService;
+  readonly incidentsService: IncidentsService;
+  readonly riskEventsService: RiskEventsService;
+  readonly securityLogsService: SecurityLogsService;
+}
+
+/** Creates every module service and wires them together. */
+export function createServices(database: QueryRunner, integrations: Integrations): Services {
+  const systemDefaultsService = new SystemDefaultsService(new SystemDefaultsRepository(database));
+  const usersService = new UsersService(new UsersRepository(database), systemDefaultsService);
+  const contactsService = new ContactsService(
+    new ContactsRepository(database),
+    usersService,
+    integrations.inviteCodes,
+  );
+  const journeysService = new JourneysService(new JourneysRepository(database), usersService);
+  const incidentsService = new IncidentsService({
+    incidents: new IncidentsRepository(database),
+    evidence: new EvidenceRepository(database),
+    shares: new IncidentSharesRepository(database),
+    usersService,
+    contactsService,
+    userSafeNotification: new UserSafeNotification({
+      contactsService,
+      usersService,
+      pushSender: integrations.pushSender,
+      logger: integrations.logger,
+    }),
+  });
+  const riskEventsService = new RiskEventsService(
+    new RiskEventsRepository(database),
+    usersService,
+    journeysService,
+    incidentsService,
+  );
+  const securityLogsService = new SecurityLogsService(new SecurityLogsRepository(database));
+  return {
+    usersService,
+    contactsService,
+    journeysService,
+    incidentsService,
+    riskEventsService,
+    securityLogsService,
+  };
+}
+
+/** The routers of the user endpoints; the app mounts them behind requireUser. */
+export function createUserRouters(services: Services): Router[] {
+  return [
+    createUsersRouter(new UsersController(services.usersService)),
+    createContactsRouter(new ContactsController(services.contactsService)),
+    createJourneysRouter(new JourneysController(services.journeysService)),
+    createRiskEventsRouter(new RiskEventsController(services.riskEventsService)),
+    createIncidentsRouter(new IncidentsController(services.incidentsService)),
+  ];
+}
+
 /**
  * The composition root: the only place that creates services and wires them together.
  * Modules receive what they need through their constructors.
@@ -49,40 +128,23 @@ export function createContainer(config: AppConfig): Container {
   const database = createDatabase(config.databaseUrl, logger);
   const firebaseApp = createFirebaseApp(config.firebaseServiceAccountPath);
 
-  const systemDefaultsService = new SystemDefaultsService(new SystemDefaultsRepository(database));
-  const usersService = new UsersService(new UsersRepository(database), systemDefaultsService);
-  const contactsService = new ContactsService(
-    new ContactsRepository(database),
-    usersService,
-    new RandomInviteCodeGenerator(),
-  );
-  const journeysService = new JourneysService(new JourneysRepository(database), usersService);
-  const incidentsService = new IncidentsService(new IncidentsRepository(database));
-  const riskEventsService = new RiskEventsService(
-    new RiskEventsRepository(database),
-    usersService,
-    journeysService,
-    incidentsService,
-  );
-  const securityLogsService = new SecurityLogsService(new SecurityLogsRepository(database));
-  const healthController = new HealthController(new HealthService());
+  const services = createServices(database, {
+    inviteCodes: new RandomInviteCodeGenerator(),
+    pushSender: new FcmPushSender(getMessaging(firebaseApp)),
+    logger,
+  });
 
   const authentication = createAuthentication({
     tokenVerifier: new FirebaseTokenVerifier(getAuth(firebaseApp)),
-    accountStanding: usersService,
+    accountStanding: services.usersService,
   });
 
   const app = buildApp({
     logger,
     authentication,
-    securityEventRecorder: securityLogsService,
-    publicRouters: [createHealthRouter(healthController)],
-    userRouters: [
-      createUsersRouter(new UsersController(usersService)),
-      createContactsRouter(new ContactsController(contactsService)),
-      createJourneysRouter(new JourneysController(journeysService)),
-      createRiskEventsRouter(new RiskEventsController(riskEventsService)),
-    ],
+    securityEventRecorder: services.securityLogsService,
+    publicRouters: [createHealthRouter(new HealthController(new HealthService()))],
+    userRouters: createUserRouters(services),
     adminRouters: [],
   });
 

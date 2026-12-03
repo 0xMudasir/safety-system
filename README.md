@@ -157,7 +157,7 @@ docker compose up -d --wait               # PostgreSQL on 127.0.0.1:5433, TURN o
 cd ..
 
 # backend (after step B1)
-cd backend && cp .env.example .env        # fill in local values; never commit .env
+cd backend && cp .env.example .env        # fill in local values, incl. the Firebase key path; never commit .env
 npm install && npm run migrate && npm run dev   # http://localhost:3000/api/v1/health
 
 # mobile (after step F1)

@@ -304,6 +304,25 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - Reason: Follows API-06 to API-09, FR-52, BR-13 and BR-18 and keeps the 5.3 contract; the extra 403 on API-07 comes from SED-2 ownership. Returning the open code keeps PUT idempotent, which the offline sync relies on.
 - SRS impact: 5.3 API-07 ("including inviteCode while the invite is pending"; add 403), API-09 (the response fields above).
 
+### D-015 · Journey and risk event sync (step B6)
+- Date: 2026-12-04 · Step: B6 · Decided by: developer
+- Decision:
+  - **Both endpoints are idempotent PUTs with IDs from the phone (BR-13).** A resend overwrites the same record with the latest values, so a retried sync never makes a duplicate (REL-5). The response is the stored record: its `id` plus the request fields.
+  - **`PUT /journeys/{id}` (API-10)** takes the summary only: destination name (up to 200 characters, trimmed), latitude (−90 to 90), longitude (−180 to 180), `startedAt`, `endedAt`, `status`.
+    - `endedAt` is always sent: null while `active`, set when `ended` (FR-14). It is never before `startedAt`.
+    - Any other field the phone might send, such as a route or a location trail, is ignored and never stored (§4 item 6).
+    - Ending a journey is the same PUT with `status: "ended"` and `endedAt`.
+  - **`PUT /risk-events/{id}` (API-11)** takes `journeyId`, `incidentId`, `reason`, `occurredAt`, `outcome`, `respondedAt`. The three nullable fields are always sent (null when empty).
+    - Rules (the database checks the same ones): a route deviation or journey delay names its journey; `respondedAt` is set exactly when the outcome is `safe` or `help`, and is never before `occurredAt`. `pending` is accepted, so the phone can sync the check when it starts and again when it is answered.
+    - **A linked journey or incident must already be on the server** (400 "Sync the journey / incident of this risk event first") and must be the user's own (403, logged).
+    - **Input for F5:** the phone's sync queue sends records in the order they were made and does not skip one that fails, so a journey or incident always arrives before its risk events.
+  - **Ownership:** another user's journey or risk event ID gets 403 (`unauthorized_request`). The SQL overwrite also applies only to the user's own row (`ON CONFLICT … WHERE user_id = EXCLUDED.user_id`), so even a race can't change another account's record; such a race ends in a logged 500.
+  - **Both need the profile first** (400), as in D-014. `UsersService.requireProfile` is now shared by contacts, journeys and risk events.
+  - **Incidents module started** with only "who owns this incident", for the risk event check; B7 adds API-12 to API-17.
+  - **Logs:** `destinationName`, `destinationLatitude` and `destinationLongitude` were added to the redacted log fields (SEC-8).
+- Reason: Follows API-10, API-11, FR-5, FR-14, FR-19, FR-21 and BR-13 and keeps the 5.3 contract (400, 401, 403). Checking the links in the service gives the phone a clear 400 or 403 instead of a database error, and keeps one user's records from pointing at another's.
+- SRS impact: 5.3 API-10 and API-11 (the response fields; API-11's 400 includes a journey or incident that isn't synced yet); 5.1 Algorithms, offline queue processing (keep the order, F5).
+
 ---
 
 ## D. SRS sections to complete or correct after development

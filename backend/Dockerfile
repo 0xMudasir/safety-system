@@ -1,6 +1,8 @@
 # Backend image: a multi-stage build that runs as the non-root "node" user.
-# Settings (PORT, LOG_LEVEL and later the secrets) come from the environment at run time;
-# the server refuses to start if one is missing.
+# Settings (PORT, LOG_LEVEL, DATABASE_URL, ...) come from the environment at run time;
+# the server refuses to start if one is missing. The Firebase service account key is never
+# built in: mount it at run time and point FIREBASE_SERVICE_ACCOUNT_PATH at it.
+# Admin role: node dist/integrations/firebase/grant-admin.js <email>
 
 ARG NODE_IMAGE=node:24.23.0-alpine
 

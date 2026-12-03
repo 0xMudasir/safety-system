@@ -6,6 +6,7 @@ const VALID_ENVIRONMENT = {
   PORT: '3000',
   LOG_LEVEL: 'info',
   DATABASE_URL: 'postgres://safety_system:secret-password@127.0.0.1:5433/safety_system',
+  FIREBASE_SERVICE_ACCOUNT_PATH: 'keys/project-firebase-adminsdk.json',
 };
 
 function configErrorMessage(environment: Record<string, string | undefined>): string {
@@ -25,6 +26,7 @@ describe('loadConfig', () => {
       port: 3000,
       logLevel: 'info',
       databaseUrl: VALID_ENVIRONMENT.DATABASE_URL,
+      firebaseServiceAccountPath: VALID_ENVIRONMENT.FIREBASE_SERVICE_ACCOUNT_PATH,
     });
   });
 
@@ -35,6 +37,7 @@ describe('loadConfig', () => {
     expect(message).toContain('PORT');
     expect(message).toContain('LOG_LEVEL');
     expect(message).toContain('DATABASE_URL');
+    expect(message).toContain('FIREBASE_SERVICE_ACCOUNT_PATH');
   });
 
   it.each([
@@ -45,6 +48,7 @@ describe('loadConfig', () => {
     ['LOG_LEVEL', 'debug'],
     ['DATABASE_URL', 'mysql://safety_system:secret-password@127.0.0.1/safety_system'],
     ['DATABASE_URL', 'secret-password'],
+    ['FIREBASE_SERVICE_ACCOUNT_PATH', '   '],
   ])('rejects %s=%s without repeating the value', (name, value) => {
     const message = configErrorMessage({ ...VALID_ENVIRONMENT, [name]: value });
 

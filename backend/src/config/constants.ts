@@ -12,7 +12,24 @@ export const API_BASE_PATH = '/api/v1';
 export const ApiRoute = {
   /** API-01 */
   HEALTH: '/health',
+  /** Prefix of the admin endpoints API-27 to API-35; every one needs the admin claim (CON-5). */
+  ADMIN: '/admin',
 } as const;
+
+/**
+ * Scheme of the sign-in token in `Authorization: Bearer <token>` (SRS 5.3). Schemes are
+ * case-insensitive, so it is compared in lower case.
+ */
+export const BEARER_AUTHORIZATION_SCHEME = 'bearer';
+
+/** Firebase custom claim that gives an account the admin role (CON-5, ADR-6). */
+export const ADMIN_CLAIM = 'admin';
+
+/**
+ * Longest endpoint text kept in a security log entry (SRS 4.4 SecurityLog, SEC-8). A
+ * rejected request can carry any path, so longer ones are cut to keep entries small.
+ */
+export const SECURITY_LOG_ENDPOINT_MAX_LENGTH = 200;
 
 /** Signals that stop the server gracefully (`docker stop` sends SIGTERM). */
 export const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;

@@ -100,12 +100,28 @@ export class ContactsService {
 
   /** API-08: the removed contact gets nothing more from the owner (FR-52). */
   async removeContact(ownerUserId: string, contactId: string): Promise<void> {
+    await this.requireOwnContact(ownerUserId, contactId);
+    await this.repository.delete(contactId);
+  }
+
+  /** The owner's contact: 404 if there is no such contact, 403 if it is another user's. */
+  async requireOwnContact(ownerUserId: string, contactId: string): Promise<TrustedContact> {
     const contact = await this.repository.findById(contactId);
     if (contact === undefined) {
       throw new AppError(ErrorCode.NOT_FOUND, ErrorMessage.CONTACT_NOT_FOUND);
     }
     assertOwnedBy(contact.ownerUserId, ownerUserId);
-    await this.repository.delete(contactId);
+    return contact;
+  }
+
+  /** Accounts to tell during or after an emergency: active contacts with SOS sharing on (BR-7). */
+  listSosRecipientUserIds(ownerUserId: string): Promise<string[]> {
+    return this.repository.listSosRecipientUserIds(ownerUserId);
+  }
+
+  /** The links in which this account is someone's trusted contact (API-17). */
+  listLinkIdsForContact(contactUserId: string): Promise<string[]> {
+    return this.repository.listLinkIdsForContact(contactUserId);
   }
 
   /**

@@ -2,17 +2,11 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { createUserRouters } from '../../../src/container.ts';
 import { sql } from '../../../src/db/sql.ts';
-import { JourneysController } from '../../../src/modules/journeys/journeys.controller.ts';
-import { JourneysRepository } from '../../../src/modules/journeys/journeys.repository.ts';
-import { createJourneysRouter } from '../../../src/modules/journeys/journeys.routes.ts';
-import { JourneysService } from '../../../src/modules/journeys/journeys.service.ts';
-import { SystemDefaultsRepository } from '../../../src/modules/system-defaults/system-defaults.repository.ts';
-import { SystemDefaultsService } from '../../../src/modules/system-defaults/system-defaults.service.ts';
-import { UsersRepository } from '../../../src/modules/users/users.repository.ts';
-import { UsersService } from '../../../src/modules/users/users.service.ts';
 import { TEST_USER, TestToken } from '../../support/auth/fake-token-verifier.ts';
 import { buildTestApp, type TestApp } from '../../support/build-test-app.ts';
+import { buildTestServices } from '../../support/build-test-services.ts';
 import { insertUser, type UserRow } from '../../support/database/fixtures.ts';
 import { useTestDatabase } from '../../support/database/use-test-database.ts';
 import { withField } from '../../support/request-body.ts';
@@ -46,16 +40,12 @@ let securityEvents: TestApp['securityEvents'];
 let owner: UserRow;
 let stranger: UserRow;
 
-/** The real users and journeys services on the test database; only Firebase is faked. */
+/** The real services, wired as in production, on the test database; Firebase is faked. */
 beforeEach(async () => {
-  const usersService = new UsersService(
-    new UsersRepository(database),
-    new SystemDefaultsService(new SystemDefaultsRepository(database)),
-  );
-  const journeysService = new JourneysService(new JourneysRepository(database), usersService);
+  const services = buildTestServices(database);
   const testApp = buildTestApp({
-    userRouters: [createJourneysRouter(new JourneysController(journeysService))],
-    accountStanding: usersService,
+    userRouters: createUserRouters(services),
+    accountStanding: services.usersService,
   });
   app = testApp.app;
   securityEvents = testApp.securityEvents;

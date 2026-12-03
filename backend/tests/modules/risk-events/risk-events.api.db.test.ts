@@ -2,23 +2,11 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { createUserRouters } from '../../../src/container.ts';
 import { sql } from '../../../src/db/sql.ts';
-import { IncidentsRepository } from '../../../src/modules/incidents/incidents.repository.ts';
-import { IncidentsService } from '../../../src/modules/incidents/incidents.service.ts';
-import { JourneysController } from '../../../src/modules/journeys/journeys.controller.ts';
-import { JourneysRepository } from '../../../src/modules/journeys/journeys.repository.ts';
-import { createJourneysRouter } from '../../../src/modules/journeys/journeys.routes.ts';
-import { JourneysService } from '../../../src/modules/journeys/journeys.service.ts';
-import { RiskEventsController } from '../../../src/modules/risk-events/risk-events.controller.ts';
-import { RiskEventsRepository } from '../../../src/modules/risk-events/risk-events.repository.ts';
-import { createRiskEventsRouter } from '../../../src/modules/risk-events/risk-events.routes.ts';
-import { RiskEventsService } from '../../../src/modules/risk-events/risk-events.service.ts';
-import { SystemDefaultsRepository } from '../../../src/modules/system-defaults/system-defaults.repository.ts';
-import { SystemDefaultsService } from '../../../src/modules/system-defaults/system-defaults.service.ts';
-import { UsersRepository } from '../../../src/modules/users/users.repository.ts';
-import { UsersService } from '../../../src/modules/users/users.service.ts';
 import { TEST_USER, TestToken } from '../../support/auth/fake-token-verifier.ts';
 import { buildTestApp, type TestApp } from '../../support/build-test-app.ts';
+import { buildTestServices } from '../../support/build-test-services.ts';
 import {
   insertIncident,
   insertJourney,
@@ -60,27 +48,14 @@ function pendingDeviation(): object {
 }
 
 /**
- * The real services on the test database; only Firebase is faked. The owner has a synced
- * journey and incident.
+ * The real services, wired as in production, on the test database; Firebase is faked.
+ * The owner has a synced journey and incident.
  */
 beforeEach(async () => {
-  const usersService = new UsersService(
-    new UsersRepository(database),
-    new SystemDefaultsService(new SystemDefaultsRepository(database)),
-  );
-  const journeysService = new JourneysService(new JourneysRepository(database), usersService);
-  const riskEventsService = new RiskEventsService(
-    new RiskEventsRepository(database),
-    usersService,
-    journeysService,
-    new IncidentsService(new IncidentsRepository(database)),
-  );
+  const services = buildTestServices(database);
   const testApp = buildTestApp({
-    userRouters: [
-      createJourneysRouter(new JourneysController(journeysService)),
-      createRiskEventsRouter(new RiskEventsController(riskEventsService)),
-    ],
-    accountStanding: usersService,
+    userRouters: createUserRouters(services),
+    accountStanding: services.usersService,
   });
   app = testApp.app;
   securityEvents = testApp.securityEvents;

@@ -3,18 +3,11 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { INVITE_CODE_PATTERN } from '../../../src/config/constants.ts';
+import { createUserRouters } from '../../../src/container.ts';
 import { sql } from '../../../src/db/sql.ts';
-import { RandomInviteCodeGenerator } from '../../../src/integrations/invite-codes/invite-code-generator.ts';
-import { ContactsController } from '../../../src/modules/contacts/contacts.controller.ts';
-import { ContactsRepository } from '../../../src/modules/contacts/contacts.repository.ts';
-import { createContactsRouter } from '../../../src/modules/contacts/contacts.routes.ts';
-import { ContactsService } from '../../../src/modules/contacts/contacts.service.ts';
-import { SystemDefaultsRepository } from '../../../src/modules/system-defaults/system-defaults.repository.ts';
-import { SystemDefaultsService } from '../../../src/modules/system-defaults/system-defaults.service.ts';
-import { UsersRepository } from '../../../src/modules/users/users.repository.ts';
-import { UsersService } from '../../../src/modules/users/users.service.ts';
 import { TEST_USER, TestToken } from '../../support/auth/fake-token-verifier.ts';
 import { buildTestApp, type TestApp } from '../../support/build-test-app.ts';
+import { buildTestServices } from '../../support/build-test-services.ts';
 import { insertUser, type UserRow } from '../../support/database/fixtures.ts';
 import { useTestDatabase } from '../../support/database/use-test-database.ts';
 import { withField } from '../../support/request-body.ts';
@@ -51,22 +44,14 @@ let contactPerson: UserRow;
 let stranger: UserRow;
 
 /**
- * The real users and contacts services on the test database; only Firebase is faked.
+ * The real services, wired as in production, on the test database; Firebase is faked.
  * Three registered people: the owner (TEST_USER), the person they invite, and a stranger.
  */
 beforeEach(async () => {
-  const usersService = new UsersService(
-    new UsersRepository(database),
-    new SystemDefaultsService(new SystemDefaultsRepository(database)),
-  );
-  const contactsService = new ContactsService(
-    new ContactsRepository(database),
-    usersService,
-    new RandomInviteCodeGenerator(),
-  );
+  const services = buildTestServices(database);
   const testApp = buildTestApp({
-    userRouters: [createContactsRouter(new ContactsController(contactsService))],
-    accountStanding: usersService,
+    userRouters: createUserRouters(services),
+    accountStanding: services.usersService,
   });
   app = testApp.app;
   securityEvents = testApp.securityEvents;

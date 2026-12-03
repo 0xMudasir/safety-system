@@ -24,6 +24,10 @@ export const ApiRoute = {
   CONTACT: '/contacts/:id',
   /** API-09 */
   INVITES_ACCEPT: '/invites/accept',
+  /** API-10 */
+  JOURNEY: '/journeys/:id',
+  /** API-11 */
+  RISK_EVENT: '/risk-events/:id',
   /** Prefix of the admin endpoints API-27 to API-35; every one needs the admin claim (CON-5). */
   ADMIN: '/admin',
 } as const;
@@ -45,6 +49,12 @@ export const SECURITY_LOG_ENDPOINT_MAX_LENGTH = 200;
 
 /** Phone numbers are E.164 (CLAUDE.md §4 item 13); the database checks the same pattern. */
 export const E164_PHONE_NUMBER_PATTERN = /^\+[1-9][0-9]{1,14}$/;
+
+/** Coordinates are decimal degrees (SRS 4.4); the database checks the same ranges. */
+export const COORDINATE_RANGES = {
+  latitude: { min: -90, max: 90 },
+  longitude: { min: -180, max: 180 },
+} as const;
 
 /**
  * Allowed range of each safety preference and system default, in the SRS 4.4 units
@@ -73,6 +83,7 @@ export const INVITE_CODE_PATTERN = new RegExp(
  */
 export const TextLimit = {
   PERSON_NAME: 100,
+  DESTINATION_NAME: 200,
   APP_VERSION: 50,
   FCM_TOKEN: 4096,
 } as const;
@@ -98,4 +109,7 @@ export const REDACTED_LOG_FIELDS = [
   'latitude',
   'longitude',
   'location',
+  'destinationName',
+  'destinationLatitude',
+  'destinationLongitude',
 ] as const;

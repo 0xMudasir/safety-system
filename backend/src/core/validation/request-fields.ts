@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { E164_PHONE_NUMBER_PATTERN } from '../../config/constants.ts';
+import { COORDINATE_RANGES, E164_PHONE_NUMBER_PATTERN } from '../../config/constants.ts';
 
 /*
  * Field schemas shared by the modules' request schemas, so every endpoint checks the same
@@ -11,6 +11,18 @@ export const e164PhoneNumber = z.string().regex(E164_PHONE_NUMBER_PATTERN);
 
 /** An ISO 8601 timestamp in UTC (ending in Z), read as a Date. */
 export const utcTimestamp = z.iso.datetime().transform((value) => new Date(value));
+
+/** A latitude in decimal degrees, -90 to 90. */
+export const latitude = z
+  .number()
+  .min(COORDINATE_RANGES.latitude.min)
+  .max(COORDINATE_RANGES.latitude.max);
+
+/** A longitude in decimal degrees, -180 to 180. */
+export const longitude = z
+  .number()
+  .min(COORDINATE_RANGES.longitude.min)
+  .max(COORDINATE_RANGES.longitude.max);
 
 /** Text that is not blank once trimmed, stored trimmed. */
 export function requiredText(maxLength: number): z.ZodString {

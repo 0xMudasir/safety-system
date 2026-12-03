@@ -21,20 +21,20 @@ The SRS fixes the stack and pins the main packages in **5.2** (baseline checked 
 
 | ID | Proposal | Status |
 |---|---|---|
-| A1.1 | Start from the SRS 5.2 versions: firebase_auth 7.0.0, firebase_core 5.0.0, firebase_messaging 17.0.0, Firebase JS SDK 13.0.0, firebase-admin 14.5.0, mapbox_maps_flutter 3.33.0, flutter_webrtc 1.6.2+hotfix.4, socket.io 4.8.4, socket_io_client 3.1.6, drift 2.35.2, sqlite3 3.7.1 (SQLCipher source). At S1, check each for a newer patch release. Pin the exact versions used and update SRS 5.2 if any changed. **S1 check (2 Dec 2026), latest releases:** newer **patch** only: firebase-admin 14.5.1, drift 2.35.4. Newer **minor**: Firebase JS SDK 13.4.0, firebase_auth 7.1.0, firebase_core 5.2.0, firebase_messaging 17.1.0, mapbox_maps_flutter 3.36.0, flutter_webrtc 1.7.0, sqlite3 3.9.2. Unchanged: socket.io 4.8.4, socket_io_client 3.1.6. **Team to decide at S3:** take the two patches only (suggested), or the minors too. Versions are pinned when installed (B1, F1). | Proposed |
+| A1.1 | Start from the SRS 5.2 versions: firebase_auth 7.0.0, firebase_core 5.0.0, firebase_messaging 17.0.0, Firebase JS SDK 13.0.0, firebase-admin 14.5.0, mapbox_maps_flutter 3.33.0, flutter_webrtc 1.6.2+hotfix.4, socket.io 4.8.4, socket_io_client 3.1.6, drift 2.35.2, sqlite3 3.7.1 (SQLCipher source). At S1, check each for a newer patch release. Pin the exact versions used and update SRS 5.2 if any changed. **S1 check (2 Dec 2026), latest releases:** newer **patch** only: firebase-admin 14.5.1, drift 2.35.4. Newer **minor**: Firebase JS SDK 13.4.0, firebase_auth 7.1.0, firebase_core 5.2.0, firebase_messaging 17.1.0, mapbox_maps_flutter 3.36.0, flutter_webrtc 1.7.0, sqlite3 3.9.2. Unchanged: socket.io 4.8.4, socket_io_client 3.1.6. **Team to decide at S3:** take the two patches only (suggested), or the minors too. Versions are pinned when installed (B1, F1). | Confirmed (S3): patches only. Pin firebase-admin **14.5.1** and drift **2.35.4**; every other package stays at its SRS 5.2 version. |
 
 ### A2. Backend libraries (Node.js 24 + Express 5 + TypeScript)
 
 | ID | Purpose | Proposal | Why | Status |
 |---|---|---|---|---|
-| A2.1 | Database access | `pg` (node-postgres) with plain parameterized SQL in repository classes | No ORM to learn or explain; full control of the SQL schema from 4.4 | Proposed |
-| A2.2 | Migrations | `node-pg-migrate` | Plain SQL migrations with up and down steps | Proposed |
-| A2.3 | Request validation and API docs | `zod` schemas, with the OpenAPI document generated from them (`@asteasolutions/zod-to-openapi`) | One source for validation and docs, so they can't drift apart (MNT-3) | Proposed |
-| A2.4 | Logging | `pino` | Structured logs with levels; fields can be redacted (SEC-8) | Proposed |
-| A2.5 | HTTP hardening | `helmet` and `cors` (dashboard origin only) | Standard security headers | Proposed |
-| A2.6 | Scheduled jobs | `node-cron`, inside the backend service | Health checks every 5 min (AVL-1) and daily log deletion (90 days), with no extra container | Proposed |
-| A2.7 | Tests | Vitest + Supertest; a real PostgreSQL 18 in Docker for repository tests | Fast TypeScript tests; the database rules are tested for real | Proposed |
-| A2.8 | Code quality | ESLint (typescript-eslint, strict) + Prettier; TypeScript `strict: true` | Consistent, smell-free code | Proposed |
+| A2.1 | Database access | `pg` (node-postgres) with plain parameterized SQL in repository classes | No ORM to learn or explain; full control of the SQL schema from 4.4 | Confirmed |
+| A2.2 | Migrations | `node-pg-migrate` | Plain SQL migrations with up and down steps | Confirmed |
+| A2.3 | Request validation and API docs | `zod` schemas, with the OpenAPI document generated from them (`@asteasolutions/zod-to-openapi`) | One source for validation and docs, so they can't drift apart (MNT-3) | Confirmed |
+| A2.4 | Logging | `pino` | Structured logs with levels; fields can be redacted (SEC-8) | Confirmed |
+| A2.5 | HTTP hardening | `helmet` and `cors` (dashboard origin only) | Standard security headers | Confirmed |
+| A2.6 | Scheduled jobs | `node-cron`, inside the backend service | Health checks every 5 min (AVL-1) and daily log deletion (90 days), with no extra container | Confirmed |
+| A2.7 | Tests | Vitest + Supertest; a real PostgreSQL 18 in Docker for repository tests | Fast TypeScript tests; the database rules are tested for real | Confirmed |
+| A2.8 | Code quality | ESLint (typescript-eslint, strict) + Prettier; TypeScript `strict: true` | Consistent, smell-free code | Confirmed |
 
 ### A3. Mobile libraries (Flutter)
 
@@ -42,27 +42,27 @@ Platform plugins are added to SRS 5.2 once confirmed (5.2 note: *"If the team pi
 
 | ID | Purpose | Proposal | Why | Status |
 |---|---|---|---|---|
-| A3.1 | State management and dependency injection | `flutter_riverpod` | One library for both; easy to test with overrides | Proposed |
-| A3.2 | Navigation | `go_router` | Declarative routes, redirects for sign-in, onboarding and App blocked | Proposed |
-| A3.3 | HTTP client | `dio` | Interceptors for the ID token and error mapping | Proposed |
-| A3.4 | Secure key storage | `flutter_secure_storage` | Database key in Android Keystore / iOS Keychain | Proposed |
-| A3.5 | Connectivity | `connectivity_plus` | Connection status (FR-42, FR-49) | Proposed |
-| A3.6 | Location | `geolocator` | Foreground and background location | Proposed |
-| A3.7 | Permissions | `permission_handler` (Kotlin code only for the two Android settings it doesn't cover) | Onboarding checks (FR-50, FR-55) | Proposed |
-| A3.8 | Battery | `battery_plus` | Low-battery level (FR-46) | Proposed |
-| A3.9 | Picking a phone contact | `flutter_contacts` | Add contact (FR-52) | Proposed |
-| A3.10 | Local notifications | `flutter_local_notifications` | Showing pushes in the foreground; the safety check over the lock screen | Proposed |
-| A3.11 | IDs | `uuid` | IDs generated on the phone for idempotent sync | Proposed |
-| A3.12 | Localization | `flutter_localizations` + `intl` (ARB files) | English and Urdu, right-to-left (UI-6) | Proposed |
+| A3.1 | State management and dependency injection | `flutter_riverpod` | One library for both; easy to test with overrides | Confirmed |
+| A3.2 | Navigation | `go_router` | Declarative routes, redirects for sign-in, onboarding and App blocked | Confirmed |
+| A3.3 | HTTP client | `dio` | Interceptors for the ID token and error mapping | Confirmed |
+| A3.4 | Secure key storage | `flutter_secure_storage` | Database key in Android Keystore / iOS Keychain | Confirmed |
+| A3.5 | Connectivity | `connectivity_plus` | Connection status (FR-42, FR-49) | Confirmed |
+| A3.6 | Location | `geolocator` | Foreground and background location | Confirmed |
+| A3.7 | Permissions | `permission_handler` (Kotlin code only for the two Android settings it doesn't cover) | Onboarding checks (FR-50, FR-55) | Confirmed |
+| A3.8 | Battery | `battery_plus` | Low-battery level (FR-46) | Confirmed |
+| A3.9 | Picking a phone contact | `flutter_contacts` | Add contact (FR-52) | Confirmed |
+| A3.10 | Local notifications | `flutter_local_notifications` | Showing pushes in the foreground; the safety check over the lock screen | Confirmed |
+| A3.11 | IDs | `uuid` | IDs generated on the phone for idempotent sync | Confirmed |
+| A3.12 | Localization | `flutter_localizations` + `intl` (ARB files) | English and Urdu, right-to-left (UI-6) | Confirmed |
 | A3.13 | Background journey service | Decided at **J3** after a short test of two options: `geolocator`'s Android foreground notification, or a small Kotlin foreground service | ADR-13 needs an ongoing notification while a journey runs | Open (J3) |
-| A3.14 | Tests and lint | `flutter_test`, `mocktail`, `integration_test`; `flutter_lints` plus stricter rules | Standard Flutter tooling | Proposed |
+| A3.14 | Tests and lint | `flutter_test`, `mocktail`, `integration_test`; `flutter_lints` plus stricter rules | Standard Flutter tooling | Confirmed |
 
 ### A4. Admin dashboard libraries (React + Vite + TypeScript)
 
 | ID | Purpose | Proposal | Status |
 |---|---|---|---|
-| A4.1 | Routing | `react-router` | Proposed |
-| A4.2 | Tests | Vitest + React Testing Library | Proposed |
+| A4.1 | Routing | `react-router` | Confirmed |
+| A4.2 | Tests | Vitest + React Testing Library | Confirmed |
 | A4.3 | UI components | Decided at A1 together with B-5 (admin screen designs) | Open (A1) |
 
 ### A5. System default values and limits
@@ -71,18 +71,18 @@ The SRS (BR-2, FR-51, 4.4 SystemDefaults) says these values have **system defaul
 
 | ID | Setting | Proposed default | Proposed allowed range | Note | Status |
 |---|---|---|---|---|---|
-| A5.1 | Safety check response time | 60 s | 15–300 s | Countdown on the safety check (FR-5, FR-6) | Proposed |
-| A5.2 | Route deviation threshold | 100 m | 50–1000 m | 100 m is also the example used in the SRS's UT-04 | Proposed |
-| A5.3 | Journey delay threshold | 10 min | 5–120 min | Beyond the expected arrival time (FR-18) | Proposed |
-| A5.4 | Low-battery level | **15 %** (from the SRS) | 5–50 % | FR-46 | Default Confirmed (SRS); range Proposed |
-| A5.5 | Deviation confirmation | 3 readings in a row beyond the threshold | — | FR-16: "a single reading beyond it shall not be identified as a deviation" | Proposed |
-| A5.6 | Location interval during a journey | 15 s | — | PER-2 requires ≤ 30 s | Proposed |
-| A5.7 | Location sharing interval during an emergency | 15 s | — | C5 | Proposed |
-| A5.8 | Retry waits (queue and alerts) | 5 s, doubling each time, maximum 5 min, no limit on attempts | — | FR-25, FR-45: retry until it succeeds | Proposed |
-| A5.9 | Hardware SOS pattern (Android) | Power button pressed **3 times within 3 seconds** | — | FR-2 says only "configured pattern, such as a power-button multi-press". 3 presses avoids Android's own 5-press Emergency SOS and the double-press camera shortcut. Android apps can only see the presses as screen on/off events. | Proposed |
-| A5.10 | Invite code | 8 characters, letters and digits without look-alikes (0/O, 1/I), single use, no expiry | — | FR-52, API-09; the SRS doesn't mention expiry, so none is added | Proposed |
-| A5.11 | TURN credential lifetime | 1 hour; the app asks for new ones when it reconnects | — | API-22 "short-lived" | Proposed |
-| A5.12 | Learned-profile backup encryption | PBKDF2-HMAC-SHA256 (600,000 iterations, random 16-byte salt) and AES-256-GCM, done on the phone with the `cryptography` package | — | FR-58, BR-19; the parameters go into SRS 5.1 | Proposed (confirm at R4) |
+| A5.1 | Safety check response time | 60 s | 15–300 s | Countdown on the safety check (FR-5, FR-6) | Confirmed |
+| A5.2 | Route deviation threshold | 100 m | 50–1000 m | 100 m is also the example used in the SRS's UT-04 | Confirmed |
+| A5.3 | Journey delay threshold | 10 min | 5–120 min | Beyond the expected arrival time (FR-18) | Confirmed |
+| A5.4 | Low-battery level | **15 %** (from the SRS) | 5–50 % | FR-46 | Confirmed (default from the SRS; range at S3) |
+| A5.5 | Deviation confirmation | 3 readings in a row beyond the threshold | — | FR-16: "a single reading beyond it shall not be identified as a deviation" | Confirmed |
+| A5.6 | Location interval during a journey | 15 s | — | PER-2 requires ≤ 30 s | Confirmed |
+| A5.7 | Location sharing interval during an emergency | 15 s | — | C5 | Confirmed |
+| A5.8 | Retry waits (queue and alerts) | 5 s, doubling each time, maximum 5 min, no limit on attempts | — | FR-25, FR-45: retry until it succeeds | Confirmed |
+| A5.9 | Hardware SOS pattern (Android) | Power button pressed **3 times within 3 seconds** | — | FR-2 says only "configured pattern, such as a power-button multi-press". 3 presses avoids Android's own 5-press Emergency SOS and the double-press camera shortcut. Android apps can only see the presses as screen on/off events. | Confirmed |
+| A5.10 | Invite code | 8 characters, letters and digits without look-alikes (0/O, 1/I), single use, no expiry | — | FR-52, API-09; the SRS doesn't mention expiry, so none is added | Confirmed |
+| A5.11 | TURN credential lifetime | 1 hour; the app asks for new ones when it reconnects | — | API-22 "short-lived" | Confirmed |
+| A5.12 | Learned-profile backup encryption | PBKDF2-HMAC-SHA256 (600,000 iterations, random 16-byte salt) and AES-256-GCM, done on the phone with the `cryptography` package | — | FR-58, BR-19; the parameters go into SRS 5.1 | Confirmed (S3); recheck the parameters at R4 |
 
 ---
 
@@ -122,7 +122,7 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - SRS impact: 2.3 (build environment row) and 5.5 (Development environment: "Flutter app in Android Studio").
 
 ### D-002 · Major modules for the 60 % checkpoint
-- Date: 2026-12-02 · Step: — · Decided by: developer; to be confirmed by the team at S3
+- Date: 2026-12-02 · Step: — · Decided by: developer; confirmed at S3 (2026-12-02)
 - Decision: **M1 Emergency Activation, M4 Emergency Communication, M3 Smart Journey Monitoring**, on top of the complete backend.
 - Reason: M1 is the core purpose; M4 makes the SOS reach someone and shows the push/SMS fallback; M3 shows proactive detection and offline monitoring. Together they form one end-to-end demo. M2 needs M3's journey data first; M5 depends on deployed TURN infrastructure. (Full reasoning in `README.md`.)
 - SRS impact: 4.7 Sprint Plan.
@@ -134,7 +134,7 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - SRS impact: 4.7 Sprint Plan.
 
 ### D-004 · Code architecture
-- Date: 2026-12-02 · Step: — · Decided by: developer; to be confirmed by the team at S3
+- Date: 2026-12-02 · Step: — · Decided by: developer; confirmed at S3 (2026-12-02)
 - Decision: Backend: a modular monolith with routes → controller → service → repository per feature, external services behind interfaces, one composition root. Mobile: feature-first clean architecture (data / domain / presentation), platform code behind interfaces in `core/platform`.
 - Reason: Matches the modular, layered architecture in SRS 4.2; each layer can be tested on its own; easy to explain in the viva.
 - SRS impact: 4.2 (can be mentioned under Architecture Style), 5.1.
@@ -153,7 +153,7 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - SRS impact: 5.5 CI/CD (name GitHub and GitHub Actions).
 
 ### D-007 · Repository conventions and how they are checked
-- Date: 2026-12-02 · Step: S1 · Decided by: developer; to be confirmed by the team at S3
+- Date: 2026-12-02 · Step: S1 · Decided by: developer; confirmed at S3 (2026-12-02)
 - Decision: Commit messages follow `<type>(<scope>): <description> [<step ID>]`. One shell script, `.githooks/commit-msg`, checks this both as a local Git hook (enabled once per clone with `git config core.hooksPath .githooks`) and in CI for every commit of a pull request. CI also fails if any tracked file matches `.gitignore`, which catches a secret added with `git add -f`. `.gitattributes` keeps LF line endings for every teammate; `.editorconfig` sets UTF-8, LF and 2-space indents (4 for Kotlin, Gradle, Java, Swift). `.vscode/extensions.json` also recommends the EditorConfig extension, because VS Code ignores `.editorconfig` without it.
 - Reason: No new dependency (commitlint or husky would need team confirmation, `CLAUDE.md` §3), and the same rule runs locally and in CI.
 - SRS impact: none.
@@ -163,6 +163,12 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - Decision: `infra/docker-compose.yml` pins **postgres:18.7** and **coturn/coturn:4.19.2** (latest releases on 2 Dec 2026). PostgreSQL data lives in the named volume `postgres-data`, mounted at `/var/lib/postgresql` (the path PostgreSQL 18 images expect), and the port is published on 127.0.0.1 only. coturn accepts only credentials derived from `TURN_SHARED_SECRET` (`--use-auth-secret`), runs without TLS in development, and relays on a small UDP range (49160–49200). Every value comes from `infra/.env`; a missing value stops `docker compose` with a message. The default host port for PostgreSQL is **5433**, because 5432 is often used by another PostgreSQL on a development PC (it is on this one).
 - Reason: Matches SRS 5.5 (PostgreSQL and coturn in local Docker containers for development) and SED-10 (no open relay). TURN over TLS on 5349 needs the production certificate, so it comes at D1. Phones on the LAN need coturn's `--external-ip`, which is added at V1.
 - SRS impact: 5.2 / 5.5 can name the pinned versions (coturn is "current stable release" now).
+
+### D-009 · Section A confirmed (step S3)
+- Date: 2026-12-02 · Step: S3 · Decided by: developer (single active developer)
+- Decision: Every Section A item is **Confirmed as proposed**, except A1.1, where only the two patch releases are taken (firebase-admin 14.5.1, drift 2.35.4; every other package stays at its SRS 5.2 version). D-002, D-004 and D-007 are confirmed too. Two items stay open by design: A3.13 (background journey service, decided at J3) and A4.3 (admin UI components, decided at A1). A5.12 (backup encryption) is rechecked at R4.
+- Reason: The proposals were chosen to be simple and easy to explain in the viva. Taking only patch releases keeps SRS 5.2 almost unchanged.
+- SRS impact: 5.2 (firebase-admin 14.5.1, drift 2.35.4; add the confirmed Flutter plugins from A3), BR-2 and 4.4 SystemDefaults (default values from A5).
 
 ---
 

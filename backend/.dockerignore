@@ -6,3 +6,6 @@ tests
 .env.*
 Dockerfile
 .dockerignore
+
+# Firebase service account keys (secrets, from the team)
+*firebase-adminsdk*.json

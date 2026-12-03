@@ -216,6 +216,50 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - Reason: Follows SRS 4.4 (3NF, IDs from the phone, cascade from User, `CHECK` for every enum, the listed indexes) with the confirmed libraries. The database itself guarantees the rules, so a bug in a service can't store invalid data.
 - SRS impact: 4.4 Constraints (A5 ranges; the evidence rule with `locationAvailable`; a NULL preference means the system default), 5.2 (pg, node-pg-migrate).
 
+### D-012 · Authentication, authorization and security logging (step B3)
+- Date: 2026-12-03 · Step: B3 · Decided by: developer
+- Decision:
+  - **Firebase:**
+    - the team's project is `fyp1-2a16c`, used through firebase-admin 14.5.1 (A1.1);
+    - the backend reads the service account key from the file named in `FIREBASE_SERVICE_ACCOUNT_PATH`;
+    - Git and Docker both ignore `*firebase-adminsdk*.json`, so production mounts the key at run time (D1);
+    - errors about the key file never quote its contents.
+  - **Denied by default.** `buildApp` mounts routers in three groups, so a module can't forget a guard:
+    - public: only API-01;
+    - user: everything else under `/api/v1`, behind `requireUser`;
+    - admin: everything under `/api/v1/admin`, behind `requireAdmin`.
+
+    An unknown path under `/api/v1` answers 401 without a token and 404 with one. An unknown admin path checks the admin claim first.
+  - **Token check:** `verifyIdToken` without `checkRevoked`. The signature, expiry, audience and issuer are checked against Google's cached public keys, with no call to Firebase per request. Suspension is checked in the backend's own `users.account_status` on every user request. How a deleted or revoked account is cut off is left to B11: deleting the Firebase user stops token refresh, so its last token expires within an hour.
+  - **`requireUser`:**
+    - 401 for a missing, malformed, invalid or expired token;
+    - 401 when the email isn't verified (FR-53, UC-01 step 4). After the user verifies, the app refreshes its token;
+    - 403 for a suspended account;
+    - a verified user with no profile yet passes, because API-03 is how they create it.
+  - **`requireAdmin`:**
+    - checks only the token and the custom claim `admin: true` (exactly `true`);
+    - doesn't require a verified email, because only the team sets the claim, and accounts added in the Firebase console start unverified;
+    - doesn't require a `users` row.
+  - **Firebase errors:**
+    - `auth/internal-error` and `auth/invalid-credential` mean the server is misconfigured, so they return 500;
+    - every other Firebase Auth error returns 401.
+
+    Firebase reports a failed download of its public keys as `auth/argument-error`, so a Google outage would show as 401s in the security log rather than 500s.
+  - **Security log:**
+    - one error middleware, placed just before the error handler, records every 401 as `invalid_token` and every 403 as `unauthorized_request`, exactly once, wherever it was thrown (guard or service);
+    - it stores the user ID when the token was verified;
+    - the endpoint is the method and path, with no query string, cut to 200 characters;
+    - if the write fails, the client still gets its 401 or 403 and the failure is logged at ERROR.
+  - **Ownership helpers** for services: `assertOwnedBy` for an existing record, and `assertNewOrOwnedBy` for sync PUTs with IDs generated on the phone (BR-13). They throw 403, which is logged. Deciding 404 stays with each service.
+  - **Signed-in user:** controllers call `getSignedInUser(request)` to get `{ id, email }` from the token. The email always comes from the token, since API-03 has no email field.
+  - **Admin role command:**
+    - `npm run admin:grant -- <email>`; in the image, `node dist/integrations/firebase/grant-admin.js <email>`;
+    - it keeps the account's other claims, and the role applies after the next sign-in;
+    - there's no revoke command, since the plan doesn't ask for one;
+    - firebase-admin itself prints a harmless "`fromJSON` is deprecated" notice when the command runs.
+- Reason: SRS 4.6, 5.3 (401 and 403 are "logged, SEC-8") and SED-1 to SED-3. With the guards at app level, no route can be left open by mistake. Checking the token locally keeps every request fast and free of a Firebase call.
+- SRS impact: 5.3 error table (403 also for a suspended account; 401 also for an unverified email); 4.6 (tokens are checked without a per-request revocation check; suspension is checked in the server database).
+
 ---
 
 ## D. SRS sections to complete or correct after development

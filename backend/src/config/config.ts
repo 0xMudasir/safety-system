@@ -15,6 +15,7 @@ const environmentSchema = z.object({
   PORT: z.coerce.number().int().positive().max(MAX_TCP_PORT),
   LOG_LEVEL: z.enum(LogLevel),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  FIREBASE_SERVICE_ACCOUNT_PATH: z.string().trim().min(1),
 });
 
 export interface AppConfig {
@@ -23,6 +24,11 @@ export interface AppConfig {
   readonly logLevel: LogLevel;
   /** PostgreSQL connection string; it holds the password, so it is never logged. */
   readonly databaseUrl: string;
+  /**
+   * Path to the Firebase service account key (JSON) that verifies sign-in tokens and sets
+   * the admin claim (SI-1, CON-5). The file is a secret: it stays out of Git and images.
+   */
+  readonly firebaseServiceAccountPath: string;
 }
 
 export class ConfigError extends Error {
@@ -47,5 +53,6 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
     port: result.data.PORT,
     logLevel: result.data.LOG_LEVEL,
     databaseUrl: result.data.DATABASE_URL,
+    firebaseServiceAccountPath: result.data.FIREBASE_SERVICE_ACCOUNT_PATH,
   };
 }

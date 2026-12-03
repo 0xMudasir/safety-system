@@ -13,6 +13,7 @@
     "start": "node dist/server.js",
     "migrate": "node --env-file=.env src/db/migrate.ts up",
     "migrate:down": "node --env-file=.env src/db/migrate.ts down",
+    "admin:grant": "node --env-file=.env src/integrations/firebase/grant-admin.ts",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit && eslint . --max-warnings 0 && prettier --check .",
     "format": "prettier --write .",
@@ -21,6 +22,7 @@
   },
   "dependencies": {
     "express": "5.3.0",
+    "firebase-admin": "14.5.1",
     "helmet": "8.3.0",
     "node-pg-migrate": "9.0.1",
     "pg": "8.23.1",

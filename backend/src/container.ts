@@ -1,11 +1,19 @@
 import type { Express } from 'express';
+import { getAuth } from 'firebase-admin/auth';
 import { buildApp } from './app.ts';
 import type { AppConfig } from './config/config.ts';
+import { createAuthentication } from './core/auth/authentication.ts';
 import { createLogger, type Logger } from './core/logging/logger.ts';
 import { createDatabase, type Database } from './db/database.ts';
+import { createFirebaseApp } from './integrations/firebase/firebase-app.ts';
+import { FirebaseTokenVerifier } from './integrations/firebase/firebase-token-verifier.ts';
 import { HealthController } from './modules/health/health.controller.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
 import { HealthService } from './modules/health/health.service.ts';
+import { SecurityLogsRepository } from './modules/security-logs/security-logs.repository.ts';
+import { SecurityLogsService } from './modules/security-logs/security-logs.service.ts';
+import { UsersRepository } from './modules/users/users.repository.ts';
+import { UsersService } from './modules/users/users.service.ts';
 
 export interface Container {
   readonly app: Express;
@@ -20,12 +28,24 @@ export interface Container {
 export function createContainer(config: AppConfig): Container {
   const logger = createLogger(config.logLevel);
   const database = createDatabase(config.databaseUrl, logger);
+  const firebaseApp = createFirebaseApp(config.firebaseServiceAccountPath);
 
+  const usersService = new UsersService(new UsersRepository(database));
+  const securityLogsService = new SecurityLogsService(new SecurityLogsRepository(database));
   const healthController = new HealthController(new HealthService());
+
+  const authentication = createAuthentication({
+    tokenVerifier: new FirebaseTokenVerifier(getAuth(firebaseApp)),
+    accountStanding: usersService,
+  });
 
   const app = buildApp({
     logger,
-    apiRouters: [createHealthRouter(healthController)],
+    authentication,
+    securityEventRecorder: securityLogsService,
+    publicRouters: [createHealthRouter(healthController)],
+    userRouters: [],
+    adminRouters: [],
   });
 
   return { app, logger, database };

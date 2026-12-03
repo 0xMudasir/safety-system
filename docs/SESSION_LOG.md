@@ -6,3 +6,4 @@ Format: `- **YYYY-MM-DD · <step IDs>:** what was done · decisions taken (D-xxx
 
 ---
 - **2026-12-02 · Planning:** Created README, CLAUDE.md, DEVELOPMENT_PLAN, DECISIONS and the SRS snapshot. Checkpoint modules: M1, M4, M3. SRS conflicts listed in DECISIONS D2. Next: S1 (ask for Git host), then S3 (confirm Section A) before B1.
+- **2026-12-02 · S1:** Private GitHub repo created and pushed; GitHub Actions CI runs repository checks (commit messages, no ignored files tracked) and each app's lint + tests once that app exists; `.githooks/commit-msg`, `.gitignore`, `.gitattributes`, `.editorconfig`, `.vscode/extensions.json`. Decisions D-006 (answers B-7) and D-007; A1.1 version check recorded for S3. Heads-up for F1: `flutter --version` fails on this PC (`git fetch --tags` exits 128). CI passed on test PR #1, though runs showed up late because of a GitHub Actions outage that day. Next: S2, then S3.

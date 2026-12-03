@@ -12,4 +12,5 @@ export const ErrorMessage = {
   ACCOUNT_SUSPENDED: 'This account is suspended.',
   ADMIN_ROLE_REQUIRED: 'This endpoint needs the admin role.',
   NOT_OWN_RECORD: 'This record belongs to another account.',
+  PROFILE_REQUIRED: 'Create the profile first (PUT /me).',
 } as const;

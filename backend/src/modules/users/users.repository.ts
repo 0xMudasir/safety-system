@@ -1,11 +1,77 @@
 import { z } from 'zod';
+import type { SignedInUser } from '../../core/auth/signed-in-user.ts';
 import type { QueryRunner } from '../../db/query-runner.ts';
 import { sql } from '../../db/sql.ts';
-import { AccountStatus } from './users.model.ts';
+import type { SafetyPreferences } from '../system-defaults/system-defaults.model.ts';
+import {
+  AccountStatus,
+  Language,
+  Platform,
+  type Consent,
+  type OwnPreferences,
+  type Profile,
+  type ProfileInput,
+} from './users.model.ts';
 
 const accountStatusRow = z.object({ account_status: z.enum(AccountStatus) });
 
-/** SQL for the users table (SRS 4.4 User). */
+const profileRow = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  phone_number: z.string(),
+  language: z.enum(Language),
+  platform: z.enum(Platform),
+  app_version: z.string(),
+  registered_at: z.date(),
+});
+
+const ownPreferencesRow = z.object({
+  safety_check_timeout_seconds: z.int().nullable(),
+  route_deviation_meters: z.int().nullable(),
+  delay_threshold_minutes: z.int().nullable(),
+  low_battery_percent: z.int().nullable(),
+});
+
+const savedPreferencesRow = z.object({
+  safety_check_timeout_seconds: z.int(),
+  route_deviation_meters: z.int(),
+  delay_threshold_minutes: z.int(),
+  low_battery_percent: z.int(),
+});
+
+const consentRow = z.object({
+  onboarding_confirmed_at: z.date(),
+  profile_backup_enabled: z.boolean(),
+});
+
+function toProfile(row: z.output<typeof profileRow>): Profile {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    phoneNumber: row.phone_number,
+    language: row.language,
+    platform: row.platform,
+    appVersion: row.app_version,
+    registeredAt: row.registered_at,
+  };
+}
+
+function toConsent(row: z.output<typeof consentRow>): Consent {
+  return {
+    onboardingConfirmedAt: row.onboarding_confirmed_at,
+    profileBackupEnabled: row.profile_backup_enabled,
+  };
+}
+
+/** A registered user: the profile and their own preference values. */
+export interface StoredUser {
+  readonly profile: Profile;
+  readonly ownPreferences: OwnPreferences;
+}
+
+/** SQL for the users and consents tables (SRS 4.4 User, Consent). */
 export class UsersRepository {
   private readonly database: QueryRunner;
 
@@ -20,5 +86,119 @@ export class UsersRepository {
       accountStatusRow,
     );
     return row?.account_status;
+  }
+
+  /** The user, or undefined when no profile has been registered yet. */
+  async findUser(userId: string): Promise<StoredUser | undefined> {
+    const row = await this.database.one(
+      sql`
+        SELECT id, name, email, phone_number, language, platform, app_version, registered_at,
+               safety_check_timeout_seconds, route_deviation_meters, delay_threshold_minutes,
+               low_battery_percent
+        FROM users
+        WHERE id = ${userId}
+      `,
+      profileRow.extend(ownPreferencesRow.shape),
+    );
+    if (row === undefined) {
+      return undefined;
+    }
+    return {
+      profile: toProfile(row),
+      ownPreferences: {
+        safetyCheckTimeoutSeconds: row.safety_check_timeout_seconds,
+        routeDeviationMeters: row.route_deviation_meters,
+        delayThresholdMinutes: row.delay_threshold_minutes,
+        lowBatteryPercent: row.low_battery_percent,
+      },
+    };
+  }
+
+  /**
+   * Creates the profile, or updates it and the device details. Registration time and
+   * preferences are kept; the email is always the one from the sign-in token.
+   */
+  async saveProfile(user: SignedInUser, input: ProfileInput): Promise<Profile> {
+    const row = await this.database.one(
+      sql`
+        INSERT INTO users (id, name, email, phone_number, language, fcm_token, platform, app_version)
+        VALUES (${user.id}, ${input.name}, ${user.email}, ${input.phoneNumber}, ${input.language},
+                ${input.fcmToken}, ${input.platform}, ${input.appVersion})
+        ON CONFLICT (id) DO UPDATE SET
+          name = EXCLUDED.name,
+          email = EXCLUDED.email,
+          phone_number = EXCLUDED.phone_number,
+          language = EXCLUDED.language,
+          fcm_token = EXCLUDED.fcm_token,
+          platform = EXCLUDED.platform,
+          app_version = EXCLUDED.app_version,
+          last_active_at = now()
+        RETURNING id, name, email, phone_number, language, platform, app_version, registered_at
+      `,
+      profileRow,
+    );
+    if (row === undefined) {
+      throw new Error('Saving the profile returned no row');
+    }
+    return toProfile(row);
+  }
+
+  /** Stores all four values as the user's own. Undefined when there is no profile yet. */
+  async savePreferences(
+    userId: string,
+    preferences: SafetyPreferences,
+  ): Promise<SafetyPreferences | undefined> {
+    const row = await this.database.one(
+      sql`
+        UPDATE users SET
+          safety_check_timeout_seconds = ${preferences.safetyCheckTimeoutSeconds},
+          route_deviation_meters = ${preferences.routeDeviationMeters},
+          delay_threshold_minutes = ${preferences.delayThresholdMinutes},
+          low_battery_percent = ${preferences.lowBatteryPercent}
+        WHERE id = ${userId}
+        RETURNING safety_check_timeout_seconds, route_deviation_meters, delay_threshold_minutes,
+                  low_battery_percent
+      `,
+      savedPreferencesRow,
+    );
+    return (
+      row && {
+        safetyCheckTimeoutSeconds: row.safety_check_timeout_seconds,
+        routeDeviationMeters: row.route_deviation_meters,
+        delayThresholdMinutes: row.delay_threshold_minutes,
+        lowBatteryPercent: row.low_battery_percent,
+      }
+    );
+  }
+
+  /** The consent record, or undefined before onboarding is confirmed. */
+  async findConsent(userId: string): Promise<Consent | undefined> {
+    const row = await this.database.one(
+      sql`
+        SELECT onboarding_confirmed_at, profile_backup_enabled
+        FROM consents
+        WHERE user_id = ${userId}
+      `,
+      consentRow,
+    );
+    return row && toConsent(row);
+  }
+
+  /** Creates or replaces the consent record. Undefined when there is no profile yet. */
+  async saveConsent(userId: string, consent: Consent): Promise<Consent | undefined> {
+    const row = await this.database.one(
+      sql`
+        INSERT INTO consents (user_id, onboarding_confirmed_at, profile_backup_enabled)
+        SELECT id, ${consent.onboardingConfirmedAt}, ${consent.profileBackupEnabled}
+        FROM users
+        WHERE id = ${userId}
+        ON CONFLICT (user_id) DO UPDATE SET
+          onboarding_confirmed_at = EXCLUDED.onboarding_confirmed_at,
+          profile_backup_enabled = EXCLUDED.profile_backup_enabled
+        RETURNING onboarding_confirmed_at, profile_backup_enabled
+      `,
+      consentRow,
+    );
+    return row && toConsent(row);
   }
 }

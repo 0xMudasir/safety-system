@@ -3,6 +3,8 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { SecurityLogsRepository } from '../../../src/modules/security-logs/security-logs.repository.ts';
 import { SecurityLogsService } from '../../../src/modules/security-logs/security-logs.service.ts';
+import { SystemDefaultsRepository } from '../../../src/modules/system-defaults/system-defaults.repository.ts';
+import { SystemDefaultsService } from '../../../src/modules/system-defaults/system-defaults.service.ts';
 import { UsersRepository } from '../../../src/modules/users/users.repository.ts';
 import { UsersService } from '../../../src/modules/users/users.service.ts';
 import { TEST_USER, TestToken } from '../../support/auth/fake-token-verifier.ts';
@@ -27,7 +29,10 @@ function pingRouter(): Router {
 function buildDatabaseTestApp(): TestApp {
   return buildTestApp({
     userRouters: [pingRouter()],
-    accountStanding: new UsersService(new UsersRepository(database)),
+    accountStanding: new UsersService(
+      new UsersRepository(database),
+      new SystemDefaultsService(new SystemDefaultsRepository(database)),
+    ),
     securityEventRecorder: new SecurityLogsService(new SecurityLogsRepository(database)),
   });
 }

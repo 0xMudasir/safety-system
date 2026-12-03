@@ -146,8 +146,10 @@ Together they form one complete story for the demo: *start a journey → go off 
 Prerequisites: Git, Node.js 24 LTS, Docker Desktop, Flutter SDK (stable), Android Studio (Android SDK and an emulator), and VS Code with the extensions it recommends from `.vscode/extensions.json`.
 
 ```bash
-# once per clone: turn on the commit message check
-git config core.hooksPath .githooks
+# clone (private repository: ask the owner to add you as a collaborator)
+git clone https://github.com/0xMudasir/safety-system.git
+cd safety-system
+git config core.hooksPath .githooks       # once per clone: turn on the commit message check
 
 # backend (after step B1)
 cd infra && docker compose up -d          # PostgreSQL 18 + coturn for development

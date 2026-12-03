@@ -348,6 +348,64 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - Reason: Follows API-12 to API-17, FR-1, FR-36, FR-38 to FR-41, FR-54, BR-8, BR-11, BR-13 and BR-14 and keeps the 5.3 contract. Treating incidents and evidence as records that are created once makes every resend safe and keeps "set once" simple to explain.
 - SRS impact: 5.3 API-12 (the end is set once), API-13 (400 for an evidence ID of another incident), API-14, API-15 and API-17 (response fields), API-16 (204 when not shared); 4.4 Evidence (text detail up to 2000 characters).
 
+### D-017 · Emergency alerts and what contacts see (step B8)
+- Date: 2026-12-04 · Step: B8 · Decided by: developer
+- Decision:
+  - **`POST /incidents/{id}/alerts` (API-18).**
+    - Pushes the alert to every **active** contact with **SOS sharing on**, and to no one else (BR-6). The response is 200 with `[{ trustedContactId, emergencyAlertId, status }]`, one entry per selected contact.
+    - **One push alert per contact per incident** (SRS 4.4: "one alert to one trusted contact for one incident"), enforced by a unique index. Each request with a new `alertId` is one attempt: `attemptCount` goes up by 1, `lastAttemptAt` is the server's time, and the result is `successful` or `failed` with a reason.
+    - **Never sent twice.** A push goes out only if:
+      - the contact hasn't received the alert yet (FR-25), and
+      - this `alertId` hasn't already tried it (API-18).
+
+      The row keeps the `alertId` that last tried it: a new column `alert_id`, migration 0011. The check and the start of the attempt are a single SQL statement, so a resent request, or two requests at once, sends once (tested). To retry the failed contacts, the phone sends a new `alertId`; contacts already reached are left alone. A late result from an older attempt never overwrites a newer one.
+    - `successful` means FCM accepted the push. FCM doesn't report delivery to the phone.
+    - **Failure reasons:**
+      - `no_device_token`: the contact's phone has no push token yet;
+      - `push_refused`: FCM refused the message.
+
+      Both are stored. Each request logs one WARN with counts and reasons only (SED-12). One contact's failure doesn't stop the others (FR-26). The phone then uses SMS for those contacts (FR-22, step C1).
+    - **Errors:**
+      - 400 `NO_SELECTED_CONTACTS` when no active contact has SOS sharing on. This is a new error code (HTTP 400), the one API-18 names.
+      - 400 `VALIDATION_FAILED` when the emergency has already ended (FR-22: alerts only during an active emergency).
+      - 404 for an unknown incident; 403 for another user's.
+    - **Location:** `latitude`, `longitude` and `accuracyMeters` are all set, or all null when the phone has no location yet, so an alert is never held back. The server pushes the location but doesn't store it. Contacts see the stored location through evidence (API-13, C5).
+    - **IDs:** the server makes push alert IDs (`gen_random_uuid()`) because it creates these records. This is an exception to "IDs come from the phone" (D-011).
+  - **Alert push format** (input for C2):
+    - an FCM data message with `event` = `emergency_alert`;
+    - data: `incidentId`, `ownerName`, and `latitude`, `longitude` and `accuracyMeters` as text (left out when there is no location);
+    - delivered as in D-016: Android high priority, iOS background push;
+    - the app shows the text in the receiver's language.
+  - **`PUT /emergency-alerts/{id}` (API-19)** syncs an SMS alert under the phone's ID; `channel` must be `sms`. The latest sync wins (BR-13). The response is the alert.
+    - **Status rules:**
+      - an attempt has a time: `attemptCount` is 0 exactly when `lastAttemptAt` is null;
+      - `successful`, `failed` and `retrying` need at least one attempt;
+      - only `failed` and `retrying` carry a `failureReason` (1–500 characters).
+    - **Errors:**
+      - 400 if the incident or contact isn't synced yet; 403 if either is another user's;
+      - 403 for another user's alert ID;
+      - 400 for an ID already used by a push alert, or by an alert of another incident or contact.
+  - **`GET /incidents/{id}/alerts` (API-20):** every alert of the user's incident, push and SMS, oldest first, with `id`, `incidentId`, `trustedContactId`, `channel`, `status`, `attemptCount`, `lastAttemptAt`, `failureReason` and `createdAt`. 404 for an unknown incident; 403 for another user's.
+  - **`GET /emergencies` (API-21)** is for the signed-in contact. It lists the emergencies that haven't ended of users who have this person as an active contact with SOS sharing on, newest first.
+    - Each entry has `userName`, `incidentId`, `startedAt` and `latestLocation` (`latitude`, `longitude`, `accuracyMeters`, `recordedAt`).
+    - `latestLocation` is the newest location evidence with coordinates. A location recorded as unavailable is skipped, so the last known one stays (FR-24). It is null until one arrives.
+    - No typed details and no location history. Turning SOS sharing off hides the emergency at once (BR-7).
+  - **Code:**
+    - a new `emergency-alerts` module;
+    - the contacts service now provides the SOS recipients (with link IDs) and the users who chose a given contact;
+    - the users service provides push tokens and names by user;
+    - the incidents service provides the user's own incident and the active incidents with their latest location;
+    - `assertSyncedAndOwnedBy` moved into the shared ownership helpers;
+    - `latestLocation` was added to the redacted log fields.
+- Reason: Follows API-18 to API-21, FR-22 to FR-27, BR-5 to BR-7, BR-13 and SED-12, and keeps the 5.3 contract. One row per contact matches SRS 4.4, which has one alert per contact and incident with an attempt count. Making the check and the attempt one statement keeps "never twice" true through retries and simultaneous requests.
+- SRS impact:
+  - 4.4 EmergencyAlert gains `alertId` (UUID, push alerts only).
+  - 5.3 API-18: 400 for an ended emergency, a location that may be null, the response fields.
+  - 5.3 API-19: the status rules and the 400 for a reused ID.
+  - 5.3 API-20 and API-21: the response fields.
+  - 5.3 error table: adds `NO_SELECTED_CONTACTS`.
+  - 5.1 Algorithms, alert channel choice and retry: input for C1 and C4.
+
 ---
 
 ## D. SRS sections to complete or correct after development

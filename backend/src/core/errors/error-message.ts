@@ -19,4 +19,6 @@ export const ErrorMessage = {
   INVITE_NOT_FOUND: 'No invite has this code.',
   OWN_INVITE: 'You cannot accept your own invite.',
   INVITE_ALREADY_USED: 'This invite has already been used.',
+  JOURNEY_NOT_SYNCED: 'Sync the journey of this risk event first (PUT /journeys/{id}).',
+  INCIDENT_NOT_SYNCED: 'Sync the incident of this risk event first (PUT /incidents/{id}).',
 } as const;

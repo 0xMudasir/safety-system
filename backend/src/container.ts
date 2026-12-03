@@ -15,6 +15,16 @@ import { ContactsService } from './modules/contacts/contacts.service.ts';
 import { HealthController } from './modules/health/health.controller.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
 import { HealthService } from './modules/health/health.service.ts';
+import { IncidentsRepository } from './modules/incidents/incidents.repository.ts';
+import { IncidentsService } from './modules/incidents/incidents.service.ts';
+import { JourneysController } from './modules/journeys/journeys.controller.ts';
+import { JourneysRepository } from './modules/journeys/journeys.repository.ts';
+import { createJourneysRouter } from './modules/journeys/journeys.routes.ts';
+import { JourneysService } from './modules/journeys/journeys.service.ts';
+import { RiskEventsController } from './modules/risk-events/risk-events.controller.ts';
+import { RiskEventsRepository } from './modules/risk-events/risk-events.repository.ts';
+import { createRiskEventsRouter } from './modules/risk-events/risk-events.routes.ts';
+import { RiskEventsService } from './modules/risk-events/risk-events.service.ts';
 import { SecurityLogsRepository } from './modules/security-logs/security-logs.repository.ts';
 import { SecurityLogsService } from './modules/security-logs/security-logs.service.ts';
 import { SystemDefaultsRepository } from './modules/system-defaults/system-defaults.repository.ts';
@@ -46,6 +56,14 @@ export function createContainer(config: AppConfig): Container {
     usersService,
     new RandomInviteCodeGenerator(),
   );
+  const journeysService = new JourneysService(new JourneysRepository(database), usersService);
+  const incidentsService = new IncidentsService(new IncidentsRepository(database));
+  const riskEventsService = new RiskEventsService(
+    new RiskEventsRepository(database),
+    usersService,
+    journeysService,
+    incidentsService,
+  );
   const securityLogsService = new SecurityLogsService(new SecurityLogsRepository(database));
   const healthController = new HealthController(new HealthService());
 
@@ -62,6 +80,8 @@ export function createContainer(config: AppConfig): Container {
     userRouters: [
       createUsersRouter(new UsersController(usersService)),
       createContactsRouter(new ContactsController(contactsService)),
+      createJourneysRouter(new JourneysController(journeysService)),
+      createRiskEventsRouter(new RiskEventsController(riskEventsService)),
     ],
     adminRouters: [],
   });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { QueryRunner } from '../../db/query-runner.ts';
+import { requireRow, type QueryRunner } from '../../db/query-runner.ts';
 import { sql } from '../../db/sql.ts';
 import { ContactStatus, type ContactInput, type TrustedContact } from './contacts.model.ts';
 
@@ -33,13 +33,6 @@ function toTrustedContact(row: z.output<typeof contactRow>): TrustedContact {
     invitedAt: row.invited_at,
     acceptedAt: row.accepted_at,
   };
-}
-
-function requireRow<Row>(row: Row | undefined, statement: string): Row {
-  if (row === undefined) {
-    throw new Error(`${statement} returned no row`);
-  }
-  return row;
 }
 
 /** SQL for the trusted_contacts table (SRS 4.4 TrustedContact). */

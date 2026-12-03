@@ -33,7 +33,10 @@ export function withDefaults(own: OwnPreferences, defaults: SafetyPreferences): 
   };
 }
 
-/** Preferences and consent belong to a profile, so the profile comes first (API-03). */
+/**
+ * Preferences, consent and everything the user syncs belong to a profile, so the profile
+ * comes first (API-03).
+ */
 function profileRequired(): AppError {
   return new AppError(ErrorCode.VALIDATION_FAILED, ErrorMessage.PROFILE_REQUIRED);
 }
@@ -59,6 +62,15 @@ export class UsersService implements AccountStanding {
   /** The registered profile, or undefined before API-03. Other modules ask for it here. */
   async findProfile(userId: string): Promise<Profile | undefined> {
     return (await this.repository.findUser(userId))?.profile;
+  }
+
+  /** The registered profile; without one, other modules refuse to store records (400). */
+  async requireProfile(userId: string): Promise<Profile> {
+    const profile = await this.findProfile(userId);
+    if (profile === undefined) {
+      throw profileRequired();
+    }
+    return profile;
   }
 
   /** API-02: the profile, preferences with defaults applied (BR-2) and consent. */

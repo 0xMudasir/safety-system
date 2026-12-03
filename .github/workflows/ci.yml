@@ -67,7 +67,24 @@ jobs:
     defaults:
       run:
         working-directory: backend
-    # TODO(B2): add a postgres:18 service container for the repository tests (DECISIONS A2.7).
+    # PostgreSQL 18 for the repository and schema tests (DECISIONS A2.7), the same image as
+    # infra/docker-compose.yml. It lives only for this job, so it needs no password.
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: safety_system
+          POSTGRES_DB: safety_system
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U safety_system"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://safety_system@localhost:5432/safety_system_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

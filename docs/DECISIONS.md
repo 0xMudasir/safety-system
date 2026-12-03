@@ -170,6 +170,19 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - Reason: The proposals were chosen to be simple and easy to explain in the viva. Taking only patch releases keeps SRS 5.2 almost unchanged.
 - SRS impact: 5.2 (firebase-admin 14.5.1, drift 2.35.4; add the confirmed Flutter plugins from A3), BR-2 and 4.4 SystemDefaults (default values from A5).
 
+### D-010 · Backend scaffold choices (step B1)
+- Date: 2026-12-03 · Step: B1 · Decided by: developer
+- Decision:
+  - **Pinned versions** (latest on 3 Dec 2026): express 5.3.0, helmet 8.3.0, pino 10.4.0, zod 4.6.7; for development: vitest 5.1.2, supertest 7.3.2, eslint 10.16.0, typescript-eslint 8.74.0, prettier 3.10.2. The type definitions (`@types/node` 24, `@types/express`, `@types/supertest`) and the ESLint companions (`@eslint/js`, `eslint-config-prettier`) count as part of A2.7 and A2.8. Docker base image **node:24.23.0-alpine**. Other A2 packages are installed at the step that first uses them (pg and node-pg-migrate at B2, firebase-admin at B3, and so on).
+  - **TypeScript 6.0.3, not 7.0.2.** typescript-eslint 8.74 (A2.8) supports only TypeScript below 6.1, so TypeScript 7 would break the type-aware lint rules. Move to 7 when typescript-eslint supports it.
+  - **No TypeScript runner.** Node.js 24 runs `.ts` files directly, so `npm run dev` is `node --watch --env-file=.env src/server.ts`: no tsx, nodemon or dotenv. This needs syntax that Node can strip (`erasableSyntaxOnly`), so the code uses `as const` objects instead of `enum`, and plain fields instead of constructor parameter properties. `tsc` compiles to `dist/` for the Docker image.
+  - **No async-handler wrapper.** Express 5 passes rejected promises to the error handler by itself.
+  - **Request validation** is `validateRequest(schema, handler)`. One zod schema covers the route's `{ params, query, body }`, and the controller receives the parsed, typed input. This design was chosen because Express 5 makes `req.query` read-only. Error messages name the invalid fields, never their values.
+  - A request body that cannot be read (bad JSON, too large) returns **400 VALIDATION_FAILED**, because SRS 5.3 has no other code for it.
+  - `cors` is added at B11 together with the admin routes (A2.5); `helmet` is on from B1.
+- Reason: Uses only the confirmed stack and libraries, adds no extra tools, and keeps the code simple to explain.
+- SRS impact: 5.2 / 5.5 can list the pinned backend versions (express, pino, zod, TypeScript).
+
 ---
 
 ## D. SRS sections to complete or correct after development

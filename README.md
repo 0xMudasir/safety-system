@@ -158,7 +158,7 @@ cd ..
 
 # backend (after step B1)
 cd backend && cp .env.example .env        # fill in local values; never commit .env
-npm install && npm run migrate && npm run dev
+npm install && npm run dev                # http://localhost:3000/api/v1/health (npm run migrate from B2)
 
 # mobile (after step F1)
 cd mobile && cp env/dev.example.json env/dev.json

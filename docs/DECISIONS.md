@@ -158,6 +158,12 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - Reason: No new dependency (commitlint or husky would need team confirmation, `CLAUDE.md` §3), and the same rule runs locally and in CI.
 - SRS impact: none.
 
+### D-008 · Development infrastructure settings
+- Date: 2026-12-02 · Step: S2 · Decided by: developer
+- Decision: `infra/docker-compose.yml` pins **postgres:18.7** and **coturn/coturn:4.19.2** (latest releases on 2 Dec 2026). PostgreSQL data lives in the named volume `postgres-data`, mounted at `/var/lib/postgresql` (the path PostgreSQL 18 images expect), and the port is published on 127.0.0.1 only. coturn accepts only credentials derived from `TURN_SHARED_SECRET` (`--use-auth-secret`), runs without TLS in development, and relays on a small UDP range (49160–49200). Every value comes from `infra/.env`; a missing value stops `docker compose` with a message. The default host port for PostgreSQL is **5433**, because 5432 is often used by another PostgreSQL on a development PC (it is on this one).
+- Reason: Matches SRS 5.5 (PostgreSQL and coturn in local Docker containers for development) and SED-10 (no open relay). TURN over TLS on 5349 needs the production certificate, so it comes at D1. Phones on the LAN need coturn's `--external-ip`, which is added at V1.
+- SRS impact: 5.2 / 5.5 can name the pinned versions (coturn is "current stable release" now).
+
 ---
 
 ## D. SRS sections to complete or correct after development

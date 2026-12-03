@@ -32,7 +32,7 @@ function itemRouter(handler: (input: PutItemRequest) => void): Router {
 describe('validateRequest', () => {
   it('SED-8 passes the parsed params and body to the handler', async () => {
     const handler = vi.fn<(input: PutItemRequest) => void>();
-    const { app } = buildTestApp([itemRouter(handler)]);
+    const { app } = buildTestApp({ publicRouters: [itemRouter(handler)] });
 
     const response = await request(app)
       .put(`/api/v1/test/items/${ITEM_ID}`)
@@ -48,7 +48,7 @@ describe('validateRequest', () => {
 
   it('SED-8 rejects invalid fields with 400 VALIDATION_FAILED, naming the fields but not their values', async () => {
     const handler = vi.fn<(input: PutItemRequest) => void>();
-    const { app, logger } = buildTestApp([itemRouter(handler)]);
+    const { app, logger } = buildTestApp({ publicRouters: [itemRouter(handler)] });
 
     const response = await request(app)
       .put('/api/v1/test/items/not-a-uuid')
@@ -67,7 +67,7 @@ describe('validateRequest', () => {
 
   it('SED-8 rejects a missing body with 400 VALIDATION_FAILED', async () => {
     const handler = vi.fn<(input: PutItemRequest) => void>();
-    const { app } = buildTestApp([itemRouter(handler)]);
+    const { app } = buildTestApp({ publicRouters: [itemRouter(handler)] });
 
     const response = await request(app).put(`/api/v1/test/items/${ITEM_ID}`);
 

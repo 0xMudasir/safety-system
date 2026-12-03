@@ -29,7 +29,7 @@ describe('Central error handling (SRS 5.3 error body)', () => {
   it('SRS 5.3 returns 404 NOT_FOUND in the standard error body for an unknown route', async () => {
     const { app, logger } = buildTestApp();
 
-    const response = await request(app).get('/api/v1/no-such-route');
+    const response = await request(app).get('/no-such-route');
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({
@@ -46,7 +46,7 @@ describe('Central error handling (SRS 5.3 error body)', () => {
     ['CONFLICT', 409],
     ['INTERNAL_ERROR', 500],
   ])('SRS 5.3 sends %s with HTTP %i', async (code, status) => {
-    const { app } = buildTestApp([failingRouter()]);
+    const { app } = buildTestApp({ publicRouters: [failingRouter()] });
 
     const response = await request(app).get(`/api/v1/test/app-error/${code}`);
 
@@ -59,7 +59,7 @@ describe('Central error handling (SRS 5.3 error body)', () => {
   it.each(['/api/v1/test/throws', '/api/v1/test/rejects'])(
     'SED-15 answers an unexpected error from %s with 500 INTERNAL_ERROR and no internal details',
     async (path) => {
-      const { app, logger } = buildTestApp([failingRouter()]);
+      const { app, logger } = buildTestApp({ publicRouters: [failingRouter()] });
 
       const response = await request(app).get(path);
 
@@ -76,7 +76,7 @@ describe('Central error handling (SRS 5.3 error body)', () => {
   );
 
   it('SED-8 rejects a body that is not valid JSON with 400 VALIDATION_FAILED and logs no contents', async () => {
-    const { app, logger } = buildTestApp([failingRouter()]);
+    const { app, logger } = buildTestApp({ publicRouters: [failingRouter()] });
     const malformedBody = '{"incidentText": "secret detail"';
 
     const response = await request(app)

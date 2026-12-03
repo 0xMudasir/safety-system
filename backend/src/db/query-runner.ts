@@ -68,3 +68,14 @@ export class PgQueryRunner implements QueryRunner {
     return this.queryable.query({ text: query.text, values: [...query.values] });
   }
 }
+
+/**
+ * The row of a statement that always returns one (INSERT or UPDATE … RETURNING on a row
+ * that exists). No row means a bug, so it throws instead of passing undefined on.
+ */
+export function requireRow<Row>(row: Row | undefined, statement: string): Row {
+  if (row === undefined) {
+    throw new Error(`${statement} returned no row`);
+  }
+  return row;
+}

@@ -78,7 +78,7 @@ export class ContactsService {
     contactId: string,
     input: ContactInput,
   ): Promise<SavedContact> {
-    const owner = await this.requireProfile(ownerUserId);
+    const owner = await this.usersService.requireProfile(ownerUserId);
     const existing = await this.repository.findById(contactId);
     if (existing !== undefined) {
       assertOwnedBy(existing.ownerUserId, ownerUserId);
@@ -113,7 +113,8 @@ export class ContactsService {
    * A code is single use (A5.10); accepting one's own invite again simply succeeds.
    */
   async acceptInvite(contactUserId: string, inviteCode: string): Promise<AcceptedInvite> {
-    await this.requireProfile(contactUserId);
+    // Contacts belong to a registered profile, on both sides of the link.
+    await this.usersService.requireProfile(contactUserId);
     const contact = await this.repository.findByInviteCode(inviteCode);
     if (contact === undefined) {
       throw new AppError(ErrorCode.NOT_FOUND, ErrorMessage.INVITE_NOT_FOUND);
@@ -134,14 +135,5 @@ export class ContactsService {
       throw new Error('A trusted contact has no owner profile');
     }
     return toAcceptedInvite(accepted, owner);
-  }
-
-  /** Contacts belong to a registered profile, on both sides of the link. */
-  private async requireProfile(userId: string): Promise<Profile> {
-    const profile = await this.usersService.findProfile(userId);
-    if (profile === undefined) {
-      throw new AppError(ErrorCode.VALIDATION_FAILED, ErrorMessage.PROFILE_REQUIRED);
-    }
-    return profile;
   }
 }

@@ -12,7 +12,11 @@ import { createHealthRouter } from './modules/health/health.routes.ts';
 import { HealthService } from './modules/health/health.service.ts';
 import { SecurityLogsRepository } from './modules/security-logs/security-logs.repository.ts';
 import { SecurityLogsService } from './modules/security-logs/security-logs.service.ts';
+import { SystemDefaultsRepository } from './modules/system-defaults/system-defaults.repository.ts';
+import { SystemDefaultsService } from './modules/system-defaults/system-defaults.service.ts';
+import { UsersController } from './modules/users/users.controller.ts';
 import { UsersRepository } from './modules/users/users.repository.ts';
+import { createUsersRouter } from './modules/users/users.routes.ts';
 import { UsersService } from './modules/users/users.service.ts';
 
 export interface Container {
@@ -30,7 +34,8 @@ export function createContainer(config: AppConfig): Container {
   const database = createDatabase(config.databaseUrl, logger);
   const firebaseApp = createFirebaseApp(config.firebaseServiceAccountPath);
 
-  const usersService = new UsersService(new UsersRepository(database));
+  const systemDefaultsService = new SystemDefaultsService(new SystemDefaultsRepository(database));
+  const usersService = new UsersService(new UsersRepository(database), systemDefaultsService);
   const securityLogsService = new SecurityLogsService(new SecurityLogsRepository(database));
   const healthController = new HealthController(new HealthService());
 
@@ -44,7 +49,7 @@ export function createContainer(config: AppConfig): Container {
     authentication,
     securityEventRecorder: securityLogsService,
     publicRouters: [createHealthRouter(healthController)],
-    userRouters: [],
+    userRouters: [createUsersRouter(new UsersController(usersService))],
     adminRouters: [],
   });
 

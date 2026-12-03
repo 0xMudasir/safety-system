@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { SystemDefaultsRepository } from '../../../src/modules/system-defaults/system-defaults.repository.ts';
+import { SystemDefaultsService } from '../../../src/modules/system-defaults/system-defaults.service.ts';
 import { UsersRepository } from '../../../src/modules/users/users.repository.ts';
 import { UsersService } from '../../../src/modules/users/users.service.ts';
 import { insertUser } from '../../support/database/fixtures.ts';
 import { useTestDatabase } from '../../support/database/use-test-database.ts';
 
 const database = useTestDatabase();
-const service = new UsersService(new UsersRepository(database));
+const service = new UsersService(
+  new UsersRepository(database),
+  new SystemDefaultsService(new SystemDefaultsRepository(database)),
+);
 
 describe('UsersService.isSuspended (API-28)', () => {
   it('API-28 reports a suspended account', async () => {

@@ -260,6 +260,31 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - Reason: SRS 4.6, 5.3 (401 and 403 are "logged, SEC-8") and SED-1 to SED-3. With the guards at app level, no route can be left open by mistake. Checking the token locally keeps every request fast and free of a Firebase call.
 - SRS impact: 5.3 error table (403 also for a suspended account; 401 also for an unverified email); 4.6 (tokens are checked without a per-request revocation check; suspension is checked in the server database).
 
+### D-013 · Users, preferences and consent API (step B4)
+- Date: 2026-12-03 · Step: B4 · Decided by: team (no profile yet) and developer (the rest)
+- Decision:
+  - **Before the profile exists**, which is the normal state between first sign-in and the Profile screen (the team chose this, keeping SRS 5.3 unchanged):
+    - `GET /me` answers 200 `{ profile: null, preferences: <system defaults>, consent: null }`;
+    - `PUT /me/preferences` and `PUT /me/consent` answer 400 VALIDATION_FAILED, "Create the profile first (PUT /me)".
+  - **`GET /me` response:** `{ profile, preferences, consent }`.
+    - The profile holds id, name, email, phoneNumber, language, platform, appVersion and registeredAt. The push token never leaves the server.
+    - Preferences are always complete: the user's own value, or else the current system default (BR-2), so an admin's new default reaches every user who kept the default.
+  - **`PUT /me`** creates or updates the profile and device.
+    - The email always comes from the sign-in token; a client can't set it.
+    - `fcmToken` may be null (an iOS build has no push token until APNs is set up at D4).
+    - Each save sets `last_active_at`. The registration time and preferences are kept.
+    - The name is stored trimmed.
+    - If a Firebase account is deleted outside the admin dashboard and the person signs up again with the same email, the old row's unique email makes `PUT /me` fail with 500, logged at ERROR, so the team removes the stale row. This can't happen through the admin dashboard (B11).
+  - **`PUT /me/preferences`** needs all four values, each a whole number in its A5 range, and stores all four as the user's own. An empty or missing value is refused (FR-51).
+  - **`PUT /me/consent`** creates or replaces the record. `onboardingConfirmedAt` must be ISO 8601 UTC (ending in `Z`). Turning backup off only records the choice: the app deletes the server copy with API-26 (B10, FR-57), and API-24 refuses uploads while backup is off.
+  - **Text limits:** the SRS sets none, so these technical limits only keep oversized requests out: name 100 characters, app version 50, push token 4096.
+  - **Shared request fields** in `src/core/validation/request-fields.ts`: E.164 phone, UTC timestamp, required text, integer in range. Later modules reuse them.
+  - **Module layout:**
+    - a `system-defaults` module reads the defaults (B11 adds the admin changes);
+    - the users service gets them through that module's service, never its repository.
+- Reason: Follows API-02 to API-05, FR-51, FR-53, FR-57 and BR-2 without changing the 5.3 contract. Every request is checked against the 4.4 units and the A5 ranges before it reaches the database, which checks the same rules again.
+- SRS impact: 5.3 API-02 to API-05 (the response shapes above; 400 before the profile exists); 4.4 (text limits).
+
 ---
 
 ## D. SRS sections to complete or correct after development

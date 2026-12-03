@@ -1,13 +1,51 @@
 import type { AccountStanding } from '../../core/auth/authentication.ts';
-import { AccountStatus } from './users.model.ts';
+import type { SignedInUser } from '../../core/auth/signed-in-user.ts';
+import { AppError } from '../../core/errors/app-error.ts';
+import { ErrorCode } from '../../core/errors/error-code.ts';
+import { ErrorMessage } from '../../core/errors/error-message.ts';
+import type { SafetyPreferences } from '../system-defaults/system-defaults.model.ts';
+import type { SystemDefaultsService } from '../system-defaults/system-defaults.service.ts';
+import {
+  AccountStatus,
+  type Consent,
+  type Me,
+  type OwnPreferences,
+  type Profile,
+  type ProfileInput,
+} from './users.model.ts';
 import type { UsersRepository } from './users.repository.ts';
 
-/** Business rules for user accounts (SRS 4.4 User). */
+/** A user who has not registered yet has no own values. */
+const NO_OWN_PREFERENCES: OwnPreferences = {
+  safetyCheckTimeoutSeconds: null,
+  routeDeviationMeters: null,
+  delayThresholdMinutes: null,
+  lowBatteryPercent: null,
+};
+
+/** BR-2: each preference is the user's own value, or the system default if they have none. */
+export function withDefaults(own: OwnPreferences, defaults: SafetyPreferences): SafetyPreferences {
+  return {
+    safetyCheckTimeoutSeconds: own.safetyCheckTimeoutSeconds ?? defaults.safetyCheckTimeoutSeconds,
+    routeDeviationMeters: own.routeDeviationMeters ?? defaults.routeDeviationMeters,
+    delayThresholdMinutes: own.delayThresholdMinutes ?? defaults.delayThresholdMinutes,
+    lowBatteryPercent: own.lowBatteryPercent ?? defaults.lowBatteryPercent,
+  };
+}
+
+/** Preferences and consent belong to a profile, so the profile comes first (API-03). */
+function profileRequired(): AppError {
+  return new AppError(ErrorCode.VALIDATION_FAILED, ErrorMessage.PROFILE_REQUIRED);
+}
+
+/** Business rules for user accounts (SRS 4.4 User and Consent; API-02 to API-05). */
 export class UsersService implements AccountStanding {
   private readonly repository: UsersRepository;
+  private readonly systemDefaults: SystemDefaultsService;
 
-  constructor(repository: UsersRepository) {
+  constructor(repository: UsersRepository, systemDefaults: SystemDefaultsService) {
     this.repository = repository;
+    this.systemDefaults = systemDefaults;
   }
 
   /**
@@ -16,5 +54,48 @@ export class UsersService implements AccountStanding {
    */
   async isSuspended(userId: string): Promise<boolean> {
     return (await this.repository.findAccountStatus(userId)) === AccountStatus.SUSPENDED;
+  }
+
+  /** API-02: the profile, preferences with defaults applied (BR-2) and consent. */
+  async getMe(userId: string): Promise<Me> {
+    const [user, defaults, consent] = await Promise.all([
+      this.repository.findUser(userId),
+      this.systemDefaults.getSafetyPreferenceDefaults(),
+      this.repository.findConsent(userId),
+    ]);
+    return {
+      profile: user?.profile ?? null,
+      preferences: withDefaults(user?.ownPreferences ?? NO_OWN_PREFERENCES, defaults),
+      consent: consent ?? null,
+    };
+  }
+
+  /** API-03: registers the user, or updates the profile and current device (FR-53). */
+  saveProfile(user: SignedInUser, input: ProfileInput): Promise<Profile> {
+    return this.repository.saveProfile(user, input);
+  }
+
+  /** API-04: the four values become the user's own (FR-51). */
+  async savePreferences(
+    userId: string,
+    preferences: SafetyPreferences,
+  ): Promise<SafetyPreferences> {
+    const saved = await this.repository.savePreferences(userId, preferences);
+    if (saved === undefined) {
+      throw profileRequired();
+    }
+    return saved;
+  }
+
+  /**
+   * API-05: records the onboarding confirmation and the backup choice (FR-50, FR-57).
+   * Deleting the server copy when backup is turned off is API-26 (B10).
+   */
+  async saveConsent(userId: string, consent: Consent): Promise<Consent> {
+    const saved = await this.repository.saveConsent(userId, consent);
+    if (saved === undefined) {
+      throw profileRequired();
+    }
+    return saved;
   }
 }

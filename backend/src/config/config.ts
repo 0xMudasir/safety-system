@@ -14,12 +14,15 @@ const environmentSchema = z.object({
   NODE_ENV: z.enum(NodeEnvironment),
   PORT: z.coerce.number().int().positive().max(MAX_TCP_PORT),
   LOG_LEVEL: z.enum(LogLevel),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
 });
 
 export interface AppConfig {
   readonly nodeEnvironment: NodeEnvironment;
   readonly port: number;
   readonly logLevel: LogLevel;
+  /** PostgreSQL connection string; it holds the password, so it is never logged. */
+  readonly databaseUrl: string;
 }
 
 export class ConfigError extends Error {
@@ -43,5 +46,6 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
     nodeEnvironment: result.data.NODE_ENV,
     port: result.data.PORT,
     logLevel: result.data.LOG_LEVEL,
+    databaseUrl: result.data.DATABASE_URL,
   };
 }

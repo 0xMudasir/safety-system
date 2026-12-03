@@ -12,6 +12,7 @@ import { TEST_USER, TestToken } from '../../support/auth/fake-token-verifier.ts'
 import { buildTestApp, type TestApp } from '../../support/build-test-app.ts';
 import { insertUser } from '../../support/database/fixtures.ts';
 import { useTestDatabase } from '../../support/database/use-test-database.ts';
+import { withField } from '../../support/request-body.ts';
 
 const database = useTestDatabase();
 
@@ -77,12 +78,6 @@ async function getMe(
   authorization = AUTHORIZATION,
 ): Promise<request.Response> {
   return request(app).get(ME).set('Authorization', authorization);
-}
-
-/** A body with one field replaced, or removed when `value` is undefined. */
-function withField(body: Record<string, unknown>, field: string, value: unknown): object {
-  const others = Object.fromEntries(Object.entries(body).filter(([key]) => key !== field));
-  return value === undefined ? others : { ...others, [field]: value };
 }
 
 describe('API-02 GET /me', () => {

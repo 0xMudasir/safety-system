@@ -1,6 +1,7 @@
 /** HTTP status codes the API returns (SRS 5.3). */
 export const HttpStatus = {
   OK: 200,
+  NO_CONTENT: 204,
   BAD_REQUEST: 400,
   UNAUTHORIZED: 401,
   FORBIDDEN: 403,

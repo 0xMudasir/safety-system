@@ -7,6 +7,11 @@ import { createLogger, type Logger } from './core/logging/logger.ts';
 import { createDatabase, type Database } from './db/database.ts';
 import { createFirebaseApp } from './integrations/firebase/firebase-app.ts';
 import { FirebaseTokenVerifier } from './integrations/firebase/firebase-token-verifier.ts';
+import { RandomInviteCodeGenerator } from './integrations/invite-codes/invite-code-generator.ts';
+import { ContactsController } from './modules/contacts/contacts.controller.ts';
+import { ContactsRepository } from './modules/contacts/contacts.repository.ts';
+import { createContactsRouter } from './modules/contacts/contacts.routes.ts';
+import { ContactsService } from './modules/contacts/contacts.service.ts';
 import { HealthController } from './modules/health/health.controller.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
 import { HealthService } from './modules/health/health.service.ts';
@@ -36,6 +41,11 @@ export function createContainer(config: AppConfig): Container {
 
   const systemDefaultsService = new SystemDefaultsService(new SystemDefaultsRepository(database));
   const usersService = new UsersService(new UsersRepository(database), systemDefaultsService);
+  const contactsService = new ContactsService(
+    new ContactsRepository(database),
+    usersService,
+    new RandomInviteCodeGenerator(),
+  );
   const securityLogsService = new SecurityLogsService(new SecurityLogsRepository(database));
   const healthController = new HealthController(new HealthService());
 
@@ -49,7 +59,10 @@ export function createContainer(config: AppConfig): Container {
     authentication,
     securityEventRecorder: securityLogsService,
     publicRouters: [createHealthRouter(healthController)],
-    userRouters: [createUsersRouter(new UsersController(usersService))],
+    userRouters: [
+      createUsersRouter(new UsersController(usersService)),
+      createContactsRouter(new ContactsController(contactsService)),
+    ],
     adminRouters: [],
   });
 

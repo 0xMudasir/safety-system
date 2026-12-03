@@ -183,6 +183,39 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - Reason: Uses only the confirmed stack and libraries, adds no extra tools, and keeps the code simple to explain.
 - SRS impact: 5.2 / 5.5 can list the pinned backend versions (express, pino, zod, TypeScript).
 
+### D-011 · Server database schema and data access (step B2)
+- Date: 2026-12-03 · Step: B2 · Decided by: developer
+- Decision:
+  - **Migrations** are plain SQL files, `backend/migrations/NNNN_<name>.sql`, each with an up part and a down part. They are run by node-pg-migrate 9.0.1 through `src/db/migrate.ts`: `npm run migrate` applies all pending migrations in one transaction, `npm run migrate:down` reverts the latest one, and in the Docker image the command is `node dist/db/migrate.js up`. Also pinned: pg 8.23.1, `@types/pg` 8.23.1.
+  - **Enums** are text columns with `CHECK` constraints (SRS 4.4), not PostgreSQL enum types. Every constraint has an explicit name, so later steps can turn it into the right API error (for example `trusted_contacts_owner_phone_number_unique` → 409 CONFLICT).
+  - **Safety preferences on `users` are NULL until the user changes them.** NULL means "use the system default" (BR-2; API-02 returns preferences "with defaults applied"), so an admin's new default reaches every user who hasn't chosen their own value. The allowed ranges of A5.1 to A5.4 are `CHECK` constraints on both `users` and `system_defaults`. They are stricter than SRS 4.4's "0 to 100 % battery, other thresholds > 0".
+  - **Every foreign key is `ON DELETE CASCADE`.** Deleting an account removes all of that user's rows, including the trusted-contact links where they are the contact. Removing a trusted contact also removes that contact's incident shares and alert records. `security_logs` and `admin_activity_logs` keep user IDs without a foreign key, so their entries outlive the account and are deleted at 90 days (SRS 4.4 Storage and Retention).
+  - **Evidence:** a location has coordinates and accuracy exactly when `location_available` is true, so a location without a GPS fix is still recorded. A typed detail needs text that isn't blank, and no location fields. SRS 4.4 says only "Evidence of type location has coordinates"; this adds the `locationAvailable` case.
+  - **Other integrity rules:**
+    - a trusted contact is `active` exactly when `contact_user_id` (and `accepted_at`) are set;
+    - invite codes use the A5.10 alphabet;
+    - a risk event has `responded_at` exactly when its outcome is `safe` or `help`;
+    - route deviations and journey delays need their journey;
+    - an end time is never before its start;
+    - emails are unique regardless of letter case;
+    - names and other required text can't be blank.
+  - **Column types:**
+    - coordinates and accuracy are `double precision` (decimal degrees, metres), so pg returns them as numbers;
+    - timestamps are `timestamptz`;
+    - IDs are `uuid` generated on the phone, except log IDs, which the server generates with `gen_random_uuid()`.
+
+    No attribute of the data dictionary was added or removed. Only timestamps the server itself records (such as `shared_at` and `occurred_at`) default to `now()`.
+  - **Data access:**
+    - repositories receive a `QueryRunner` (`many`, `one`, `execute`), which works on the whole database or inside `database.transaction(...)`;
+    - SQL is written only with the `sql` template tag, which makes every value a numbered parameter;
+    - returned rows are parsed with a zod schema.
+
+    This is composition rather than a repository base class (`CLAUDE.md` §5).
+  - **Database tests** use `TEST_DATABASE_URL`. Its database name must end in `_test`, because every run drops and recreates it. In CI it is a `postgres:18.7` service container with no password, alive only during the job.
+  - **Left to later steps:** making `POST /incidents/{id}/alerts` idempotent per `alertId` (B8); the destination name if the team picks "tap on the map" for B-3 (J1).
+- Reason: Follows SRS 4.4 (3NF, IDs from the phone, cascade from User, `CHECK` for every enum, the listed indexes) with the confirmed libraries. The database itself guarantees the rules, so a bug in a service can't store invalid data.
+- SRS impact: 4.4 Constraints (A5 ranges; the evidence rule with `locationAvailable`; a NULL preference means the system default), 5.2 (pg, node-pg-migrate).
+
 ---
 
 ## D. SRS sections to complete or correct after development

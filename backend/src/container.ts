@@ -22,6 +22,10 @@ import { ContactsService } from './modules/contacts/contacts.service.ts';
 import { HealthController } from './modules/health/health.controller.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
 import { HealthService } from './modules/health/health.service.ts';
+import { EmergencyAlertsController } from './modules/emergency-alerts/emergency-alerts.controller.ts';
+import { EmergencyAlertsRepository } from './modules/emergency-alerts/emergency-alerts.repository.ts';
+import { createEmergencyAlertsRouter } from './modules/emergency-alerts/emergency-alerts.routes.ts';
+import { EmergencyAlertsService } from './modules/emergency-alerts/emergency-alerts.service.ts';
 import { EvidenceRepository } from './modules/incidents/evidence.repository.ts';
 import { IncidentSharesRepository } from './modules/incidents/incident-shares.repository.ts';
 import { IncidentsController } from './modules/incidents/incidents.controller.ts';
@@ -65,6 +69,7 @@ export interface Services {
   readonly journeysService: JourneysService;
   readonly incidentsService: IncidentsService;
   readonly riskEventsService: RiskEventsService;
+  readonly emergencyAlertsService: EmergencyAlertsService;
   readonly securityLogsService: SecurityLogsService;
 }
 
@@ -97,6 +102,14 @@ export function createServices(database: QueryRunner, integrations: Integrations
     journeysService,
     incidentsService,
   );
+  const emergencyAlertsService = new EmergencyAlertsService({
+    alerts: new EmergencyAlertsRepository(database),
+    incidentsService,
+    contactsService,
+    usersService,
+    pushSender: integrations.pushSender,
+    logger: integrations.logger,
+  });
   const securityLogsService = new SecurityLogsService(new SecurityLogsRepository(database));
   return {
     usersService,
@@ -104,6 +117,7 @@ export function createServices(database: QueryRunner, integrations: Integrations
     journeysService,
     incidentsService,
     riskEventsService,
+    emergencyAlertsService,
     securityLogsService,
   };
 }
@@ -116,6 +130,7 @@ export function createUserRouters(services: Services): Router[] {
     createJourneysRouter(new JourneysController(services.journeysService)),
     createRiskEventsRouter(new RiskEventsController(services.riskEventsService)),
     createIncidentsRouter(new IncidentsController(services.incidentsService)),
+    createEmergencyAlertsRouter(new EmergencyAlertsController(services.emergencyAlertsService)),
   ];
 }
 

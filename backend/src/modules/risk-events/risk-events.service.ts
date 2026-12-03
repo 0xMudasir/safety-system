@@ -1,27 +1,10 @@
-import { assertNewOrOwnedBy, assertOwnedBy } from '../../core/auth/ownership.ts';
-import { AppError } from '../../core/errors/app-error.ts';
-import { ErrorCode } from '../../core/errors/error-code.ts';
+import { assertNewOrOwnedBy, assertSyncedAndOwnedBy } from '../../core/auth/ownership.ts';
 import { ErrorMessage } from '../../core/errors/error-message.ts';
 import type { IncidentsService } from '../incidents/incidents.service.ts';
 import type { JourneysService } from '../journeys/journeys.service.ts';
 import type { UsersService } from '../users/users.service.ts';
 import type { RiskEvent, RiskEventInput } from './risk-events.model.ts';
 import type { RiskEventsRepository } from './risk-events.repository.ts';
-
-/**
- * A journey or incident that a risk event points to must already be on the server (400
- * otherwise) and belong to the same user (403 otherwise, SED-2).
- */
-function assertLinkable(
-  ownerId: string | undefined,
-  userId: string,
-  notSyncedMessage: string,
-): void {
-  if (ownerId === undefined) {
-    throw new AppError(ErrorCode.VALIDATION_FAILED, notSyncedMessage);
-  }
-  assertOwnedBy(ownerId, userId);
-}
 
 /** Risk event and safety-check outcome sync (FR-5, FR-19, FR-21, BR-13). */
 export class RiskEventsService {
@@ -55,14 +38,14 @@ export class RiskEventsService {
     await this.usersService.requireProfile(userId);
     assertNewOrOwnedBy(await this.repository.findOwnerId(riskEventId), userId);
     if (riskEvent.journeyId !== null) {
-      assertLinkable(
+      assertSyncedAndOwnedBy(
         await this.journeysService.findOwnerId(riskEvent.journeyId),
         userId,
         ErrorMessage.JOURNEY_NOT_SYNCED,
       );
     }
     if (riskEvent.incidentId !== null) {
-      assertLinkable(
+      assertSyncedAndOwnedBy(
         await this.incidentsService.findOwnerId(riskEvent.incidentId),
         userId,
         ErrorMessage.INCIDENT_NOT_SYNCED,

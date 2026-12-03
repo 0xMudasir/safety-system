@@ -30,10 +30,12 @@ export class UserSafeNotification {
   }
 
   async send(owner: Profile, incidentId: string): Promise<void> {
-    const recipientUserIds = await this.contactsService.listSosRecipientUserIds(owner.id);
-    const deviceTokens = await this.usersService.findPushTokens(recipientUserIds);
+    const recipients = await this.contactsService.listSosRecipients(owner.id);
+    const deviceTokens = await this.usersService.findPushTokens(
+      recipients.map((recipient) => recipient.contactUserId),
+    );
     const results = await Promise.allSettled(
-      deviceTokens.map((deviceToken) =>
+      [...deviceTokens.values()].map((deviceToken) =>
         this.pushSender.send({
           deviceToken,
           event: PushEvent.USER_SAFE,

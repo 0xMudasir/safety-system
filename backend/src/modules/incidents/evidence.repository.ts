@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import type { QueryRunner } from '../../db/query-runner.ts';
 import { sql } from '../../db/sql.ts';
-import { EvidenceType, type Evidence, type EvidenceInput } from './incidents.model.ts';
+import {
+  EvidenceType,
+  type Evidence,
+  type EvidenceInput,
+  type LatestLocation,
+} from './incidents.model.ts';
 
 /** The columns of each evidence type; the database keeps the others empty (DECISIONS D-011). */
 const evidenceRow = z.discriminatedUnion('type', [
@@ -25,6 +30,15 @@ const evidenceRow = z.discriminatedUnion('type', [
 ]);
 
 const incidentIdRow = z.object({ incident_id: z.string() });
+
+/** A location with coordinates: the database sets all three when one is available. */
+const latestLocationRow = z.object({
+  incident_id: z.string(),
+  latitude: z.number(),
+  longitude: z.number(),
+  accuracy_meters: z.number(),
+  recorded_at: z.date(),
+});
 
 function toEvidence(row: z.output<typeof evidenceRow>): Evidence {
   if (row.type === EvidenceType.TEXT_DETAIL) {
@@ -118,5 +132,35 @@ export class EvidenceRepository {
       evidenceRow,
     );
     return rows.map(toEvidence);
+  }
+
+  /**
+   * The newest location with coordinates of each of these incidents, by incident ID. A
+   * location recorded as unavailable is skipped, so the last known one is kept (FR-24).
+   */
+  async findLatestLocations(incidentIds: readonly string[]): Promise<Map<string, LatestLocation>> {
+    const rows = await this.database.many(
+      sql`
+        SELECT DISTINCT ON (incident_id)
+          incident_id, latitude, longitude, accuracy_meters, recorded_at
+        FROM evidence
+        WHERE incident_id = ANY(${incidentIds}::uuid[])
+          AND type = ${EvidenceType.LOCATION}
+          AND location_available
+        ORDER BY incident_id, recorded_at DESC, id DESC
+      `,
+      latestLocationRow,
+    );
+    return new Map(
+      rows.map((row) => [
+        row.incident_id,
+        {
+          latitude: row.latitude,
+          longitude: row.longitude,
+          accuracyMeters: row.accuracy_meters,
+          recordedAt: row.recorded_at,
+        },
+      ]),
+    );
   }
 }

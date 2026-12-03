@@ -27,6 +27,25 @@ export interface Incident extends IncidentInput {
   readonly id: string;
 }
 
+/** An incident with the user it belongs to. */
+export interface StoredIncident extends Incident {
+  readonly ownerUserId: string;
+}
+
+/** The newest location with coordinates recorded during an emergency (FR-24). */
+export interface LatestLocation {
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly accuracyMeters: number;
+  readonly recordedAt: Date;
+}
+
+/** An emergency that hasn't ended, with where the user was last seen (API-21). */
+export interface ActiveIncident extends StoredIncident {
+  /** Null until the phone syncs a location with coordinates. */
+  readonly latestLocation: LatestLocation | null;
+}
+
 /**
  * A location captured during the emergency (FR-36). Without a fix from location services
  * it is recorded as unavailable, with no coordinates or accuracy.

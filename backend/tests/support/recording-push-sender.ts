@@ -10,6 +10,11 @@ export class RecordingPushSender implements PushSender {
     this.refusedTokens.add(deviceToken);
   }
 
+  /** Pushes to this phone go through again, as when the push service recovers. */
+  allow(deviceToken: string): void {
+    this.refusedTokens.delete(deviceToken);
+  }
+
   send(message: PushMessage): Promise<void> {
     if (this.refusedTokens.has(message.deviceToken)) {
       return Promise.reject(new Error('The push service refused the message'));

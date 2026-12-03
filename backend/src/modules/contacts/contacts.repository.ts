@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { requireRow, type QueryRunner } from '../../db/query-runner.ts';
 import { sql } from '../../db/sql.ts';
-import { ContactStatus, type ContactInput, type TrustedContact } from './contacts.model.ts';
+import {
+  ContactStatus,
+  type ContactInput,
+  type SosRecipient,
+  type TrustedContact,
+} from './contacts.model.ts';
 
 const contactRow = z.object({
   id: z.string(),
@@ -19,7 +24,9 @@ const contactRow = z.object({
 
 const idRow = z.object({ id: z.string() });
 
-const contactUserIdRow = z.object({ contact_user_id: z.string() });
+const sosRecipientRow = z.object({ id: z.string(), contact_user_id: z.string() });
+
+const ownerUserIdRow = z.object({ owner_user_id: z.string() });
 
 function toTrustedContact(row: z.output<typeof contactRow>): TrustedContact {
   return {
@@ -86,19 +93,33 @@ export class ContactsRepository {
     return row?.id;
   }
 
-  /** Accounts of the owner's active contacts selected for SOS sharing (BR-7). */
-  async listSosRecipientUserIds(ownerUserId: string): Promise<string[]> {
+  /** The owner's active contacts selected for SOS sharing, in the order they were added (BR-6). */
+  async listSosRecipients(ownerUserId: string): Promise<SosRecipient[]> {
     const rows = await this.database.many(
       sql`
-        SELECT contact_user_id FROM trusted_contacts
+        SELECT id, contact_user_id FROM trusted_contacts
         WHERE owner_user_id = ${ownerUserId}
           AND status = ${ContactStatus.ACTIVE}
           AND sos_sharing
         ORDER BY invited_at, id
       `,
-      contactUserIdRow,
+      sosRecipientRow,
     );
-    return rows.map((row) => row.contact_user_id);
+    return rows.map((row) => ({ contactId: row.id, contactUserId: row.contact_user_id }));
+  }
+
+  /** The users who have this account as an active contact with SOS sharing on (BR-7). */
+  async listSosSenderUserIds(contactUserId: string): Promise<string[]> {
+    const rows = await this.database.many(
+      sql`
+        SELECT owner_user_id FROM trusted_contacts
+        WHERE contact_user_id = ${contactUserId}
+          AND status = ${ContactStatus.ACTIVE}
+          AND sos_sharing
+      `,
+      ownerUserIdRow,
+    );
+    return rows.map((row) => row.owner_user_id);
   }
 
   /** IDs of the links in which this account is someone's trusted contact. */

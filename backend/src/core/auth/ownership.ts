@@ -25,3 +25,19 @@ export function assertNewOrOwnedBy(ownerId: string | undefined, signedInUserId: 
     assertOwnedBy(ownerId, signedInUserId);
   }
 }
+
+/**
+ * For a record that another record points to (a risk event to its journey, an alert to its
+ * incident): it must already be on the server (400 with the given message, since the phone
+ * syncs it first) and belong to the signed-in user (403).
+ */
+export function assertSyncedAndOwnedBy(
+  ownerId: string | undefined,
+  signedInUserId: string,
+  notSyncedMessage: string,
+): void {
+  if (ownerId === undefined) {
+    throw new AppError(ErrorCode.VALIDATION_FAILED, notSyncedMessage);
+  }
+  assertOwnedBy(ownerId, signedInUserId);
+}

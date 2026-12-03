@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
 import { ALL_MIGRATIONS, runMigrations } from '../../src/db/migrations.ts';
@@ -45,6 +46,11 @@ const REQUIRED_INDEXES = [
   'admin_activity_logs_performed_at_index',
 ];
 
+/** The migration files in backend/migrations. */
+const MIGRATION_FILES = readdirSync(new URL('../../migrations', import.meta.url)).filter((file) =>
+  file.endsWith('.sql'),
+);
+
 const nameRow = z.object({ name: z.string() });
 
 describe('migrations', () => {
@@ -79,7 +85,7 @@ describe('migrations', () => {
       count: ALL_MIGRATIONS,
       logger,
     });
-    expect(reverted).toHaveLength(10);
+    expect(reverted).toHaveLength(MIGRATION_FILES.length);
     expect(await tableNames()).toEqual([]);
 
     const applied = await runMigrations({ databaseUrl, direction: 'up', logger });

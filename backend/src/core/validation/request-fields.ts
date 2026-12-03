@@ -24,6 +24,12 @@ export const longitude = z
   .min(COORDINATE_RANGES.longitude.min)
   .max(COORDINATE_RANGES.longitude.max);
 
+/** How accurate a location is, in metres (CLAUDE.md §4 item 13). */
+export const accuracyMeters = z.number().min(0);
+
+/** The fields of a location; a request has all of them or, without a location, none. */
+export const LOCATION_FIELDS = ['latitude', 'longitude', 'accuracyMeters'] as const;
+
 /** Text that is not blank once trimmed, stored trimmed. */
 export function requiredText(maxLength: number): z.ZodString {
   return z.string().trim().min(1).max(maxLength);

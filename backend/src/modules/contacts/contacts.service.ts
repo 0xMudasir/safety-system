@@ -10,6 +10,7 @@ import {
   type ContactInput,
   type ContactSummary,
   type SavedContact,
+  type SosRecipient,
   type TrustedContact,
 } from './contacts.model.ts';
 import type { ContactsRepository } from './contacts.repository.ts';
@@ -114,9 +115,19 @@ export class ContactsService {
     return contact;
   }
 
-  /** Accounts to tell during or after an emergency: active contacts with SOS sharing on (BR-7). */
-  listSosRecipientUserIds(ownerUserId: string): Promise<string[]> {
-    return this.repository.listSosRecipientUserIds(ownerUserId);
+  /** The owner of a stored contact, or undefined if the server doesn't have it. */
+  async findOwnerId(contactId: string): Promise<string | undefined> {
+    return (await this.repository.findById(contactId))?.ownerUserId;
+  }
+
+  /** Contacts to tell during or after an emergency: active, with SOS sharing on (BR-6, BR-7). */
+  listSosRecipients(ownerUserId: string): Promise<SosRecipient[]> {
+    return this.repository.listSosRecipients(ownerUserId);
+  }
+
+  /** The users whose emergencies this account may see (API-21, BR-7). */
+  listSosSenderUserIds(contactUserId: string): Promise<string[]> {
+    return this.repository.listSosSenderUserIds(contactUserId);
   }
 
   /** The links in which this account is someone's trusted contact (API-17). */

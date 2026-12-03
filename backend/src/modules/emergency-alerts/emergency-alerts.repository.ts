@@ -1,0 +1,172 @@
+import { z } from 'zod';
+import type { QueryRunner } from '../../db/query-runner.ts';
+import { sql } from '../../db/sql.ts';
+import {
+  AlertChannel,
+  AlertStatus,
+  type EmergencyAlert,
+  type PushFailureReason,
+  type SmsAlertInput,
+} from './emergency-alerts.model.ts';
+
+const alertRow = z.object({
+  id: z.string(),
+  incident_id: z.string(),
+  trusted_contact_id: z.string(),
+  channel: z.enum(AlertChannel),
+  status: z.enum(AlertStatus),
+  attempt_count: z.int(),
+  last_attempt_at: z.date().nullable(),
+  failure_reason: z.string().nullable(),
+  created_at: z.date(),
+});
+
+const idRow = z.object({ id: z.string() });
+
+const ownerRow = z.object({ user_id: z.string() });
+
+function toEmergencyAlert(row: z.output<typeof alertRow>): EmergencyAlert {
+  return {
+    id: row.id,
+    incidentId: row.incident_id,
+    trustedContactId: row.trusted_contact_id,
+    channel: row.channel,
+    status: row.status,
+    attemptCount: row.attempt_count,
+    lastAttemptAt: row.last_attempt_at,
+    failureReason: row.failure_reason,
+    createdAt: row.created_at,
+  };
+}
+
+/** SQL for the emergency_alerts table (SRS 4.4 EmergencyAlert). */
+export class EmergencyAlertsRepository {
+  private readonly database: QueryRunner;
+
+  constructor(database: QueryRunner) {
+    this.database = database;
+  }
+
+  /** The user whose incident the alert belongs to, or undefined for an unknown alert. */
+  async findOwnerId(id: string): Promise<string | undefined> {
+    const row = await this.database.one(
+      sql`
+        SELECT incidents.user_id FROM emergency_alerts
+        JOIN incidents ON incidents.id = emergency_alerts.incident_id
+        WHERE emergency_alerts.id = ${id}
+      `,
+      ownerRow,
+    );
+    return row?.user_id;
+  }
+
+  /**
+   * Starts a push attempt to one contact for this request (alertId) and returns the
+   * alert's ID; undefined when no push may be sent, because the contact has already
+   * received it (FR-25) or this request has already tried (API-18). It is one statement,
+   * so a resent request, or two at the same time, never sends twice. The server makes
+   * the ID of a new push alert, since it creates the alert (DECISIONS D-017).
+   */
+  async startPushAttempt(
+    incidentId: string,
+    trustedContactId: string,
+    alertId: string,
+  ): Promise<string | undefined> {
+    const row = await this.database.one(
+      sql`
+        INSERT INTO emergency_alerts (
+          id, incident_id, trusted_contact_id, channel, status, attempt_count, last_attempt_at,
+          alert_id
+        ) VALUES (
+          gen_random_uuid(), ${incidentId}, ${trustedContactId}, ${AlertChannel.PUSH},
+          ${AlertStatus.PENDING}, 1, now(), ${alertId}
+        )
+        ON CONFLICT (incident_id, trusted_contact_id) WHERE channel = ${AlertChannel.PUSH}
+        DO UPDATE SET
+          status = EXCLUDED.status,
+          attempt_count = emergency_alerts.attempt_count + 1,
+          last_attempt_at = EXCLUDED.last_attempt_at,
+          failure_reason = NULL,
+          alert_id = EXCLUDED.alert_id
+        WHERE emergency_alerts.status <> ${AlertStatus.SUCCESSFUL}
+          AND emergency_alerts.alert_id <> EXCLUDED.alert_id
+        RETURNING id
+      `,
+      idRow,
+    );
+    return row?.id;
+  }
+
+  /** Records the result of the attempt, unless a later request has started another. */
+  async finishPushAttempt(
+    id: string,
+    alertId: string,
+    failureReason: PushFailureReason | null,
+  ): Promise<void> {
+    const status = failureReason === null ? AlertStatus.SUCCESSFUL : AlertStatus.FAILED;
+    await this.database.execute(sql`
+      UPDATE emergency_alerts SET status = ${status}, failure_reason = ${failureReason}
+      WHERE id = ${id} AND alert_id = ${alertId}
+    `);
+  }
+
+  /** The push alerts of the incident to these contacts. */
+  async listPushAlerts(
+    incidentId: string,
+    trustedContactIds: readonly string[],
+  ): Promise<EmergencyAlert[]> {
+    const rows = await this.database.many(
+      sql`
+        SELECT * FROM emergency_alerts
+        WHERE incident_id = ${incidentId}
+          AND channel = ${AlertChannel.PUSH}
+          AND trusted_contact_id = ANY(${trustedContactIds}::uuid[])
+      `,
+      alertRow,
+    );
+    return rows.map(toEmergencyAlert);
+  }
+
+  /** Every alert of the incident, oldest first. */
+  async listByIncident(incidentId: string): Promise<EmergencyAlert[]> {
+    const rows = await this.database.many(
+      sql`
+        SELECT * FROM emergency_alerts
+        WHERE incident_id = ${incidentId}
+        ORDER BY created_at, id
+      `,
+      alertRow,
+    );
+    return rows.map(toEmergencyAlert);
+  }
+
+  /**
+   * Stores the SMS alert or its new status; the latest sync wins (BR-13). An existing ID
+   * is updated only when it is an SMS alert of the same incident and contact, so the
+   * phone can't turn one alert into another; undefined when it isn't.
+   */
+  async saveSms(id: string, alert: SmsAlertInput): Promise<EmergencyAlert | undefined> {
+    const row = await this.database.one(
+      sql`
+        INSERT INTO emergency_alerts (
+          id, incident_id, trusted_contact_id, channel, status, attempt_count, last_attempt_at,
+          failure_reason
+        ) VALUES (
+          ${id}, ${alert.incidentId}, ${alert.trustedContactId}, ${AlertChannel.SMS},
+          ${alert.status}, ${alert.attemptCount}, ${alert.lastAttemptAt}, ${alert.failureReason}
+        )
+        ON CONFLICT (id) DO UPDATE SET
+          status = EXCLUDED.status,
+          attempt_count = EXCLUDED.attempt_count,
+          last_attempt_at = EXCLUDED.last_attempt_at,
+          failure_reason = EXCLUDED.failure_reason
+        WHERE emergency_alerts.channel = EXCLUDED.channel
+          AND emergency_alerts.incident_id = EXCLUDED.incident_id
+          AND emergency_alerts.trusted_contact_id = EXCLUDED.trusted_contact_id
+        RETURNING *
+      `,
+      alertRow,
+    );
+    return row && toEmergencyAlert(row);
+  }
+}

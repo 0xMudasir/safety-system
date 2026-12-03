@@ -12,6 +12,12 @@ export const API_BASE_PATH = '/api/v1';
 export const ApiRoute = {
   /** API-01 */
   HEALTH: '/health',
+  /** API-02, API-03 */
+  ME: '/me',
+  /** API-04 */
+  ME_PREFERENCES: '/me/preferences',
+  /** API-05 */
+  ME_CONSENT: '/me/consent',
   /** Prefix of the admin endpoints API-27 to API-35; every one needs the admin claim (CON-5). */
   ADMIN: '/admin',
 } as const;
@@ -30,6 +36,30 @@ export const ADMIN_CLAIM = 'admin';
  * rejected request can carry any path, so longer ones are cut to keep entries small.
  */
 export const SECURITY_LOG_ENDPOINT_MAX_LENGTH = 200;
+
+/** Phone numbers are E.164 (CLAUDE.md §4 item 13); the database checks the same pattern. */
+export const E164_PHONE_NUMBER_PATTERN = /^\+[1-9][0-9]{1,14}$/;
+
+/**
+ * Allowed range of each safety preference and system default, in the SRS 4.4 units
+ * (DECISIONS A5.1 to A5.4). The database checks the same ranges.
+ */
+export const SAFETY_PREFERENCE_RANGES = {
+  safetyCheckTimeoutSeconds: { min: 15, max: 300 },
+  routeDeviationMeters: { min: 50, max: 1000 },
+  delayThresholdMinutes: { min: 5, max: 120 },
+  lowBatteryPercent: { min: 5, max: 50 },
+} as const;
+
+/**
+ * Longest accepted value of free-text request fields. The SRS sets no limits; these only
+ * keep oversized requests out (DECISIONS D-013).
+ */
+export const TextLimit = {
+  PERSON_NAME: 100,
+  APP_VERSION: 50,
+  FCM_TOKEN: 4096,
+} as const;
 
 /** Signals that stop the server gracefully (`docker stop` sends SIGTERM). */
 export const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;

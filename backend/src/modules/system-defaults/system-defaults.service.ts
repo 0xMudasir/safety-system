@@ -13,4 +13,13 @@ export class SystemDefaultsService {
   getSafetyPreferenceDefaults(): Promise<SafetyPreferences> {
     return this.repository.findSafetyPreferenceDefaults();
   }
+
+  /** API-35: an admin sets the defaults; users who changed a value keep their own (BR-2). */
+  async setSafetyPreferenceDefaults(
+    defaults: SafetyPreferences,
+    adminId: string,
+  ): Promise<SafetyPreferences> {
+    await this.repository.updateSafetyPreferenceDefaults(defaults, adminId);
+    return this.repository.findSafetyPreferenceDefaults();
+  }
 }

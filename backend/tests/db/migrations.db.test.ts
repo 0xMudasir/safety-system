@@ -6,12 +6,13 @@ import { sql } from '../../src/db/sql.ts';
 import { RecordingLogger } from '../support/recording-logger.ts';
 import { useTestDatabase } from '../support/database/use-test-database.ts';
 
-/** Every server-side table of SRS 4.4 (development plan B2). */
+/** Every server-side table of SRS 4.4 (development plan B2), and the API-31 failed sync count (D-020). */
 const SERVER_TABLES = [
   'admin_activity_logs',
   'consents',
   'emergency_alerts',
   'evidence',
+  'failed_sync_requests',
   'incident_shares',
   'incidents',
   'journeys',
@@ -44,6 +45,7 @@ const REQUIRED_INDEXES = [
   'voice_sessions_started_by_index',
   'security_logs_occurred_at_index',
   'admin_activity_logs_performed_at_index',
+  'failed_sync_requests_failed_at_index',
 ];
 
 /** The migration files in backend/migrations. */

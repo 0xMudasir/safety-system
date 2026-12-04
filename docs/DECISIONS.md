@@ -94,7 +94,7 @@ The SRS (BR-2, FR-51, 4.4 SystemDefaults) says these values have **system defaul
 | B-1 | Which **discreet activation** action to build (FR-3) | E5 | FR-3 defines what it must do but not which action | The team names the action | Open |
 | B-2 | **Photo evidence** in incident details | I2 | FR-38 and UC-11: typed text only, no photos. Scope (Out of Scope) says "typed text and captured photos only". | (a) text only, as FR-38; (b) text plus photos from the phone gallery; (c) text plus camera photos. If (b) or (c), FR-38, the Evidence entity, API-13, storage and Out of Scope all change. | Open (deferred by the team on 22 Oct 2026) |
 | B-3 | **Destination search** on Start journey (SCR-10) | J1 | SCR-10 has "Destination search", but 5.2 lists only Mapbox Maps SDK and the Directions API | (a) add Mapbox's search/geocoding API (Mapbox stays the only map provider); (b) the user taps the destination on the map, with no search | Open |
-| B-4 | How "**failed sync requests**" is counted for admin statistics (API-31) | B11 | API-31 lists it but doesn't define it | (a) sync requests that reached the backend and failed (4xx or 5xx); simplest, no API change. (b) the app also reports how many operations are waiting in its queue, which needs a new field in `PUT /me`. | Open (developer suggests a) |
+| B-4 | How "**failed sync requests**" is counted for admin statistics (API-31) | B11 | API-31 lists it but doesn't define it | (a) sync requests that reached the backend and failed (4xx or 5xx); simplest, no API change. (b) the app also reports how many operations are waiting in its queue, which needs a new field in `PUT /me`. | Decided (D-020): option a |
 | B-5 | **Admin dashboard screens**: no Figma designs exist | A1 | 5.4 summary mentions the admin dashboard UI; no admin FRs or use cases (left out on purpose) | (a) the team designs them in Figma first; (b) build a simple, consistent layout directly from the API list | Open |
 | B-6 | **Cloud provider**, **domain name** and **HTTPS certificate** source | D1 | "Cloud provider to be selected; region chosen by latency from Pakistan" (2.1, DEP-3, 4.2, 5.5) | Team chooses the provider and domain; certificate from Let's Encrypt (free, auto-renewing) is suggested | Open |
 | B-7 | **Git host** and **CI tool** | S1 | 5.5: tests run before each merge; no tool named | If GitHub, GitHub Actions runs lint and tests on each pull request | Decided (D-006): GitHub, private repo; GitHub Actions |
@@ -468,6 +468,45 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - 5.3 API-24: base64 with the size limits, and 403 also when no consent is recorded.
   - 5.3 API-26: 204 even when there is no backup.
   - 5.1: backup encryption parameters at R4 (already listed in D1).
+
+---
+
+### D-020 · Admin API (step B11)
+- Date: 2026-12-04 · Step: B11 · Decided by: team (B-4), developer (the rest)
+- Decision:
+  - **Failed sync requests (B-4, option a):** a PUT from the app that reached the backend and was answered with a 4xx or 5xx status, including a refused token. A middleware in front of the user routes counts them after the response is sent. Each failure is one row in a new table, `failed_sync_requests`, holding only its time: no user, path or body (migration 0012). A failure to count is logged at ERROR and never changes the answer. Reads (GET) and admin requests are not counted.
+  - **Every admin call is one AdminActivityLog row (SED-9):** views as well as changes. The actions are `view_users`, `suspend_user`, `reactivate_user`, `delete_user`, `view_health`, `view_stats`, `view_security_logs`, `view_activity_log`, `view_defaults` and `change_defaults`.
+    - The row is written **before** the action, so nothing happens without an entry. A request refused for its fields (400) or an unknown user (404) is not logged.
+    - The entry stays when the user is deleted (there is no foreign key).
+  - **What admins see (PRV-1, CON-15):** the API-27 fields plus the user's `id`, which API-28 and API-29 need. The phone number is masked in SQL (`****` + the last 4 digits), so the full number never reaches the admin code. A test fills every user table and checks that no admin response contains any of it.
+  - **API-27:** `search` (1–100 characters) matches the name or email address, ignoring case. It is treated as plain text, not a pattern. Users come 50 a page, newest first; `page` runs from 1 to 10 000.
+  - **API-28:** returns the user in the API-27 form. An unknown user is 404 `No such user.`
+  - **API-29:** deletes the Firebase account first, then the user, whose data goes through `ON DELETE CASCADE`.
+    - If Firebase fails, the answer is 500 and the user is kept, so the admin can try again.
+    - Firebase "user not found" counts as deleted, so a deletion that stopped halfway can be repeated.
+    - Firebase is reached through a new `SignInAccounts` interface.
+  - **API-30:** `{ checkedAt, components: [{ name, status }] }` for `api`, `database`, `signaling` and `turn`, each `up` or `down`. The API is up because it answered. The others are checked at the same time, each the way its clients reach it:
+    - database: `SELECT 1`;
+    - signaling: the Socket.IO handshake on the server's own port;
+    - TURN: a TCP connection to the first `TURN_URLS` address.
+
+    A check that fails or takes over 3 s is `down` and logged at WARN.
+  - **API-31:** `{ alerts: { sent, successful, failed, retried }, voiceSessions: { connected, failed }, failedSyncRequests }`.
+    - An alert is "sent" once it has at least one attempt, and "retried" with more than one.
+    - The period applies to when each alert was created, each voice session started and each sync failed.
+  - **Periods (API-31 to API-33):** `from` and `to` are optional ISO 8601 UTC times and both are included. `to` before `from` is 400 on `to`.
+  - **API-32 and API-33:** newest first, 50 a page. Entries older than 90 days are never shown, even before the B12 cleanup job deletes them.
+  - **API-34 and API-35:** reuse the `system-defaults` module and the A5 ranges. API-35 needs all four values. It records the admin and the time on each row, and users who kept the defaults get the new ones.
+  - **CORS (A2.5, `cors` 2.8.6):** only on `/admin`, and only for `ADMIN_DASHBOARD_ORIGIN`, a new required setting: one origin, `http` or `https`, with no path.
+  - **Errors:** a bad query (`page`, `search`, `from`, `to`) is 400 `VALIDATION_FAILED`, as everywhere else.
+- Reason: B-4 option (a) needs no API change. Logging before acting and masking in SQL make SED-9 and PRV-1 hold by construction. Deleting the Firebase account first means a user can never sign in to an account that has no data.
+- For B12: the 90-day cleanup also deletes `failed_sync_requests` rows older than 90 days. The 5-minute health check (AVL-1) reuses `HealthService.checkComponents`.
+- SRS impact:
+  - 5.3 API-27: add `id` to the fields; the search and paging rules; 400.
+  - 5.3 API-29: 500 when the Firebase account can't be deleted; repeatable.
+  - 5.3 API-30 and API-31: the response formats above; 400 on a bad period for API-31 to API-33.
+  - 4.4: the `failed_sync_requests` table.
+  - 5.2: `cors` 2.8.6.
 
 ---
 

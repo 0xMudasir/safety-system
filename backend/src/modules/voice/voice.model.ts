@@ -39,3 +39,6 @@ export interface VoicePeer {
   readonly peerId: string;
   readonly userId: string;
 }
+
+/** API-31: how many voice sessions connected and how many failed (FR-33). */
+export type VoiceSessionTotals = Readonly<Record<VoiceSessionOutcome, number>>;

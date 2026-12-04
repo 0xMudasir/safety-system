@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { COORDINATE_RANGES, E164_PHONE_NUMBER_PATTERN } from '../../config/constants.ts';
+import {
+  COORDINATE_RANGES,
+  E164_PHONE_NUMBER_PATTERN,
+  SAFETY_PREFERENCE_RANGES,
+} from '../../config/constants.ts';
 
 /*
  * Field schemas shared by the modules' request schemas, so every endpoint checks the same
@@ -43,3 +47,14 @@ export function integerInRange(range: { readonly min: number; readonly max: numb
 /** An endpoint that takes no path parameters or query string. */
 export const noParams = z.object({});
 export const noQuery = z.object({});
+
+/**
+ * The four safety preferences, each within its DECISIONS A5 range: a user's own values
+ * (API-04, FR-51) and the system defaults (API-35, BR-2) have the same shape.
+ */
+export const safetyPreferences = z.object({
+  safetyCheckTimeoutSeconds: integerInRange(SAFETY_PREFERENCE_RANGES.safetyCheckTimeoutSeconds),
+  routeDeviationMeters: integerInRange(SAFETY_PREFERENCE_RANGES.routeDeviationMeters),
+  delayThresholdMinutes: integerInRange(SAFETY_PREFERENCE_RANGES.delayThresholdMinutes),
+  lowBatteryPercent: integerInRange(SAFETY_PREFERENCE_RANGES.lowBatteryPercent),
+});

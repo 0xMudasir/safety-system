@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { SAFETY_PREFERENCE_RANGES, TextLimit } from '../../config/constants.ts';
+import { TextLimit } from '../../config/constants.ts';
 import {
   e164PhoneNumber,
-  integerInRange,
   noParams,
   noQuery,
   requiredText,
+  safetyPreferences,
   utcTimestamp,
 } from '../../core/validation/request-fields.ts';
 import { Language, Platform } from './users.model.ts';
@@ -32,12 +32,7 @@ export type PutProfileRequest = z.output<typeof putProfileRequest>;
 export const putPreferencesRequest = z.object({
   params: noParams,
   query: noQuery,
-  body: z.object({
-    safetyCheckTimeoutSeconds: integerInRange(SAFETY_PREFERENCE_RANGES.safetyCheckTimeoutSeconds),
-    routeDeviationMeters: integerInRange(SAFETY_PREFERENCE_RANGES.routeDeviationMeters),
-    delayThresholdMinutes: integerInRange(SAFETY_PREFERENCE_RANGES.delayThresholdMinutes),
-    lowBatteryPercent: integerInRange(SAFETY_PREFERENCE_RANGES.lowBatteryPercent),
-  }),
+  body: safetyPreferences,
 });
 export type PutPreferencesRequest = z.output<typeof putPreferencesRequest>;
 

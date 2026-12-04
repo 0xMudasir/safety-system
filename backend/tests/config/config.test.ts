@@ -9,6 +9,7 @@ const VALID_ENVIRONMENT = {
   FIREBASE_SERVICE_ACCOUNT_PATH: 'keys/project-firebase-adminsdk.json',
   TURN_SHARED_SECRET: '0123456789abcdef0123456789abcdef',
   TURN_URLS: 'turn:203.0.113.5:3478?transport=udp, turns:turn.example.com:5349',
+  ADMIN_DASHBOARD_ORIGIN: 'https://admin.example.com',
 };
 
 function configErrorMessage(environment: Record<string, string | undefined>): string {
@@ -33,6 +34,7 @@ describe('loadConfig', () => {
         sharedSecret: VALID_ENVIRONMENT.TURN_SHARED_SECRET,
         urls: ['turn:203.0.113.5:3478?transport=udp', 'turns:turn.example.com:5349'],
       },
+      adminDashboardOrigin: 'https://admin.example.com',
     });
   });
 
@@ -46,6 +48,7 @@ describe('loadConfig', () => {
     expect(message).toContain('FIREBASE_SERVICE_ACCOUNT_PATH');
     expect(message).toContain('TURN_SHARED_SECRET');
     expect(message).toContain('TURN_URLS');
+    expect(message).toContain('ADMIN_DASHBOARD_ORIGIN');
   });
 
   it.each([
@@ -60,6 +63,9 @@ describe('loadConfig', () => {
     ['TURN_SHARED_SECRET', 'short-secret'],
     ['TURN_URLS', 'stun:203.0.113.5:3478'],
     ['TURN_URLS', 'turn:203.0.113.5:3478,https://example.com'],
+    ['ADMIN_DASHBOARD_ORIGIN', 'https://admin.example.com/dashboard'],
+    ['ADMIN_DASHBOARD_ORIGIN', 'ftp://admin.example.com'],
+    ['ADMIN_DASHBOARD_ORIGIN', '*'],
   ])('rejects %s=%s without repeating the value', (name, value) => {
     const message = configErrorMessage({ ...VALID_ENVIRONMENT, [name]: value });
 

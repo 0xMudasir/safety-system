@@ -20,7 +20,10 @@ const environmentSchema = z.object({
   TURN_URLS: z
     .string()
     .transform((value) => value.split(',').map((url) => url.trim()))
-    .pipe(z.array(z.string().regex(TURN_URL_PATTERN)).min(1)),
+    .pipe(z.tuple([z.string().regex(TURN_URL_PATTERN)], z.string().regex(TURN_URL_PATTERN))),
+  ADMIN_DASHBOARD_ORIGIN: z
+    .url({ protocol: /^https?$/ })
+    .refine((value) => URL.canParse(value) && new URL(value).origin === value),
 });
 
 export interface AppConfig {
@@ -35,14 +38,22 @@ export interface AppConfig {
    */
   readonly firebaseServiceAccountPath: string;
   readonly turn: TurnConfig;
+  /**
+   * The web address the admin dashboard is served from, for example
+   * http://localhost:5173. Browsers may call the admin API only from there (A2.5).
+   */
+  readonly adminDashboardOrigin: string;
 }
 
 /** The TURN relay for SOS voice (API-22, SED-10). */
 export interface TurnConfig {
   /** coturn's static-auth-secret; a secret that never leaves the server. */
   readonly sharedSecret: string;
-  /** The TURN server addresses the phones use, for example turn:203.0.113.5:3478. */
-  readonly urls: readonly string[];
+  /**
+   * The TURN server addresses the phones use, for example turn:203.0.113.5:3478. The
+   * health check (API-30) connects to the first one.
+   */
+  readonly urls: readonly [string, ...string[]];
 }
 
 export class ConfigError extends Error {
@@ -69,5 +80,6 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
     databaseUrl: result.data.DATABASE_URL,
     firebaseServiceAccountPath: result.data.FIREBASE_SERVICE_ACCOUNT_PATH,
     turn: { sharedSecret: result.data.TURN_SHARED_SECRET, urls: result.data.TURN_URLS },
+    adminDashboardOrigin: result.data.ADMIN_DASHBOARD_ORIGIN,
   };
 }

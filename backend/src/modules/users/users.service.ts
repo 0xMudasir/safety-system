@@ -7,6 +7,8 @@ import type { SafetyPreferences } from '../system-defaults/system-defaults.model
 import type { SystemDefaultsService } from '../system-defaults/system-defaults.service.ts';
 import {
   AccountStatus,
+  type AdminUserQuery,
+  type AdminUserView,
   type Consent,
   type Me,
   type OwnPreferences,
@@ -71,6 +73,29 @@ export class UsersService implements AccountStanding {
       throw profileRequired();
     }
     return profile;
+  }
+
+  /** Whether the user has registered a profile; admins act only on registered users. */
+  async exists(userId: string): Promise<boolean> {
+    return (await this.repository.findAccountStatus(userId)) !== undefined;
+  }
+
+  /** API-27: one page of users as admins see them, with masked phone numbers (PRV-1). */
+  listForAdmin(query: AdminUserQuery): Promise<AdminUserView[]> {
+    return this.repository.listForAdmin(query);
+  }
+
+  /** API-28: suspends or reactivates the account; undefined when there is no such user. */
+  setAccountStatus(
+    userId: string,
+    accountStatus: AccountStatus,
+  ): Promise<AdminUserView | undefined> {
+    return this.repository.setAccountStatus(userId, accountStatus);
+  }
+
+  /** API-29: deletes the user and all of their data on the server. */
+  deleteUser(userId: string): Promise<void> {
+    return this.repository.delete(userId);
   }
 
   /** The name of each of these users, by user ID, to show contacts whose emergency it is. */

@@ -21,7 +21,9 @@ export function useTestDatabase(): Database {
 
   beforeEach(async () => {
     // Every user-owned table empties through ON DELETE CASCADE from users.
-    await database.execute(sql`TRUNCATE users, security_logs, admin_activity_logs CASCADE`);
+    await database.execute(
+      sql`TRUNCATE users, security_logs, admin_activity_logs, failed_sync_requests CASCADE`,
+    );
   });
 
   afterAll(async () => {

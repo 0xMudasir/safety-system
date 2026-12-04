@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ADMIN_PAGE_SIZE, MASKED_PHONE } from '../../config/constants.ts';
 import type { SignedInUser } from '../../core/auth/signed-in-user.ts';
 import type { QueryRunner } from '../../db/query-runner.ts';
 import { sql } from '../../db/sql.ts';
@@ -7,6 +8,8 @@ import {
   AccountStatus,
   Language,
   Platform,
+  type AdminUserQuery,
+  type AdminUserView,
   type Consent,
   type OwnPreferences,
   type Profile,
@@ -48,6 +51,32 @@ const consentRow = z.object({
   onboarding_confirmed_at: z.date(),
   profile_backup_enabled: z.boolean(),
 });
+
+const adminUserRow = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  masked_phone: z.string(),
+  registered_at: z.date(),
+  account_status: z.enum(AccountStatus),
+  last_active_at: z.date(),
+  platform: z.enum(Platform),
+  app_version: z.string(),
+});
+
+function toAdminUserView(row: z.output<typeof adminUserRow>): AdminUserView {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    maskedPhone: row.masked_phone,
+    registeredAt: row.registered_at,
+    accountStatus: row.account_status,
+    lastActiveAt: row.last_active_at,
+    platform: row.platform,
+    appVersion: row.app_version,
+  };
+}
 
 function toProfile(row: z.output<typeof profileRow>): Profile {
   return {
@@ -204,6 +233,52 @@ export class UsersRepository {
       consentRow,
     );
     return row && toConsent(row);
+  }
+
+  /**
+   * API-27: one page of users, newest first, optionally only those whose name or email
+   * contains the search text (ignoring case). The phone number is masked here, in SQL,
+   * so the full number never reaches the admin code (PRV-1).
+   */
+  async listForAdmin(query: AdminUserQuery): Promise<AdminUserView[]> {
+    const rows = await this.database.many(
+      sql`
+        SELECT id, name, email,
+               ${MASKED_PHONE.PREFIX} || right(phone_number, ${MASKED_PHONE.VISIBLE_DIGITS}) AS masked_phone,
+               registered_at, account_status, last_active_at, platform, app_version
+          FROM users
+         WHERE ${query.search}::text IS NULL
+            OR strpos(lower(name), lower(${query.search})) > 0
+            OR strpos(lower(email), lower(${query.search})) > 0
+         ORDER BY registered_at DESC, id
+         LIMIT ${ADMIN_PAGE_SIZE} OFFSET ${(query.page - 1) * ADMIN_PAGE_SIZE}
+      `,
+      adminUserRow,
+    );
+    return rows.map(toAdminUserView);
+  }
+
+  /** API-28: suspends or reactivates the account. Undefined when there is no such user. */
+  async setAccountStatus(
+    userId: string,
+    accountStatus: AccountStatus,
+  ): Promise<AdminUserView | undefined> {
+    const row = await this.database.one(
+      sql`
+        UPDATE users SET account_status = ${accountStatus}
+         WHERE id = ${userId}
+        RETURNING id, name, email,
+                  ${MASKED_PHONE.PREFIX} || right(phone_number, ${MASKED_PHONE.VISIBLE_DIGITS}) AS masked_phone,
+                  registered_at, account_status, last_active_at, platform, app_version
+      `,
+      adminUserRow,
+    );
+    return row && toAdminUserView(row);
+  }
+
+  /** API-29: deletes the user; their data goes with them through ON DELETE CASCADE. */
+  async delete(userId: string): Promise<void> {
+    await this.database.execute(sql`DELETE FROM users WHERE id = ${userId}`);
   }
 
   /** The name of each of these users, by user ID. */

@@ -449,6 +449,26 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - 5.3 Voice Signaling: the path, the token in `auth.token`, the event fields, the reply format, the join rules and the `leave` on a lost connection.
   - 5.2: adds `socket.io-client` 4.8.4 as a test-only dependency.
 
+### D-019 · Learned-profile backup (step B10)
+- Date: 2026-12-04 · Step: B10 · Decided by: developer
+- Decision:
+  - **`PUT /me/profile-backup` (API-24)** stores `backupCiphertext` and `keyDerivationSalt` exactly as the phone sent them, replacing the previous backup (one per user). The response is 200 `{ updatedAt }`, the server's time in ISO 8601 UTC.
+    - **403 while backup is off** (FR-58, BR-19), and also before the user has a consent record, because backup is off by default. Like every 403, it is one SecurityLog row.
+    - **Backup on is checked in the same SQL statement that stores the backup.** That statement locks the consent row until the backup is stored, so turning backup off waits for an upload in progress (tested). The phone then deletes the copy with API-26 (D-013), and nothing is uploaded after that.
+  - **`GET /me/profile-backup` (API-25)** returns both values in base64, exactly as uploaded, or 404 when there is none. It works whatever the current setting is, so a new phone can restore it.
+  - **`DELETE /me/profile-backup` (API-26)** returns 204 whether or not there was a backup, so a resent request does no harm.
+  - **Validation:** both values must be standard base64 (with padding). Sizes are checked once decoded:
+    - `backupCiphertext`: 1 byte to 64 KiB;
+    - `keyDerivationSalt`: 16 to 64 bytes. A5.12 uses 16.
+
+    The SRS sets no limit. 64 KiB keeps the request under the 100 KB JSON body limit. **Recheck it at R4**, when the profile format is known. Any other field, such as a passphrase sent by mistake, is dropped and never stored (PRV-4).
+  - **Code:** a new `profile-backups` module. The SRS names the "user service" as the component. A separate module keeps the users module small. Its one SQL statement reads the users module's `consents` table, like the emergency-alerts repository reads `incidents`. `backupCiphertext` and `keyDerivationSalt` were added to the redacted log fields.
+- Reason: Follows API-24 to API-26, FR-58, BR-19, PRV-4 and SED-11, and keeps the 5.3 contract. Checking the setting and storing in one statement means an upload can't land after the user turns backup off.
+- SRS impact:
+  - 5.3 API-24: base64 with the size limits, and 403 also when no consent is recorded.
+  - 5.3 API-26: 204 even when there is no backup.
+  - 5.1: backup encryption parameters at R4 (already listed in D1).
+
 ---
 
 ## D. SRS sections to complete or correct after development

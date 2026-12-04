@@ -35,6 +35,7 @@ The SRS fixes the stack and pins the main packages in **5.2** (baseline checked 
 | A2.6 | Scheduled jobs | `node-cron`, inside the backend service | Health checks every 5 min (AVL-1) and daily log deletion (90 days), with no extra container | Confirmed |
 | A2.7 | Tests | Vitest + Supertest; a real PostgreSQL 18 in Docker for repository tests | Fast TypeScript tests; the database rules are tested for real | Confirmed |
 | A2.8 | Code quality | ESLint (typescript-eslint, strict) + Prettier; TypeScript `strict: true` | Consistent, smell-free code | Confirmed |
+| A2.9 | Signaling tests | `socket.io-client` 4.8.4, a **development dependency only** (never in the server build) | Tests connect to the real Socket.IO server the way a phone does, so connection checks, joining and passing messages are tested for real (step B9) | Confirmed |
 
 ### A3. Mobile libraries (Flutter)
 
@@ -405,6 +406,48 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - 5.3 API-20 and API-21: the response fields.
   - 5.3 error table: adds `NO_SELECTED_CONTACTS`.
   - 5.1 Algorithms, alert channel choice and retry: input for C1 and C4.
+
+### D-018 · TURN credentials, voice sessions and signaling (step B9)
+- Date: 2026-12-04 · Step: B9 · Decided by: developer; the team confirmed A2.9
+- Decision:
+  - **`GET /voice/turn-credentials` (API-22)** uses coturn's shared-secret scheme (`--use-auth-secret`), so the server stores nothing.
+    - `username` is `<expiry as Unix seconds>:<userId>`, and `credential` is the base64 HMAC-SHA1 of the username, keyed with the shared secret.
+    - The credentials last **1 hour** (A5.11); `expiresAt` is that time in ISO 8601 UTC. `urls` are the TURN addresses from the config.
+    - The shared secret stays on the server (SED-10). It is the same value as `TURN_SHARED_SECRET` in `infra/.env`.
+    - **Checked live:** coturn relayed traffic with issued credentials and refused a wrong credential.
+  - **Config:** `TURN_SHARED_SECRET` (at least 16 characters) and `TURN_URLS` (comma-separated `turn:`/`turns:` addresses). The server refuses to start without them.
+    - Phones on Wi-Fi need the PC's LAN address in `TURN_URLS`, and coturn needs `--external-ip` (step V1).
+  - **`PUT /voice-sessions/{id}` (API-23)** records a session under the phone's ID: `incidentId`, `startedAt`, `endedAt` (null while it runs; not before `startedAt`) and `outcome` (`connected`, `failed`). The response is the session with `startedBy`. No audio or other fields are kept (PRV-2).
+    - **Who may record:** the incident's owner, or that owner's active contact with SOS voice on (FR-29, FR-31). A session can be recorded after the emergency has ended, so the outcome of the last session is not lost.
+    - The latest sync wins (BR-13). Only the user who started a session can change it.
+    - **Errors:**
+      - 400 if the incident isn't synced yet;
+      - 400 if the ID already belongs to a session of another incident;
+      - 403 if the user isn't allowed, or the ID is another user's session.
+  - **Signaling (SRS 5.3 Voice Signaling)** uses Socket.IO 4.8.4 in the same service.
+    - The path is `/api/v1/socket.io`, so one proxy rule covers REST and WebSockets. Messages are limited to 64 KB.
+    - **Connecting:** the phone sends its token in the connection's `auth.token`. The same checks as REST apply: 401 for a missing, invalid or expired token or an unverified email, 403 for a suspended account. Each refusal is one SecurityLog row with the endpoint `SOCKET connect`. The refusal's `data` is `{ code, message }`.
+    - **Replies:** every event is answered with `{ ok: true, ... }` or `{ ok: false, error: { code, message } }`, using the 5.3 error codes. A refused event (401/403) is logged as `SOCKET <event>`.
+    - **Events:**
+      - `join { incidentId }`: allowed for the owner and that owner's active contacts with SOS voice on. Refused with 404 for an unknown incident, 403 for anyone else, and 400 once the emergency has ended. The reply lists the others already in the session (`peers: [{ peerId, userId }]`). The others get `join { incidentId, peerId, userId }`. Joining again changes nothing and tells no one.
+      - `offer { incidentId, to, sdp }`, `answer { incidentId, to, sdp }`, `ice-candidate { incidentId, to, candidate: { candidate, sdpMid, sdpMLineIndex } }`: passed only to the connection `to` in the same session. The receiver gets the same fields plus `from` and `userId`. Refused with 403 if the sender hasn't joined, and 404 if `to` isn't in the session.
+      - `leave { incidentId }`: the others get `leave { incidentId, peerId, userId }`. A lost connection sends the same to every session it was in (FR-33).
+    - Each incident's session is one room. The server only passes these messages along. The voice goes between the phones (through the TURN relay when needed), and nothing is recorded (PRV-2).
+  - **Code:**
+    - a new `voice` module (REST and signaling);
+    - `core/realtime` for socket sign-in and the shared event handling;
+    - `integrations/turn` (credential issuer) and `integrations/clock`;
+    - the contacts service tells whether a contact may use SOS voice;
+    - the incidents service finds an incident by ID;
+    - the token and account checks of `requireUser` are shared with sockets;
+    - `credential`, `sdp` and `candidate` were added to the redacted log fields.
+  - **Dependencies:** `socket.io-client` (A2.9) brought a `ws` version with a known issue, so `package.json` pins it to 8.23.1 through `overrides`. `npm audit` reports no issues.
+- Reason: Follows API-22, API-23, FR-28 to FR-33, SED-10 and PRV-2, and the 5.3 Voice Signaling events. The shared-secret scheme gives short-lived TURN credentials without storing any. Checking who may join on the server means only the user and contacts they chose for voice can reach the session.
+- SRS impact:
+  - 5.3 API-22: how the credentials are made, and the 1-hour lifetime.
+  - 5.3 API-23: the 400 cases, and that only participants may record.
+  - 5.3 Voice Signaling: the path, the token in `auth.token`, the event fields, the reply format, the join rules and the `leave` on a lost connection.
+  - 5.2: adds `socket.io-client` 4.8.4 as a test-only dependency.
 
 ---
 

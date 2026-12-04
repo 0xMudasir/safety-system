@@ -78,9 +78,14 @@ export async function insertUser(
   return user;
 }
 
-export async function insertConsent(database: QueryRunner, userId: string): Promise<void> {
+export async function insertConsent(
+  database: QueryRunner,
+  userId: string,
+  overrides: { profile_backup_enabled?: boolean } = {},
+): Promise<void> {
   await database.execute(sql`
-    INSERT INTO consents (user_id, onboarding_confirmed_at) VALUES (${userId}, ${STARTED_AT})`);
+    INSERT INTO consents (user_id, onboarding_confirmed_at, profile_backup_enabled)
+    VALUES (${userId}, ${STARTED_AT}, ${overrides.profile_backup_enabled ?? false})`);
 }
 
 export interface TrustedContactRow {

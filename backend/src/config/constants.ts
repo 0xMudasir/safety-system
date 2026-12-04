@@ -18,6 +18,8 @@ export const ApiRoute = {
   ME_PREFERENCES: '/me/preferences',
   /** API-05 */
   ME_CONSENT: '/me/consent',
+  /** API-24, API-25, API-26 */
+  ME_PROFILE_BACKUP: '/me/profile-backup',
   /** API-06 */
   CONTACTS: '/contacts',
   /** API-07, API-08 */
@@ -143,6 +145,17 @@ export const TURN_URL_PATTERN = /^turns?:[^\s,]+$/;
 /** Shortest accepted TURN shared secret; infra/.env suggests 64 hex characters. */
 export const TURN_SHARED_SECRET_MIN_LENGTH = 16;
 
+/**
+ * Accepted size of the two parts of a learned-profile backup, in bytes once decoded from
+ * base64 (API-24; DECISIONS D-019). The SRS sets no limit. The ciphertext limit keeps the
+ * request under the 100 KB JSON body limit; recheck it at R4, when the profile format is
+ * known. The salt is at least 16 bytes, the size A5.12 uses.
+ */
+export const PROFILE_BACKUP_BYTE_RANGES = {
+  backupCiphertext: { min: 1, max: 64 * 1024 },
+  keyDerivationSalt: { min: 16, max: 64 },
+} as const;
+
 /** Largest value of a PostgreSQL integer column, such as an alert's attempt count. */
 export const MAX_DATABASE_INTEGER = 2_147_483_647;
 
@@ -173,6 +186,8 @@ export const REDACTED_LOG_FIELDS = [
   'credential',
   'sdp',
   'candidate',
+  'backupCiphertext',
+  'keyDerivationSalt',
   'destinationName',
   'destinationLatitude',
   'destinationLongitude',

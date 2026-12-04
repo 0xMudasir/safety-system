@@ -50,6 +50,10 @@ import { JourneysController } from './modules/journeys/journeys.controller.ts';
 import { JourneysRepository } from './modules/journeys/journeys.repository.ts';
 import { createJourneysRouter } from './modules/journeys/journeys.routes.ts';
 import { JourneysService } from './modules/journeys/journeys.service.ts';
+import { ProfileBackupsController } from './modules/profile-backups/profile-backups.controller.ts';
+import { ProfileBackupsRepository } from './modules/profile-backups/profile-backups.repository.ts';
+import { createProfileBackupsRouter } from './modules/profile-backups/profile-backups.routes.ts';
+import { ProfileBackupsService } from './modules/profile-backups/profile-backups.service.ts';
 import { RiskEventsController } from './modules/risk-events/risk-events.controller.ts';
 import { RiskEventsRepository } from './modules/risk-events/risk-events.repository.ts';
 import { createRiskEventsRouter } from './modules/risk-events/risk-events.routes.ts';
@@ -92,6 +96,7 @@ export interface Services {
   readonly riskEventsService: RiskEventsService;
   readonly emergencyAlertsService: EmergencyAlertsService;
   readonly voiceService: VoiceService;
+  readonly profileBackupsService: ProfileBackupsService;
   readonly securityLogsService: SecurityLogsService;
 }
 
@@ -138,6 +143,7 @@ export function createServices(database: QueryRunner, integrations: Integrations
     contactsService,
     turnCredentials: integrations.turnCredentials,
   });
+  const profileBackupsService = new ProfileBackupsService(new ProfileBackupsRepository(database));
   const securityLogsService = new SecurityLogsService(new SecurityLogsRepository(database));
   return {
     usersService,
@@ -147,6 +153,7 @@ export function createServices(database: QueryRunner, integrations: Integrations
     riskEventsService,
     emergencyAlertsService,
     voiceService,
+    profileBackupsService,
     securityLogsService,
   };
 }
@@ -161,6 +168,7 @@ export function createUserRouters(services: Services): Router[] {
     createIncidentsRouter(new IncidentsController(services.incidentsService)),
     createEmergencyAlertsRouter(new EmergencyAlertsController(services.emergencyAlertsService)),
     createVoiceRouter(new VoiceController(services.voiceService)),
+    createProfileBackupsRouter(new ProfileBackupsController(services.profileBackupsService)),
   ];
 }
 

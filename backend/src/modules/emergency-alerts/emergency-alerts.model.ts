@@ -81,3 +81,14 @@ export interface Emergency {
   /** The latest location only; null until the phone syncs one. */
   readonly latestLocation: LatestLocation | null;
 }
+
+/**
+ * API-31: alert totals for the admin statistics. Sent: at least one attempt was made.
+ * Retried: more than one attempt was needed. Successful and failed: the alert's status.
+ */
+export interface AlertTotals {
+  readonly sent: number;
+  readonly successful: number;
+  readonly failed: number;
+  readonly retried: number;
+}

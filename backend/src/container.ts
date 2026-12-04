@@ -5,6 +5,7 @@ import { Server } from 'socket.io';
 import { buildApp } from './app.ts';
 import type { AppConfig } from './config/config.ts';
 import {
+  SIGNALING_HANDSHAKE_QUERY,
   SIGNALING_MAX_MESSAGE_BYTES,
   SIGNALING_PATH,
   TURN_CREDENTIAL_LIFETIME_SECONDS,
@@ -16,11 +17,17 @@ import type { AppSocketServer } from './core/realtime/app-socket.ts';
 import { createSocketAuthentication } from './core/realtime/socket-authentication.ts';
 import { createDatabase, type Database } from './db/database.ts';
 import type { QueryRunner } from './db/query-runner.ts';
+import type { SignInAccounts } from './integrations/auth/sign-in-accounts.ts';
 import type { TokenVerifier } from './integrations/auth/token-verifier.ts';
-import { systemClock } from './integrations/clock/clock.ts';
+import { systemClock, type Clock } from './integrations/clock/clock.ts';
 import { FcmPushSender } from './integrations/firebase/fcm-push-sender.ts';
 import { createFirebaseApp } from './integrations/firebase/firebase-app.ts';
+import { FirebaseSignInAccounts } from './integrations/firebase/firebase-sign-in-accounts.ts';
 import { FirebaseTokenVerifier } from './integrations/firebase/firebase-token-verifier.ts';
+import { DatabaseProbe } from './integrations/health/database-probe.ts';
+import type { HealthProbe } from './integrations/health/health-probe.ts';
+import { SignalingProbe } from './integrations/health/signaling-probe.ts';
+import { TurnServerProbe, turnServerAddressOf } from './integrations/health/turn-server-probe.ts';
 import {
   RandomInviteCodeGenerator,
   type InviteCodeGenerator,
@@ -28,10 +35,16 @@ import {
 import type { PushSender } from './integrations/push/push-sender.ts';
 import { CoturnCredentialIssuer } from './integrations/turn/coturn-credential-issuer.ts';
 import type { TurnCredentialIssuer } from './integrations/turn/turn-credential-issuer.ts';
+import { AdminActivityLogsRepository } from './modules/admin/admin-activity-logs.repository.ts';
+import { AdminController } from './modules/admin/admin.controller.ts';
+import { createAdminRouter } from './modules/admin/admin.routes.ts';
+import { AdminService } from './modules/admin/admin.service.ts';
 import { ContactsController } from './modules/contacts/contacts.controller.ts';
 import { ContactsRepository } from './modules/contacts/contacts.repository.ts';
 import { createContactsRouter } from './modules/contacts/contacts.routes.ts';
 import { ContactsService } from './modules/contacts/contacts.service.ts';
+import { FailedSyncRequestsRepository } from './modules/failed-sync-requests/failed-sync-requests.repository.ts';
+import { FailedSyncRequestsService } from './modules/failed-sync-requests/failed-sync-requests.service.ts';
 import { HealthController } from './modules/health/health.controller.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
 import { HealthService } from './modules/health/health.service.ts';
@@ -85,6 +98,10 @@ export interface Integrations {
   readonly inviteCodes: InviteCodeGenerator;
   readonly pushSender: PushSender;
   readonly turnCredentials: TurnCredentialIssuer;
+  readonly signInAccounts: SignInAccounts;
+  /** One probe per backend component apart from the API (API-30). */
+  readonly healthProbes: readonly HealthProbe[];
+  readonly clock: Clock;
   readonly logger: Logger;
 }
 
@@ -98,6 +115,9 @@ export interface Services {
   readonly voiceService: VoiceService;
   readonly profileBackupsService: ProfileBackupsService;
   readonly securityLogsService: SecurityLogsService;
+  readonly failedSyncRequestsService: FailedSyncRequestsService;
+  readonly healthService: HealthService;
+  readonly adminService: AdminService;
 }
 
 /** Creates every module service and wires them together. */
@@ -145,6 +165,25 @@ export function createServices(database: QueryRunner, integrations: Integrations
   });
   const profileBackupsService = new ProfileBackupsService(new ProfileBackupsRepository(database));
   const securityLogsService = new SecurityLogsService(new SecurityLogsRepository(database));
+  const failedSyncRequestsService = new FailedSyncRequestsService(
+    new FailedSyncRequestsRepository(database),
+  );
+  const healthService = new HealthService({
+    probes: integrations.healthProbes,
+    clock: integrations.clock,
+    logger: integrations.logger,
+  });
+  const adminService = new AdminService({
+    activityLogs: new AdminActivityLogsRepository(database),
+    usersService,
+    signInAccounts: integrations.signInAccounts,
+    healthService,
+    emergencyAlertsService,
+    voiceService,
+    failedSyncRequestsService,
+    securityLogsService,
+    systemDefaultsService,
+  });
   return {
     usersService,
     contactsService,
@@ -155,6 +194,9 @@ export function createServices(database: QueryRunner, integrations: Integrations
     voiceService,
     profileBackupsService,
     securityLogsService,
+    failedSyncRequestsService,
+    healthService,
+    adminService,
   };
 }
 
@@ -170,6 +212,11 @@ export function createUserRouters(services: Services): Router[] {
     createVoiceRouter(new VoiceController(services.voiceService)),
     createProfileBackupsRouter(new ProfileBackupsController(services.profileBackupsService)),
   ];
+}
+
+/** The routers of the admin endpoints; the app mounts them under /admin behind requireAdmin. */
+export function createAdminRouters(services: Services): Router[] {
+  return [createAdminRouter(new AdminController(services.adminService))];
 }
 
 export interface SignalingDependencies {
@@ -214,6 +261,15 @@ export function createContainer(config: AppConfig): Container {
       lifetimeSeconds: TURN_CREDENTIAL_LIFETIME_SECONDS,
       clock: systemClock,
     }),
+    signInAccounts: new FirebaseSignInAccounts(getAuth(firebaseApp)),
+    healthProbes: [
+      new DatabaseProbe(database),
+      new SignalingProbe(
+        `http://127.0.0.1:${String(config.port)}${SIGNALING_PATH}/${SIGNALING_HANDSHAKE_QUERY}`,
+      ),
+      new TurnServerProbe(turnServerAddressOf(config.turn.urls[0])),
+    ],
+    clock: systemClock,
     logger,
   });
 
@@ -227,9 +283,11 @@ export function createContainer(config: AppConfig): Container {
     logger,
     authentication,
     securityEventRecorder: services.securityLogsService,
-    publicRouters: [createHealthRouter(new HealthController(new HealthService()))],
+    failedSyncRecorder: services.failedSyncRequestsService,
+    adminDashboardOrigin: config.adminDashboardOrigin,
+    publicRouters: [createHealthRouter(new HealthController(services.healthService))],
     userRouters: createUserRouters(services),
-    adminRouters: [],
+    adminRouters: createAdminRouters(services),
   });
 
   const signaling = createSignalingServer({

@@ -1,0 +1,8 @@
+/** The sign-in accounts of the identity provider (Firebase Authentication, ADR-6). */
+export interface SignInAccounts {
+  /**
+   * Deletes the sign-in account (API-29). An account that no longer exists counts as
+   * deleted, so a retried deletion succeeds.
+   */
+  delete(userId: string): Promise<void>;
+}

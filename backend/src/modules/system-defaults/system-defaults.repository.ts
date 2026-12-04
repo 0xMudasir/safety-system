@@ -42,4 +42,28 @@ export class SystemDefaultsRepository {
       lowBatteryPercent: valueOf(SYSTEM_DEFAULT_KEY.lowBatteryPercent),
     };
   }
+
+  /**
+   * API-35: replaces all four defaults in one statement, recording which admin changed
+   * them. The database checks each value against its A5 range.
+   */
+  async updateSafetyPreferenceDefaults(
+    defaults: SafetyPreferences,
+    adminId: string,
+  ): Promise<void> {
+    const updatedRows = await this.database.execute(sql`
+      UPDATE system_defaults
+         SET value = new_defaults.value, updated_by = ${adminId}, updated_at = now()
+        FROM (VALUES
+          (${SYSTEM_DEFAULT_KEY.safetyCheckTimeoutSeconds}, ${String(defaults.safetyCheckTimeoutSeconds)}),
+          (${SYSTEM_DEFAULT_KEY.routeDeviationMeters}, ${String(defaults.routeDeviationMeters)}),
+          (${SYSTEM_DEFAULT_KEY.delayThresholdMinutes}, ${String(defaults.delayThresholdMinutes)}),
+          (${SYSTEM_DEFAULT_KEY.lowBatteryPercent}, ${String(defaults.lowBatteryPercent)})
+        ) AS new_defaults (key, value)
+       WHERE system_defaults.key = new_defaults.key
+    `);
+    if (updatedRows !== Object.keys(SYSTEM_DEFAULT_KEY).length) {
+      throw new Error('system_defaults is missing a row');
+    }
+  }
 }

@@ -38,4 +38,5 @@ export const ErrorMessage = {
   PROFILE_BACKUP_TURNED_OFF:
     'The learned-profile backup is turned off. Turn it on first (PUT /me/consent).',
   PROFILE_BACKUP_NOT_FOUND: 'There is no learned-profile backup.',
+  USER_NOT_FOUND: 'No such user.',
 } as const;

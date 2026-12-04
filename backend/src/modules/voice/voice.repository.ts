@@ -1,7 +1,13 @@
 import { z } from 'zod';
-import type { QueryRunner } from '../../db/query-runner.ts';
+import type { TimePeriod } from '../../core/time-period.ts';
+import { requireRow, type QueryRunner } from '../../db/query-runner.ts';
 import { sql } from '../../db/sql.ts';
-import { VoiceSessionOutcome, type VoiceSession, type VoiceSessionInput } from './voice.model.ts';
+import {
+  VoiceSessionOutcome,
+  type VoiceSession,
+  type VoiceSessionInput,
+  type VoiceSessionTotals,
+} from './voice.model.ts';
 
 const sessionRow = z.object({
   id: z.string(),
@@ -13,6 +19,8 @@ const sessionRow = z.object({
 });
 
 const starterRow = z.object({ started_by: z.string() });
+
+const totalsRow = z.object({ connected: z.int(), failed: z.int() });
 
 function toVoiceSession(row: z.output<typeof sessionRow>): VoiceSession {
   return {
@@ -70,5 +78,20 @@ export class VoiceSessionsRepository {
       sessionRow,
     );
     return row && toVoiceSession(row);
+  }
+
+  /** API-31: the outcomes of the sessions started in the period. */
+  async countOutcomes(period: TimePeriod): Promise<VoiceSessionTotals> {
+    const row = await this.database.one(
+      sql`
+        SELECT count(*) FILTER (WHERE outcome = ${VoiceSessionOutcome.CONNECTED})::integer AS connected,
+               count(*) FILTER (WHERE outcome = ${VoiceSessionOutcome.FAILED})::integer AS failed
+          FROM voice_sessions
+         WHERE (${period.from}::timestamptz IS NULL OR started_at >= ${period.from})
+           AND (${period.to}::timestamptz IS NULL OR started_at <= ${period.to})
+      `,
+      totalsRow,
+    );
+    return requireRow(row, 'Counting the voice sessions');
   }
 }

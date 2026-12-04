@@ -54,6 +54,51 @@ export const ApiRoute = {
   ADMIN: '/admin',
 } as const;
 
+/** Admin routes, relative to API_BASE_PATH + ApiRoute.ADMIN (SRS 5.3). */
+export const AdminRoute = {
+  /** API-27 */
+  USERS: '/users',
+  /** API-28, API-29 */
+  USER: '/users/:id',
+  /** API-30 */
+  HEALTH: '/health',
+  /** API-31 */
+  STATS: '/stats',
+  /** API-32 */
+  SECURITY_LOGS: '/security-logs',
+  /** API-33 */
+  ACTIVITY_LOG: '/activity-log',
+  /** API-34, API-35 */
+  DEFAULTS: '/defaults',
+} as const;
+
+/** Admin lists (API-27, API-32, API-33) come in pages of this many entries, newest first. */
+export const ADMIN_PAGE_SIZE = 50;
+
+/** Highest page number accepted, so the offset of a page stays a small number. */
+export const ADMIN_MAX_PAGE = 10_000;
+
+/**
+ * Admins see phone numbers masked to the last 4 digits (PRV-1), as "****" and the digits.
+ * The mask has a fixed length, so it doesn't reveal how long the number is.
+ */
+export const MASKED_PHONE = { PREFIX: '****', VISIBLE_DIGITS: 4 } as const;
+
+/** Security and admin activity logs are kept 90 days (SRS 4.4, SEC-8). */
+export const LOG_RETENTION_DAYS = 90;
+
+/** How long one component health check may take before it counts as down (API-30). */
+export const HEALTH_CHECK_TIMEOUT_MILLISECONDS = 3000;
+
+/** The ports TURN and TURNS addresses use when they name none (RFC 7065). */
+export const TURN_DEFAULT_PORT = { turn: 3478, turns: 5349 } as const;
+
+/**
+ * The query of a Socket.IO handshake over HTTP long-polling (Engine.IO protocol 4). The
+ * signaling health check asks for one, as a client would (API-30).
+ */
+export const SIGNALING_HANDSHAKE_QUERY = '?EIO=4&transport=polling';
+
 /**
  * Scheme of the sign-in token in `Authorization: Bearer <token>` (SRS 5.3). Schemes are
  * case-insensitive, so it is compared in lower case.
@@ -116,6 +161,10 @@ export const TextLimit = {
   SDP_MID: 100,
   /** A Socket.IO connection ID. */
   PEER_ID: 100,
+  /** The admin user search (API-27). */
+  ADMIN_SEARCH: 100,
+  /** A Firebase UID, which is also users.id; Firebase allows up to 128 characters. */
+  USER_ID: 128,
 } as const;
 
 /**

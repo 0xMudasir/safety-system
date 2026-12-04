@@ -1,9 +1,11 @@
 import { z } from 'zod';
-import type { QueryRunner } from '../../db/query-runner.ts';
+import { requireRow, type QueryRunner } from '../../db/query-runner.ts';
+import type { TimePeriod } from '../../core/time-period.ts';
 import { sql } from '../../db/sql.ts';
 import {
   AlertChannel,
   AlertStatus,
+  type AlertTotals,
   type EmergencyAlert,
   type PushFailureReason,
   type SmsAlertInput,
@@ -22,6 +24,13 @@ const alertRow = z.object({
 });
 
 const idRow = z.object({ id: z.string() });
+
+const totalsRow = z.object({
+  sent: z.int(),
+  successful: z.int(),
+  failed: z.int(),
+  retried: z.int(),
+});
 
 const ownerRow = z.object({ user_id: z.string() });
 
@@ -168,5 +177,22 @@ export class EmergencyAlertsRepository {
       alertRow,
     );
     return row && toEmergencyAlert(row);
+  }
+
+  /** API-31: totals of the alerts created in the period, push and SMS together. */
+  async countTotals(period: TimePeriod): Promise<AlertTotals> {
+    const row = await this.database.one(
+      sql`
+        SELECT count(*) FILTER (WHERE attempt_count > 0)::integer AS sent,
+               count(*) FILTER (WHERE status = ${AlertStatus.SUCCESSFUL})::integer AS successful,
+               count(*) FILTER (WHERE status = ${AlertStatus.FAILED})::integer AS failed,
+               count(*) FILTER (WHERE attempt_count > 1)::integer AS retried
+          FROM emergency_alerts
+         WHERE (${period.from}::timestamptz IS NULL OR created_at >= ${period.from})
+           AND (${period.to}::timestamptz IS NULL OR created_at <= ${period.to})
+      `,
+      totalsRow,
+    );
+    return requireRow(row, 'Counting the alerts');
   }
 }

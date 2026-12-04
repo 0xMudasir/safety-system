@@ -62,3 +62,25 @@ export interface Me {
   /** Null until onboarding is confirmed with API-05. */
   readonly consent: Consent | null;
 }
+
+/**
+ * A user as admins see them (API-27, PRV-1): account details only, with the phone number
+ * masked to the last 4 digits. No preferences, push token, consent or anything else.
+ */
+export interface AdminUserView {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly maskedPhone: string;
+  readonly registeredAt: Date;
+  readonly accountStatus: AccountStatus;
+  readonly lastActiveAt: Date;
+  readonly platform: Platform;
+  readonly appVersion: string;
+}
+
+/** API-27: an optional search of names and email addresses, and the page to show. */
+export interface AdminUserQuery {
+  readonly search: string | null;
+  readonly page: number;
+}

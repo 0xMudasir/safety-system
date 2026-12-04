@@ -1,5 +1,7 @@
 import { SECURITY_LOG_ENDPOINT_MAX_LENGTH } from '../../config/constants.ts';
 import type { SecurityEvent, SecurityEventRecorder } from '../../core/auth/security-event.ts';
+import type { LogPageQuery } from '../../core/time-period.ts';
+import type { SecurityLogEntry } from './security-logs.model.ts';
 import type { SecurityLogsRepository } from './security-logs.repository.ts';
 
 /**
@@ -19,5 +21,10 @@ export class SecurityLogsService implements SecurityEventRecorder {
       ...event,
       endpoint: event.endpoint.slice(0, SECURITY_LOG_ENDPOINT_MAX_LENGTH),
     });
+  }
+
+  /** API-32: one page of the last 90 days of entries, newest first. */
+  list(query: LogPageQuery): Promise<SecurityLogEntry[]> {
+    return this.repository.list(query);
   }
 }

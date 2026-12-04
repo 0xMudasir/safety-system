@@ -3,6 +3,7 @@ import { AppError } from '../../core/errors/app-error.ts';
 import { ErrorCode } from '../../core/errors/error-code.ts';
 import { ErrorMessage } from '../../core/errors/error-message.ts';
 import type { Logger } from '../../core/logging/logger.ts';
+import type { TimePeriod } from '../../core/time-period.ts';
 import { requireRow } from '../../db/query-runner.ts';
 import { PushEvent, type PushSender } from '../../integrations/push/push-sender.ts';
 import type { SosRecipient } from '../contacts/contacts.model.ts';
@@ -11,6 +12,7 @@ import type { IncidentsService } from '../incidents/incidents.service.ts';
 import type { UsersService } from '../users/users.service.ts';
 import {
   PushFailureReason,
+  type AlertTotals,
   type ContactAlertStatus,
   type Emergency,
   type EmergencyAlert,
@@ -228,5 +230,10 @@ export class EmergencyAlertsService {
         status: alert.status,
       };
     });
+  }
+
+  /** API-31: alert totals for the admin statistics; never who or where (PRV-1). */
+  countTotals(period: TimePeriod): Promise<AlertTotals> {
+    return this.alerts.countTotals(period);
   }
 }

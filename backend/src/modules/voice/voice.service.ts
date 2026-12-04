@@ -2,6 +2,7 @@ import { assertNewOrOwnedBy } from '../../core/auth/ownership.ts';
 import { AppError } from '../../core/errors/app-error.ts';
 import { ErrorCode } from '../../core/errors/error-code.ts';
 import { ErrorMessage } from '../../core/errors/error-message.ts';
+import type { TimePeriod } from '../../core/time-period.ts';
 import type {
   TurnCredentialIssuer,
   TurnCredentials,
@@ -9,7 +10,7 @@ import type {
 import type { ContactsService } from '../contacts/contacts.service.ts';
 import type { StoredIncident } from '../incidents/incidents.model.ts';
 import type { IncidentsService } from '../incidents/incidents.service.ts';
-import type { VoiceSession, VoiceSessionInput } from './voice.model.ts';
+import type { VoiceSession, VoiceSessionInput, VoiceSessionTotals } from './voice.model.ts';
 import type { VoiceSessionsRepository } from './voice.repository.ts';
 
 export interface VoiceServiceDependencies {
@@ -78,6 +79,11 @@ export class VoiceService {
     if (incident.endedAt !== null) {
       throw new AppError(ErrorCode.VALIDATION_FAILED, ErrorMessage.EMERGENCY_ENDED);
     }
+  }
+
+  /** API-31: voice session outcomes for the admin statistics; never audio (PRV-2). */
+  countOutcomes(period: TimePeriod): Promise<VoiceSessionTotals> {
+    return this.sessions.countOutcomes(period);
   }
 
   private async assertMayUseVoice(userId: string, incident: StoredIncident): Promise<void> {

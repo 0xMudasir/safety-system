@@ -3,12 +3,13 @@ import { createDatabase, type Database } from '../../../src/db/database.ts';
 import { sql } from '../../../src/db/sql.ts';
 import { RecordingLogger } from '../recording-logger.ts';
 
-/** SQLSTATE codes PostgreSQL returns for broken constraints. */
+/** SQLSTATE codes PostgreSQL returns for broken constraints and lock timeouts. */
 export const PostgresErrorCode = {
   NOT_NULL_VIOLATION: '23502',
   FOREIGN_KEY_VIOLATION: '23503',
   UNIQUE_VIOLATION: '23505',
   CHECK_VIOLATION: '23514',
+  LOCK_NOT_AVAILABLE: '55P03',
 } as const;
 
 /**

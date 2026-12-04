@@ -35,4 +35,7 @@ export const ErrorMessage = {
   VOICE_SESSION_OF_OTHER_INCIDENT: 'This voice session ID belongs to another incident.',
   JOIN_VOICE_SESSION_FIRST: 'Join the voice session of this incident first.',
   PEER_NOT_IN_VOICE_SESSION: 'That participant is not in the voice session.',
+  PROFILE_BACKUP_TURNED_OFF:
+    'The learned-profile backup is turned off. Turn it on first (PUT /me/consent).',
+  PROFILE_BACKUP_NOT_FOUND: 'There is no learned-profile backup.',
 } as const;

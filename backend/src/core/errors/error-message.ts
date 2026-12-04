@@ -24,4 +24,9 @@ export const ErrorMessage = {
   EVIDENCE_OF_OTHER_INCIDENT: 'This evidence ID belongs to another incident.',
   CONTACT_NOT_ACTIVE: 'Only an active trusted contact can see an incident.',
   INCIDENT_NOT_SYNCED: 'Sync the incident of this risk event first (PUT /incidents/{id}).',
+  NO_SELECTED_CONTACTS: 'No active trusted contact is selected for SOS sharing.',
+  EMERGENCY_ENDED: 'This emergency has already ended.',
+  ALERT_INCIDENT_NOT_SYNCED: 'Sync the incident of this alert first (PUT /incidents/{id}).',
+  ALERT_CONTACT_NOT_SYNCED: 'Sync the trusted contact of this alert first (PUT /contacts/{id}).',
+  ALERT_ID_OF_OTHER_ALERT: 'This alert ID is already used for another alert.',
 } as const;

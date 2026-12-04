@@ -326,29 +326,34 @@ export interface EmergencyAlertRow {
   channel: string;
   status: string;
   attempt_count: number;
+  /** The API-18 request of a push alert; SMS alerts have none. */
+  alert_id: string | null;
 }
 
+/** Inserts a pending push alert unless the overrides say otherwise. */
 export async function insertEmergencyAlert(
   database: QueryRunner,
   incidentId: string,
   trustedContactId: string,
   overrides: Partial<EmergencyAlertRow> = {},
 ): Promise<EmergencyAlertRow> {
+  const channel = overrides.channel ?? 'push';
   const alert: EmergencyAlertRow = {
     id: randomUUID(),
     incident_id: incidentId,
     trusted_contact_id: trustedContactId,
-    channel: 'push',
+    channel,
     status: 'pending',
     attempt_count: 0,
+    alert_id: channel === 'push' ? randomUUID() : null,
     ...overrides,
   };
   await database.execute(sql`
     INSERT INTO emergency_alerts (
-      id, incident_id, trusted_contact_id, channel, status, attempt_count
+      id, incident_id, trusted_contact_id, channel, status, attempt_count, alert_id
     ) VALUES (
       ${alert.id}, ${alert.incident_id}, ${alert.trusted_contact_id}, ${alert.channel},
-      ${alert.status}, ${alert.attempt_count}
+      ${alert.status}, ${alert.attempt_count}, ${alert.alert_id}
     )`);
   return alert;
 }

@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import type { QueryRunner } from '../../db/query-runner.ts';
 import { sql } from '../../db/sql.ts';
-import { IncidentTrigger, type Incident, type IncidentInput } from './incidents.model.ts';
+import {
+  IncidentTrigger,
+  type Incident,
+  type IncidentInput,
+  type StoredIncident,
+} from './incidents.model.ts';
 
 const incidentRow = z.object({
   id: z.string(),
@@ -10,7 +15,7 @@ const incidentRow = z.object({
   ended_at: z.date().nullable(),
 });
 
-const sharedIncidentRow = incidentRow.extend({ user_id: z.string() });
+const storedIncidentRow = incidentRow.extend({ user_id: z.string() });
 
 const ownerRow = z.object({ user_id: z.string() });
 
@@ -21,6 +26,10 @@ function toIncident(row: z.output<typeof incidentRow>): Incident {
     startedAt: row.started_at,
     endedAt: row.ended_at,
   };
+}
+
+function toStoredIncident(row: z.output<typeof storedIncidentRow>): StoredIncident {
+  return { ...toIncident(row), ownerUserId: row.user_id };
 }
 
 /** SQL for the incidents table (SRS 4.4 Incident). */
@@ -37,6 +46,15 @@ export class IncidentsRepository {
       ownerRow,
     );
     return row?.user_id;
+  }
+
+  /** The incident with its owner, or undefined if the server doesn't have it. */
+  async findById(id: string): Promise<StoredIncident | undefined> {
+    const row = await this.database.one(
+      sql`SELECT * FROM incidents WHERE id = ${id}`,
+      storedIncidentRow,
+    );
+    return row && toStoredIncident(row);
   }
 
   /** The user's own incident, or undefined. */
@@ -83,9 +101,7 @@ export class IncidentsRepository {
   }
 
   /** Incidents shared through any of these trusted-contact links, newest first, each once. */
-  async listSharedThrough(
-    linkIds: readonly string[],
-  ): Promise<(Incident & { readonly ownerUserId: string })[]> {
+  async listSharedThrough(linkIds: readonly string[]): Promise<StoredIncident[]> {
     const rows = await this.database.many(
       sql`
         SELECT DISTINCT incidents.* FROM incidents
@@ -93,8 +109,21 @@ export class IncidentsRepository {
         WHERE incident_shares.trusted_contact_id = ANY(${linkIds}::uuid[])
         ORDER BY incidents.started_at DESC, incidents.id
       `,
-      sharedIncidentRow,
+      storedIncidentRow,
     );
-    return rows.map((row) => ({ ...toIncident(row), ownerUserId: row.user_id }));
+    return rows.map(toStoredIncident);
+  }
+
+  /** The incidents of these users that haven't ended, newest first. */
+  async listActiveByUsers(userIds: readonly string[]): Promise<StoredIncident[]> {
+    const rows = await this.database.many(
+      sql`
+        SELECT * FROM incidents
+        WHERE user_id = ANY(${userIds}::text[]) AND ended_at IS NULL
+        ORDER BY started_at DESC, id
+      `,
+      storedIncidentRow,
+    );
+    return rows.map(toStoredIncident);
   }
 }

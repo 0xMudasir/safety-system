@@ -38,6 +38,12 @@ export const ApiRoute = {
   INCIDENT_SHARE: '/incidents/:id/shares/:contactId',
   /** API-17 */
   SHARED_INCIDENTS: '/shared-incidents',
+  /** API-18, API-20 */
+  INCIDENT_ALERTS: '/incidents/:id/alerts',
+  /** API-19 */
+  EMERGENCY_ALERT: '/emergency-alerts/:id',
+  /** API-21 */
+  EMERGENCIES: '/emergencies',
   /** Prefix of the admin endpoints API-27 to API-35; every one needs the admin claim (CON-5). */
   ADMIN: '/admin',
 } as const;
@@ -97,7 +103,11 @@ export const TextLimit = {
   INCIDENT_DETAIL: 2000,
   APP_VERSION: 50,
   FCM_TOKEN: 4096,
+  ALERT_FAILURE_REASON: 500,
 } as const;
+
+/** Largest value of a PostgreSQL integer column, such as an alert's attempt count. */
+export const MAX_DATABASE_INTEGER = 2_147_483_647;
 
 /** Signals that stop the server gracefully (`docker stop` sends SIGTERM). */
 export const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
@@ -122,6 +132,7 @@ export const REDACTED_LOG_FIELDS = [
   'latitude',
   'longitude',
   'location',
+  'latestLocation',
   'destinationName',
   'destinationLatitude',
   'destinationLongitude',

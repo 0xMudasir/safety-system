@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { TextLimit } from '../../config/constants.ts';
 import {
+  accuracyMeters,
+  LOCATION_FIELDS,
   latitude,
   longitude,
   noQuery,
@@ -35,18 +37,16 @@ export const putIncidentRequest = z.object({
 });
 export type PutIncidentRequest = z.output<typeof putIncidentRequest>;
 
-/** The coordinate fields, present exactly when locationAvailable is true (FR-36). */
-const LOCATION_FIELDS = ['latitude', 'longitude', 'accuracyMeters'] as const;
-
 const locationEvidence = z
   .object({
     type: z.literal(EvidenceType.LOCATION),
     locationAvailable: z.boolean(),
     latitude: latitude.nullable(),
     longitude: longitude.nullable(),
-    accuracyMeters: z.number().min(0).nullable(),
+    accuracyMeters: accuracyMeters.nullable(),
     recordedAt: utcTimestamp,
   })
+  // The coordinate fields are present exactly when locationAvailable is true (FR-36).
   .superRefine((location, context) => {
     for (const field of LOCATION_FIELDS) {
       if ((location[field] !== null) !== location.locationAvailable) {

@@ -40,7 +40,9 @@ const savedPreferencesRow = z.object({
   low_battery_percent: z.int(),
 });
 
-const pushTokenRow = z.object({ fcm_token: z.string() });
+const pushTokenRow = z.object({ id: z.string(), fcm_token: z.string() });
+
+const nameRow = z.object({ id: z.string(), name: z.string() });
 
 const consentRow = z.object({
   onboarding_confirmed_at: z.date(),
@@ -204,15 +206,24 @@ export class UsersRepository {
     return row && toConsent(row);
   }
 
-  /** The push tokens of these users, leaving out users whose phone has none yet. */
-  async findPushTokens(userIds: readonly string[]): Promise<string[]> {
+  /** The name of each of these users, by user ID. */
+  async findNames(userIds: readonly string[]): Promise<Map<string, string>> {
+    const rows = await this.database.many(
+      sql`SELECT id, name FROM users WHERE id = ANY(${userIds}::text[])`,
+      nameRow,
+    );
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
+  /** The push token of each of these users whose phone has one, by user ID. */
+  async findPushTokens(userIds: readonly string[]): Promise<Map<string, string>> {
     const rows = await this.database.many(
       sql`
-        SELECT fcm_token FROM users
+        SELECT id, fcm_token FROM users
         WHERE id = ANY(${userIds}::text[]) AND fcm_token IS NOT NULL
       `,
       pushTokenRow,
     );
-    return rows.map((row) => row.fcm_token);
+    return new Map(rows.map((row) => [row.id, row.fcm_token]));
   }
 }

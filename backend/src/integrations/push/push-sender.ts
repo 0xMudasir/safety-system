@@ -1,5 +1,7 @@
 /** What a push tells the app on the receiving phone; the app shows matching text. */
 export const PushEvent = {
+  /** The user's emergency started: the contact should help (FR-22, API-18). */
+  EMERGENCY_ALERT: 'emergency_alert',
   /** The user ended the emergency with "I'm safe" (FR-1, API-12). */
   USER_SAFE: 'user_safe',
 } as const;

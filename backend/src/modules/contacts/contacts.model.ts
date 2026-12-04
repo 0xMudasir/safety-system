@@ -31,6 +31,12 @@ export interface TrustedContact extends ContactInput {
   readonly acceptedAt: Date | null;
 }
 
+/** An active contact selected for SOS sharing: told about the owner's emergencies (BR-6). */
+export interface SosRecipient {
+  readonly contactId: string;
+  readonly contactUserId: string;
+}
+
 /** API-06: a contact as the owner's list shows it. */
 export interface ContactSummary extends ContactInput {
   readonly id: string;

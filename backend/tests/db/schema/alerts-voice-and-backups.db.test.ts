@@ -26,15 +26,46 @@ describe('emergency_alerts, voice_sessions and learned_profile_backups tables', 
   }
 
   it('FR-27 stores every channel and delivery status', async () => {
-    const { incidentId, trustedContactId } = await newIncidentWithContact();
-
     for (const channel of ['push', 'sms']) {
       for (const status of ['pending', 'successful', 'failed', 'retrying']) {
+        const { incidentId, trustedContactId } = await newIncidentWithContact();
         await expect(
           insertEmergencyAlert(database, incidentId, trustedContactId, { channel, status }),
         ).resolves.toBeDefined();
       }
     }
+  });
+
+  it('API-18 keeps one push alert per contact and incident, with the request that tried it', async () => {
+    const { incidentId, trustedContactId } = await newIncidentWithContact();
+    await insertEmergencyAlert(database, incidentId, trustedContactId);
+
+    await expect(
+      insertEmergencyAlert(database, incidentId, trustedContactId),
+    ).rejects.toMatchObject({
+      code: PostgresErrorCode.UNIQUE_VIOLATION,
+      constraint: 'emergency_alerts_one_push_per_contact_index',
+    });
+    await expect(
+      insertEmergencyAlert(database, incidentId, trustedContactId, { channel: 'sms' }),
+    ).resolves.toBeDefined();
+  });
+
+  it.each<[string, Partial<EmergencyAlertRow>]>([
+    ['a push alert without its request', { alert_id: null }],
+    [
+      'an SMS alert with a request',
+      { channel: 'sms', alert_id: '00000000-0000-4000-8000-000000000001' },
+    ],
+  ])('API-18 rejects %s', async (_description, overrides) => {
+    const { incidentId, trustedContactId } = await newIncidentWithContact();
+
+    await expect(
+      insertEmergencyAlert(database, incidentId, trustedContactId, overrides),
+    ).rejects.toMatchObject({
+      code: PostgresErrorCode.CHECK_VIOLATION,
+      constraint: 'emergency_alerts_alert_id_only_for_push',
+    });
   });
 
   it.each<[string, Partial<EmergencyAlertRow>, string]>([

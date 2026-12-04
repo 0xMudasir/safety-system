@@ -9,6 +9,7 @@ import type { UsersService } from '../users/users.service.ts';
 import type { EvidenceRepository } from './evidence.repository.ts';
 import type { IncidentSharesRepository } from './incident-shares.repository.ts';
 import type {
+  ActiveIncident,
   Evidence,
   EvidenceInput,
   Incident,
@@ -16,6 +17,7 @@ import type {
   IncidentShare,
   OwnIncident,
   SharedIncident,
+  StoredIncident,
 } from './incidents.model.ts';
 import type { IncidentsRepository } from './incidents.repository.ts';
 import type { UserSafeNotification } from './user-safe-notification.ts';
@@ -158,7 +160,9 @@ export class IncidentsService {
       this.incidents.listSharedThrough(linkIds),
       this.evidence.listSharedThrough(linkIds),
     ]);
-    const ownerNames = await this.findOwnerNames(incidents.map((incident) => incident.ownerUserId));
+    const ownerNames = await this.usersService.findNames(
+      incidents.map((incident) => incident.ownerUserId),
+    );
     const evidenceByIncident = Map.groupBy(evidence, (item) => item.incidentId);
     return incidents.map(({ ownerUserId, ...incident }) => ({
       ...incident,
@@ -167,21 +171,28 @@ export class IncidentsService {
     }));
   }
 
-  /** 404 if the server has no such incident, 403 if it is another user's. */
-  private async requireOwnIncident(userId: string, incidentId: string): Promise<void> {
-    const ownerId = await this.incidents.findOwnerId(incidentId);
-    if (ownerId === undefined) {
-      throw new AppError(ErrorCode.NOT_FOUND, ErrorMessage.INCIDENT_NOT_FOUND);
-    }
-    assertOwnedBy(ownerId, userId);
+  /**
+   * The emergencies of these users that haven't ended, newest first, each with its latest
+   * location only (API-21, FR-24). No typed details are read.
+   */
+  async listActiveIncidents(ownerUserIds: readonly string[]): Promise<ActiveIncident[]> {
+    const incidents = await this.incidents.listActiveByUsers(ownerUserIds);
+    const latestLocations = await this.evidence.findLatestLocations(
+      incidents.map((incident) => incident.id),
+    );
+    return incidents.map((incident) => ({
+      ...incident,
+      latestLocation: latestLocations.get(incident.id) ?? null,
+    }));
   }
 
-  private async findOwnerNames(ownerUserIds: readonly string[]): Promise<Map<string, string>> {
-    const profiles = await Promise.all(
-      [...new Set(ownerUserIds)].map((ownerUserId) => this.usersService.findProfile(ownerUserId)),
-    );
-    return new Map(
-      profiles.flatMap((profile) => (profile === undefined ? [] : [[profile.id, profile.name]])),
-    );
+  /** The user's own incident: 404 if the server has no such incident, 403 if it is another user's. */
+  async requireOwnIncident(userId: string, incidentId: string): Promise<StoredIncident> {
+    const incident = await this.incidents.findById(incidentId);
+    if (incident === undefined) {
+      throw new AppError(ErrorCode.NOT_FOUND, ErrorMessage.INCIDENT_NOT_FOUND);
+    }
+    assertOwnedBy(incident.ownerUserId, userId);
+    return incident;
   }
 }

@@ -73,8 +73,13 @@ export class UsersService implements AccountStanding {
     return profile;
   }
 
-  /** The push tokens of these users, for pushes to their phones (FCM). */
-  findPushTokens(userIds: readonly string[]): Promise<string[]> {
+  /** The name of each of these users, by user ID, to show contacts whose emergency it is. */
+  findNames(userIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    return this.repository.findNames(userIds);
+  }
+
+  /** The push token of each of these users whose phone has one, by user ID (FCM). */
+  findPushTokens(userIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
     return this.repository.findPushTokens(userIds);
   }
 

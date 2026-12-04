@@ -49,6 +49,11 @@ export class IncidentsService {
     this.userSafeNotification = dependencies.userSafeNotification;
   }
 
+  /** The incident with its owner, or undefined if the server doesn't have it. */
+  findIncident(incidentId: string): Promise<StoredIncident | undefined> {
+    return this.incidents.findById(incidentId);
+  }
+
   /** The owner of a synced incident, or undefined if the server doesn't have it. */
   findOwnerId(incidentId: string): Promise<string | undefined> {
     return this.incidents.findOwnerId(incidentId);

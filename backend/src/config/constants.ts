@@ -44,6 +44,10 @@ export const ApiRoute = {
   EMERGENCY_ALERT: '/emergency-alerts/:id',
   /** API-21 */
   EMERGENCIES: '/emergencies',
+  /** API-22 */
+  TURN_CREDENTIALS: '/voice/turn-credentials',
+  /** API-23 */
+  VOICE_SESSION: '/voice-sessions/:id',
   /** Prefix of the admin endpoints API-27 to API-35; every one needs the admin claim (CON-5). */
   ADMIN: '/admin',
 } as const;
@@ -104,7 +108,40 @@ export const TextLimit = {
   APP_VERSION: 50,
   FCM_TOKEN: 4096,
   ALERT_FAILURE_REASON: 500,
+  /** WebRTC session description of an offer or answer (SRS 5.3 Voice Signaling). */
+  SDP: 20_000,
+  ICE_CANDIDATE: 1000,
+  SDP_MID: 100,
+  /** A Socket.IO connection ID. */
+  PEER_ID: 100,
 } as const;
+
+/**
+ * Where the Socket.IO server for SOS voice signaling listens, under the API base path so
+ * one proxy rule covers REST and WebSockets (SRS 5.3 Voice Signaling).
+ */
+export const SIGNALING_PATH = `${API_BASE_PATH}/socket.io`;
+
+/** Largest signaling message accepted; an SDP offer is a few kilobytes. */
+export const SIGNALING_MAX_MESSAGE_BYTES = 64 * 1024;
+
+/** The security log names a refused socket event as "SOCKET <event>" (SEC-8). */
+export const SOCKET_ENDPOINT_PREFIX = 'SOCKET';
+
+/** The security log entry for a refused socket connection: "SOCKET connect". */
+export const SOCKET_CONNECT_EVENT = 'connect';
+
+/** One Socket.IO room per incident's voice session: "incident:<incident ID>". */
+export const VOICE_ROOM_PREFIX = 'incident:';
+
+/** How long TURN credentials stay valid: 1 hour (DECISIONS A5.11, API-22). */
+export const TURN_CREDENTIAL_LIFETIME_SECONDS = 3600;
+
+/** A TURN or TURNS server address, with an optional query such as ?transport=tcp. */
+export const TURN_URL_PATTERN = /^turns?:[^\s,]+$/;
+
+/** Shortest accepted TURN shared secret; infra/.env suggests 64 hex characters. */
+export const TURN_SHARED_SECRET_MIN_LENGTH = 16;
 
 /** Largest value of a PostgreSQL integer column, such as an alert's attempt count. */
 export const MAX_DATABASE_INTEGER = 2_147_483_647;
@@ -133,6 +170,9 @@ export const REDACTED_LOG_FIELDS = [
   'longitude',
   'location',
   'latestLocation',
+  'credential',
+  'sdp',
+  'candidate',
   'destinationName',
   'destinationLatitude',
   'destinationLongitude',

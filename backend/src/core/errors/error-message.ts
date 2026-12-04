@@ -29,4 +29,10 @@ export const ErrorMessage = {
   ALERT_INCIDENT_NOT_SYNCED: 'Sync the incident of this alert first (PUT /incidents/{id}).',
   ALERT_CONTACT_NOT_SYNCED: 'Sync the trusted contact of this alert first (PUT /contacts/{id}).',
   ALERT_ID_OF_OTHER_ALERT: 'This alert ID is already used for another alert.',
+  VOICE_INCIDENT_NOT_SYNCED: 'Sync the incident of this voice session first (PUT /incidents/{id}).',
+  VOICE_NOT_AUTHORIZED:
+    'Only the user and their contacts authorized for SOS voice can use this session.',
+  VOICE_SESSION_OF_OTHER_INCIDENT: 'This voice session ID belongs to another incident.',
+  JOIN_VOICE_SESSION_FIRST: 'Join the voice session of this incident first.',
+  PEER_NOT_IN_VOICE_SESSION: 'That participant is not in the voice session.',
 } as const;

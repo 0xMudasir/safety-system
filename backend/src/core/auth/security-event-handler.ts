@@ -15,8 +15,32 @@ const SECURITY_EVENT_BY_ERROR_CODE: Partial<Record<ErrorCode, SecurityEventType>
   [ErrorCode.FORBIDDEN]: SecurityEventType.UNAUTHORIZED_REQUEST,
 };
 
+/** The security event type of a rejection: 401 and 403 only; undefined for anything else. */
+export function securityEventTypeOf(error: unknown): SecurityEventType | undefined {
+  return error instanceof AppError ? SECURITY_EVENT_BY_ERROR_CODE[error.code] : undefined;
+}
+
+/**
+ * Stores the event. If that fails, the client still gets its 401 or 403, and the lost
+ * entry is reported in the log instead.
+ */
+export async function recordSecurityEvent(
+  recorder: SecurityEventRecorder,
+  logger: Logger,
+  event: SecurityEvent,
+): Promise<void> {
+  try {
+    await recorder.record(event);
+  } catch (recordError) {
+    logger.error('Security event could not be recorded', {
+      err: recordError,
+      eventType: event.type,
+    });
+  }
+}
+
 function toSecurityEvent(error: unknown, request: Request): SecurityEvent | undefined {
-  const type = error instanceof AppError ? SECURITY_EVENT_BY_ERROR_CODE[error.code] : undefined;
+  const type = securityEventTypeOf(error);
   if (type === undefined) {
     return undefined;
   }
@@ -40,15 +64,7 @@ export function createSecurityEventHandler(
   return async (error: unknown, request, _response, next) => {
     const event = toSecurityEvent(error, request);
     if (event !== undefined) {
-      try {
-        await recorder.record(event);
-      } catch (recordError) {
-        // The client still gets its 401 or 403; the lost entry is reported here instead.
-        logger.error('Security event could not be recorded', {
-          err: recordError,
-          eventType: event.type,
-        });
-      }
+      await recordSecurityEvent(recorder, logger, event);
     }
     next(error);
   };

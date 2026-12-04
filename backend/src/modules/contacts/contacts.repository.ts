@@ -122,6 +122,21 @@ export class ContactsRepository {
     return rows.map((row) => row.owner_user_id);
   }
 
+  /** True when this account is the owner's active contact authorized for SOS voice (FR-30). */
+  async isVoiceAuthorized(ownerUserId: string, contactUserId: string): Promise<boolean> {
+    const row = await this.database.one(
+      sql`
+        SELECT id FROM trusted_contacts
+        WHERE owner_user_id = ${ownerUserId}
+          AND contact_user_id = ${contactUserId}
+          AND status = ${ContactStatus.ACTIVE}
+          AND voice_authorized
+      `,
+      idRow,
+    );
+    return row !== undefined;
+  }
+
   /** IDs of the links in which this account is someone's trusted contact. */
   async listLinkIdsForContact(contactUserId: string): Promise<string[]> {
     const rows = await this.database.many(

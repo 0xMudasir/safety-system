@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { LogLevel } from '../core/logging/logger.ts';
-import { MAX_TCP_PORT } from './constants.ts';
+import { MAX_TCP_PORT, TURN_SHARED_SECRET_MIN_LENGTH, TURN_URL_PATTERN } from './constants.ts';
 
 export const NodeEnvironment = {
   DEVELOPMENT: 'development',
@@ -16,6 +16,11 @@ const environmentSchema = z.object({
   LOG_LEVEL: z.enum(LogLevel),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   FIREBASE_SERVICE_ACCOUNT_PATH: z.string().trim().min(1),
+  TURN_SHARED_SECRET: z.string().trim().min(TURN_SHARED_SECRET_MIN_LENGTH),
+  TURN_URLS: z
+    .string()
+    .transform((value) => value.split(',').map((url) => url.trim()))
+    .pipe(z.array(z.string().regex(TURN_URL_PATTERN)).min(1)),
 });
 
 export interface AppConfig {
@@ -29,6 +34,15 @@ export interface AppConfig {
    * the admin claim (SI-1, CON-5). The file is a secret: it stays out of Git and images.
    */
   readonly firebaseServiceAccountPath: string;
+  readonly turn: TurnConfig;
+}
+
+/** The TURN relay for SOS voice (API-22, SED-10). */
+export interface TurnConfig {
+  /** coturn's static-auth-secret; a secret that never leaves the server. */
+  readonly sharedSecret: string;
+  /** The TURN server addresses the phones use, for example turn:203.0.113.5:3478. */
+  readonly urls: readonly string[];
 }
 
 export class ConfigError extends Error {
@@ -54,5 +68,6 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
     logLevel: result.data.LOG_LEVEL,
     databaseUrl: result.data.DATABASE_URL,
     firebaseServiceAccountPath: result.data.FIREBASE_SERVICE_ACCOUNT_PATH,
+    turn: { sharedSecret: result.data.TURN_SHARED_SECRET, urls: result.data.TURN_URLS },
   };
 }

@@ -130,6 +130,11 @@ export class ContactsService {
     return this.repository.listSosSenderUserIds(contactUserId);
   }
 
+  /** True when this account may join the owner's SOS voice sessions (FR-30, FR-31). */
+  isVoiceAuthorized(ownerUserId: string, contactUserId: string): Promise<boolean> {
+    return this.repository.isVoiceAuthorized(ownerUserId, contactUserId);
+  }
+
   /** The links in which this account is someone's trusted contact (API-17). */
   listLinkIdsForContact(contactUserId: string): Promise<string[]> {
     return this.repository.listLinkIdsForContact(contactUserId);

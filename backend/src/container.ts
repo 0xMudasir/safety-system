@@ -1,12 +1,23 @@
 import type { Express, Router } from 'express';
 import { getAuth } from 'firebase-admin/auth';
 import { getMessaging } from 'firebase-admin/messaging';
+import { Server } from 'socket.io';
 import { buildApp } from './app.ts';
 import type { AppConfig } from './config/config.ts';
-import { createAuthentication } from './core/auth/authentication.ts';
+import {
+  SIGNALING_MAX_MESSAGE_BYTES,
+  SIGNALING_PATH,
+  TURN_CREDENTIAL_LIFETIME_SECONDS,
+} from './config/constants.ts';
+import { createAuthentication, type AccountStanding } from './core/auth/authentication.ts';
+import type { SecurityEventRecorder } from './core/auth/security-event.ts';
 import { createLogger, type Logger } from './core/logging/logger.ts';
+import type { AppSocketServer } from './core/realtime/app-socket.ts';
+import { createSocketAuthentication } from './core/realtime/socket-authentication.ts';
 import { createDatabase, type Database } from './db/database.ts';
 import type { QueryRunner } from './db/query-runner.ts';
+import type { TokenVerifier } from './integrations/auth/token-verifier.ts';
+import { systemClock } from './integrations/clock/clock.ts';
 import { FcmPushSender } from './integrations/firebase/fcm-push-sender.ts';
 import { createFirebaseApp } from './integrations/firebase/firebase-app.ts';
 import { FirebaseTokenVerifier } from './integrations/firebase/firebase-token-verifier.ts';
@@ -15,6 +26,8 @@ import {
   type InviteCodeGenerator,
 } from './integrations/invite-codes/invite-code-generator.ts';
 import type { PushSender } from './integrations/push/push-sender.ts';
+import { CoturnCredentialIssuer } from './integrations/turn/coturn-credential-issuer.ts';
+import type { TurnCredentialIssuer } from './integrations/turn/turn-credential-issuer.ts';
 import { ContactsController } from './modules/contacts/contacts.controller.ts';
 import { ContactsRepository } from './modules/contacts/contacts.repository.ts';
 import { createContactsRouter } from './modules/contacts/contacts.routes.ts';
@@ -49,9 +62,16 @@ import { UsersController } from './modules/users/users.controller.ts';
 import { UsersRepository } from './modules/users/users.repository.ts';
 import { createUsersRouter } from './modules/users/users.routes.ts';
 import { UsersService } from './modules/users/users.service.ts';
+import { VoiceController } from './modules/voice/voice.controller.ts';
+import { VoiceSessionsRepository } from './modules/voice/voice.repository.ts';
+import { createVoiceRouter } from './modules/voice/voice.routes.ts';
+import { registerVoiceSignaling } from './modules/voice/voice.signaling.ts';
+import { VoiceService } from './modules/voice/voice.service.ts';
 
 export interface Container {
   readonly app: Express;
+  /** SOS voice signaling; server.ts attaches it to the HTTP server. */
+  readonly signaling: AppSocketServer;
   readonly logger: Logger;
   readonly database: Database;
 }
@@ -60,6 +80,7 @@ export interface Container {
 export interface Integrations {
   readonly inviteCodes: InviteCodeGenerator;
   readonly pushSender: PushSender;
+  readonly turnCredentials: TurnCredentialIssuer;
   readonly logger: Logger;
 }
 
@@ -70,6 +91,7 @@ export interface Services {
   readonly incidentsService: IncidentsService;
   readonly riskEventsService: RiskEventsService;
   readonly emergencyAlertsService: EmergencyAlertsService;
+  readonly voiceService: VoiceService;
   readonly securityLogsService: SecurityLogsService;
 }
 
@@ -110,6 +132,12 @@ export function createServices(database: QueryRunner, integrations: Integrations
     pushSender: integrations.pushSender,
     logger: integrations.logger,
   });
+  const voiceService = new VoiceService({
+    sessions: new VoiceSessionsRepository(database),
+    incidentsService,
+    contactsService,
+    turnCredentials: integrations.turnCredentials,
+  });
   const securityLogsService = new SecurityLogsService(new SecurityLogsRepository(database));
   return {
     usersService,
@@ -118,6 +146,7 @@ export function createServices(database: QueryRunner, integrations: Integrations
     incidentsService,
     riskEventsService,
     emergencyAlertsService,
+    voiceService,
     securityLogsService,
   };
 }
@@ -131,7 +160,32 @@ export function createUserRouters(services: Services): Router[] {
     createRiskEventsRouter(new RiskEventsController(services.riskEventsService)),
     createIncidentsRouter(new IncidentsController(services.incidentsService)),
     createEmergencyAlertsRouter(new EmergencyAlertsController(services.emergencyAlertsService)),
+    createVoiceRouter(new VoiceController(services.voiceService)),
   ];
+}
+
+export interface SignalingDependencies {
+  readonly voiceService: VoiceService;
+  readonly tokenVerifier: TokenVerifier;
+  readonly accountStanding: AccountStanding;
+  readonly securityEventRecorder: SecurityEventRecorder;
+  readonly logger: Logger;
+}
+
+/**
+ * The Socket.IO server for SOS voice signaling (SRS 5.3). Every connection needs a valid
+ * user token; then the voice module handles the signaling events. It is attached to the
+ * HTTP server later, so tests can attach it to their own.
+ */
+export function createSignalingServer(dependencies: SignalingDependencies): AppSocketServer {
+  const server: AppSocketServer = new Server({
+    path: SIGNALING_PATH,
+    serveClient: false,
+    maxHttpBufferSize: SIGNALING_MAX_MESSAGE_BYTES,
+  });
+  server.use(createSocketAuthentication(dependencies));
+  registerVoiceSignaling(server, dependencies);
+  return server;
 }
 
 /**
@@ -146,11 +200,18 @@ export function createContainer(config: AppConfig): Container {
   const services = createServices(database, {
     inviteCodes: new RandomInviteCodeGenerator(),
     pushSender: new FcmPushSender(getMessaging(firebaseApp)),
+    turnCredentials: new CoturnCredentialIssuer({
+      sharedSecret: config.turn.sharedSecret,
+      urls: config.turn.urls,
+      lifetimeSeconds: TURN_CREDENTIAL_LIFETIME_SECONDS,
+      clock: systemClock,
+    }),
     logger,
   });
 
+  const tokenVerifier = new FirebaseTokenVerifier(getAuth(firebaseApp));
   const authentication = createAuthentication({
-    tokenVerifier: new FirebaseTokenVerifier(getAuth(firebaseApp)),
+    tokenVerifier,
     accountStanding: services.usersService,
   });
 
@@ -163,5 +224,13 @@ export function createContainer(config: AppConfig): Container {
     adminRouters: [],
   });
 
-  return { app, logger, database };
+  const signaling = createSignalingServer({
+    voiceService: services.voiceService,
+    tokenVerifier,
+    accountStanding: services.usersService,
+    securityEventRecorder: services.securityLogsService,
+    logger,
+  });
+
+  return { app, signaling, logger, database };
 }

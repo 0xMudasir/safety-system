@@ -15,7 +15,7 @@ export type ValidatedHandler<Input> = (
 ) => void | Promise<void>;
 
 /** Names the fields that failed, never their values (SED-8). */
-function describeInvalidFields(error: z.ZodError): string {
+export function describeInvalidFields(error: z.ZodError): string {
   const fieldPaths = new Set(error.issues.map((issue) => issue.path.map(String).join('.')));
   return `${ErrorMessage.INVALID_REQUEST_FIELDS}: ${[...fieldPaths].join(', ')}`;
 }

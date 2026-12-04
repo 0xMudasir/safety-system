@@ -42,6 +42,37 @@ function readBearerToken(request: Request): string {
   return token;
 }
 
+/** Verifies a sign-in token. An invalid or expired token is a 401 (SED-1). */
+export async function verifyToken(
+  tokenVerifier: TokenVerifier,
+  token: string,
+): Promise<VerifiedToken> {
+  try {
+    return await tokenVerifier.verify(token);
+  } catch (error) {
+    if (error instanceof InvalidTokenError) {
+      throw unauthenticated(ErrorMessage.INVALID_TOKEN, error);
+    }
+    throw error;
+  }
+}
+
+/**
+ * A user token may use the API (REST and voice signaling) only once the email is verified
+ * (401, FR-53, UC-01) and while the account is not suspended (403, API-28).
+ */
+export async function assertUserMayUseApi(
+  token: VerifiedToken,
+  accountStanding: AccountStanding,
+): Promise<void> {
+  if (!token.emailVerified) {
+    throw unauthenticated(ErrorMessage.EMAIL_NOT_VERIFIED);
+  }
+  if (await accountStanding.isSuspended(token.userId)) {
+    throw new AppError(ErrorCode.FORBIDDEN, ErrorMessage.ACCOUNT_SUSPENDED);
+  }
+}
+
 /**
  * Verifies the request's token and remembers its account for the controllers and the
  * security log. A missing, invalid or expired token is a 401 (SED-1).
@@ -50,15 +81,7 @@ async function verifyRequestToken(
   tokenVerifier: TokenVerifier,
   request: Request,
 ): Promise<VerifiedToken> {
-  let token: VerifiedToken;
-  try {
-    token = await tokenVerifier.verify(readBearerToken(request));
-  } catch (error) {
-    if (error instanceof InvalidTokenError) {
-      throw unauthenticated(ErrorMessage.INVALID_TOKEN, error);
-    }
-    throw error;
-  }
+  const token = await verifyToken(tokenVerifier, readBearerToken(request));
   rememberSignedInUser(request, { id: token.userId, email: token.email });
   return token;
 }
@@ -73,13 +96,7 @@ export function createAuthentication({
 }: AuthenticationDependencies): Authentication {
   const requireUser: RequestHandler = async (request, _response, next) => {
     const token = await verifyRequestToken(tokenVerifier, request);
-    if (!token.emailVerified) {
-      // An account cannot sign in until its email is verified (FR-53, UC-01).
-      throw unauthenticated(ErrorMessage.EMAIL_NOT_VERIFIED);
-    }
-    if (await accountStanding.isSuspended(token.userId)) {
-      throw new AppError(ErrorCode.FORBIDDEN, ErrorMessage.ACCOUNT_SUSPENDED);
-    }
+    await assertUserMayUseApi(token, accountStanding);
     next();
   };
 

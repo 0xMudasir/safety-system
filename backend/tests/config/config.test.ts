@@ -7,6 +7,8 @@ const VALID_ENVIRONMENT = {
   LOG_LEVEL: 'info',
   DATABASE_URL: 'postgres://safety_system:secret-password@127.0.0.1:5433/safety_system',
   FIREBASE_SERVICE_ACCOUNT_PATH: 'keys/project-firebase-adminsdk.json',
+  TURN_SHARED_SECRET: '0123456789abcdef0123456789abcdef',
+  TURN_URLS: 'turn:203.0.113.5:3478?transport=udp, turns:turn.example.com:5349',
 };
 
 function configErrorMessage(environment: Record<string, string | undefined>): string {
@@ -27,6 +29,10 @@ describe('loadConfig', () => {
       logLevel: 'info',
       databaseUrl: VALID_ENVIRONMENT.DATABASE_URL,
       firebaseServiceAccountPath: VALID_ENVIRONMENT.FIREBASE_SERVICE_ACCOUNT_PATH,
+      turn: {
+        sharedSecret: VALID_ENVIRONMENT.TURN_SHARED_SECRET,
+        urls: ['turn:203.0.113.5:3478?transport=udp', 'turns:turn.example.com:5349'],
+      },
     });
   });
 
@@ -38,6 +44,8 @@ describe('loadConfig', () => {
     expect(message).toContain('LOG_LEVEL');
     expect(message).toContain('DATABASE_URL');
     expect(message).toContain('FIREBASE_SERVICE_ACCOUNT_PATH');
+    expect(message).toContain('TURN_SHARED_SECRET');
+    expect(message).toContain('TURN_URLS');
   });
 
   it.each([
@@ -49,6 +57,9 @@ describe('loadConfig', () => {
     ['DATABASE_URL', 'mysql://safety_system:secret-password@127.0.0.1/safety_system'],
     ['DATABASE_URL', 'secret-password'],
     ['FIREBASE_SERVICE_ACCOUNT_PATH', '   '],
+    ['TURN_SHARED_SECRET', 'short-secret'],
+    ['TURN_URLS', 'stun:203.0.113.5:3478'],
+    ['TURN_URLS', 'turn:203.0.113.5:3478,https://example.com'],
   ])('rejects %s=%s without repeating the value', (name, value) => {
     const message = configErrorMessage({ ...VALID_ENVIRONMENT, [name]: value });
 

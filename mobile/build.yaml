@@ -1,0 +1,8 @@
+# Code generation (`dart run build_runner build`), DECISIONS D-024.
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # Times are stored as ISO 8601 text, which keeps UTC and milliseconds.
+          store_date_time_values_as_text: true

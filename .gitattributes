@@ -5,3 +5,6 @@
 # Windows scripts (for example the Gradle wrapper) keep CRLF.
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# Generated Dart code (drift) is committed, but GitHub folds it in pull request diffs.
+*.g.dart linguist-generated=true

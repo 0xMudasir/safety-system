@@ -1,3 +1,3 @@
 import 'package:safetysystem/bootstrap.dart';
 
-void main() => bootstrap();
+Future<void> main() => bootstrap();

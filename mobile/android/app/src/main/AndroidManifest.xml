@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The backend: alerts, sync and voice signaling (DECISIONS D-025). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="PINGO"
         android:name="${applicationName}"

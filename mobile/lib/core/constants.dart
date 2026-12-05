@@ -13,4 +13,15 @@ abstract final class AppConstants {
 
   /// The database key's length: a 256-bit SQLCipher raw key (SED-6).
   static const databaseKeyBytes = 32;
+
+  /// A queued operation that failed waits this long before its first retry,
+  /// twice as long after each further failure, and never longer than
+  /// [maxRetryWait] (DECISIONS A5.8, FR-45). There is no limit on attempts.
+  static const firstRetryWait = Duration(seconds: 5);
+  static const maxRetryWait = Duration(minutes: 5);
+
+  /// How long a request may take to connect, and then to send or receive,
+  /// before the backend counts as unreachable (FR-42).
+  static const apiConnectTimeout = Duration(seconds: 10);
+  static const apiTransferTimeout = Duration(seconds: 15);
 }

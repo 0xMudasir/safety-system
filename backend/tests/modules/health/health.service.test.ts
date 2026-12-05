@@ -48,7 +48,7 @@ describe('HealthService', () => {
     expect(logger.entries).toEqual([]);
   });
 
-  it('API-30 reports a component that fails its check as down, and logs it at WARN', async () => {
+  it('API-30 SED-17 reports a component that fails its check as down, and logs it at ERROR', async () => {
     turn.state = 'down';
 
     const health = await service.checkComponents();
@@ -57,7 +57,7 @@ describe('HealthService', () => {
     expect(health.components).toContainEqual({ name: 'database', status: 'up' });
     expect(logger.entries).toEqual([
       expect.objectContaining({
-        level: 'warn',
+        level: 'error',
         message: 'A component failed its health check',
         context: expect.objectContaining({ component: 'turn' }) as unknown,
       }),

@@ -72,7 +72,8 @@ export class HealthService {
 
   /**
    * API-30: checks every component at the same time. The API is up, since it is
-   * answering; a component that fails or doesn't answer in time is down, logged at WARN.
+   * answering; a component that fails or doesn't answer in time is down, logged at ERROR
+   * (SED-17).
    */
   async checkComponents(): Promise<SystemHealth> {
     const checkedAt = this.clock.now();
@@ -88,7 +89,7 @@ export class HealthService {
       await withinTimeout(probe.check());
       return { name: probe.component, status: ComponentStatus.UP };
     } catch (error) {
-      this.logger.warn('A component failed its health check', {
+      this.logger.error('A component failed its health check', {
         component: probe.component,
         err: error,
       });

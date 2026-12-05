@@ -4,12 +4,19 @@ import { createContainer } from './container.ts';
 import { createLogger, LogLevel } from './core/logging/logger.ts';
 import type { AppSocketServer } from './core/realtime/app-socket.ts';
 import type { Database } from './db/database.ts';
+import type { ScheduledJobs } from './jobs/scheduled-jobs.ts';
 
 /**
- * Disconnects the signaling sockets and stops accepting requests, waits for open ones to
- * finish, then closes the database. Closing Socket.IO also closes its HTTP server.
+ * Stops the scheduled jobs, disconnects the signaling sockets and stops accepting requests,
+ * waits for open ones to finish, then closes the database. Closing Socket.IO also closes
+ * its HTTP server.
  */
-async function stop(signaling: AppSocketServer, database: Database): Promise<void> {
+async function stop(
+  jobs: ScheduledJobs,
+  signaling: AppSocketServer,
+  database: Database,
+): Promise<void> {
+  await jobs.stop();
   await new Promise<void>((resolve, reject) => {
     void signaling.close((error) => {
       if (error) {
@@ -22,10 +29,13 @@ async function stop(signaling: AppSocketServer, database: Database): Promise<voi
   await database.close();
 }
 
-/** Entry point: validates the configuration, starts the HTTP server and stops it cleanly. */
+/**
+ * Entry point: validates the configuration, starts the HTTP server and the scheduled jobs,
+ * and stops them cleanly.
+ */
 function start(): void {
   const config = loadConfig(process.env);
-  const { app, signaling, logger, database } = createContainer(config);
+  const { app, signaling, logger, database, jobs } = createContainer(config);
 
   const server = app.listen(config.port, (error) => {
     if (error) {
@@ -37,13 +47,14 @@ function start(): void {
       port: config.port,
       nodeEnvironment: config.nodeEnvironment,
     });
+    jobs.start();
   });
   signaling.attach(server);
 
   for (const signal of SHUTDOWN_SIGNALS) {
     process.once(signal, () => {
       logger.info('Server stopping', { signal });
-      stop(signaling, database).catch((error: unknown) => {
+      stop(jobs, signaling, database).catch((error: unknown) => {
         logger.error('Server did not stop cleanly', { err: error });
         process.exitCode = 1;
       });

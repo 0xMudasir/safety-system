@@ -25,7 +25,7 @@ export interface AuthenticationDependencies {
 export interface Authentication {
   /** User token: API-02 to API-26. */
   readonly requireUser: RequestHandler;
-  /** Admin token: API-27 to API-35. */
+  /** Admin token with a verified email address: API-27 to API-35. */
   readonly requireAdmin: RequestHandler;
 }
 
@@ -102,6 +102,9 @@ export function createAuthentication({
 
   const requireAdmin: RequestHandler = async (request, _response, next) => {
     const token = await verifyRequestToken(tokenVerifier, request);
+    if (!token.emailVerified) {
+      throw unauthenticated(ErrorMessage.EMAIL_NOT_VERIFIED);
+    }
     if (!token.isAdmin) {
       // SED-3: a non-admin calls an admin route.
       throw new AppError(ErrorCode.FORBIDDEN, ErrorMessage.ADMIN_ROLE_REQUIRED);

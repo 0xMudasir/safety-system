@@ -27,4 +27,9 @@ export class SecurityLogsService implements SecurityEventRecorder {
   list(query: LogPageQuery): Promise<SecurityLogEntry[]> {
     return this.repository.list(query);
   }
+
+  /** The daily retention job: deletes entries older than `days` (SRS 4.4, SED-18). */
+  deleteExpired(days: number): Promise<number> {
+    return this.repository.deleteExpired(days);
+  }
 }

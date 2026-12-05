@@ -3,7 +3,8 @@ import { getAuth } from 'firebase-admin/auth';
 import { getMessaging } from 'firebase-admin/messaging';
 import { Server } from 'socket.io';
 import { buildApp } from './app.ts';
-import type { AppConfig } from './config/config.ts';
+import { API_OPERATIONS } from './api-operations.ts';
+import { NodeEnvironment, type AppConfig } from './config/config.ts';
 import {
   SIGNALING_HANDSHAKE_QUERY,
   SIGNALING_MAX_MESSAGE_BYTES,
@@ -13,6 +14,8 @@ import {
 import { createAuthentication, type AccountStanding } from './core/auth/authentication.ts';
 import type { SecurityEventRecorder } from './core/auth/security-event.ts';
 import { createLogger, type Logger } from './core/logging/logger.ts';
+import { createApiDocsRouter } from './core/openapi/api-docs.routes.ts';
+import { buildOpenApiDocument } from './core/openapi/openapi-document.ts';
 import type { AppSocketServer } from './core/realtime/app-socket.ts';
 import { createSocketAuthentication } from './core/realtime/socket-authentication.ts';
 import { createDatabase, type Database } from './db/database.ts';
@@ -33,8 +36,12 @@ import {
   type InviteCodeGenerator,
 } from './integrations/invite-codes/invite-code-generator.ts';
 import type { PushSender } from './integrations/push/push-sender.ts';
+import { NodeCronScheduler } from './integrations/scheduler/node-cron-scheduler.ts';
 import { CoturnCredentialIssuer } from './integrations/turn/coturn-credential-issuer.ts';
 import type { TurnCredentialIssuer } from './integrations/turn/turn-credential-issuer.ts';
+import { HealthCheckJob } from './jobs/health-check.job.ts';
+import { LogRetentionJob } from './jobs/log-retention.job.ts';
+import { ScheduledJobs } from './jobs/scheduled-jobs.ts';
 import { AdminActivityLogsRepository } from './modules/admin/admin-activity-logs.repository.ts';
 import { AdminController } from './modules/admin/admin.controller.ts';
 import { createAdminRouter } from './modules/admin/admin.routes.ts';
@@ -91,6 +98,8 @@ export interface Container {
   readonly signaling: AppSocketServer;
   readonly logger: Logger;
   readonly database: Database;
+  /** The 5-minute health check and the daily log retention; server.ts starts them. */
+  readonly jobs: ScheduledJobs;
 }
 
 /** The outside services the modules use. Tests pass fakes (CLAUDE.md §5). */
@@ -123,7 +132,11 @@ export interface Services {
 /** Creates every module service and wires them together. */
 export function createServices(database: QueryRunner, integrations: Integrations): Services {
   const systemDefaultsService = new SystemDefaultsService(new SystemDefaultsRepository(database));
-  const usersService = new UsersService(new UsersRepository(database), systemDefaultsService);
+  const usersService = new UsersService(
+    new UsersRepository(database),
+    systemDefaultsService,
+    integrations.signInAccounts,
+  );
   const contactsService = new ContactsService(
     new ContactsRepository(database),
     usersService,
@@ -198,6 +211,20 @@ export function createServices(database: QueryRunner, integrations: Integrations
     healthService,
     adminService,
   };
+}
+
+/**
+ * The routers that need no token: API-01, and in development only the API documentation
+ * (MNT-3, DECISIONS D-021).
+ */
+export function createPublicRouters(
+  services: Services,
+  nodeEnvironment: NodeEnvironment,
+): [Router, ...Router[]] {
+  const healthRouter = createHealthRouter(new HealthController(services.healthService));
+  return nodeEnvironment === NodeEnvironment.DEVELOPMENT
+    ? [healthRouter, createApiDocsRouter(buildOpenApiDocument(API_OPERATIONS))]
+    : [healthRouter];
 }
 
 /** The routers of the user endpoints; the app mounts them behind requireUser. */
@@ -285,7 +312,7 @@ export function createContainer(config: AppConfig): Container {
     securityEventRecorder: services.securityLogsService,
     failedSyncRecorder: services.failedSyncRequestsService,
     adminDashboardOrigin: config.adminDashboardOrigin,
-    publicRouters: [createHealthRouter(new HealthController(services.healthService))],
+    publicRouters: createPublicRouters(services, config.nodeEnvironment),
     userRouters: createUserRouters(services),
     adminRouters: createAdminRouters(services),
   });
@@ -298,5 +325,19 @@ export function createContainer(config: AppConfig): Container {
     logger,
   });
 
-  return { app, signaling, logger, database };
+  const jobs = new ScheduledJobs({
+    scheduler: new NodeCronScheduler(logger),
+    jobs: [
+      new HealthCheckJob({ healthService: services.healthService, logger }),
+      new LogRetentionJob({
+        securityLogsService: services.securityLogsService,
+        adminService: services.adminService,
+        failedSyncRequestsService: services.failedSyncRequestsService,
+        logger,
+      }),
+    ],
+    logger,
+  });
+
+  return { app, signaling, logger, database, jobs };
 }

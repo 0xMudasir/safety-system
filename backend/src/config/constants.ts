@@ -50,6 +50,8 @@ export const ApiRoute = {
   TURN_CREDENTIALS: '/voice/turn-credentials',
   /** API-23 */
   VOICE_SESSION: '/voice-sessions/:id',
+  /** The OpenAPI document (MNT-3); public, and served in development only. */
+  DOCS: '/docs',
   /** Prefix of the admin endpoints API-27 to API-35; every one needs the admin claim (CON-5). */
   ADMIN: '/admin',
 } as const;
@@ -89,6 +91,19 @@ export const LOG_RETENTION_DAYS = 90;
 
 /** How long one component health check may take before it counts as down (API-30). */
 export const HEALTH_CHECK_TIMEOUT_MILLISECONDS = 3000;
+
+/**
+ * When the scheduled jobs run (DECISIONS A2.6), as cron expressions in UTC: the health check
+ * every 5 minutes (AVL-1, SED-17) and the log retention once a day at 03:00 (SRS 4.4).
+ */
+export const JobSchedule = {
+  HEALTH_CHECK: '*/5 * * * *',
+  LOG_RETENTION: '0 3 * * *',
+} as const;
+export type JobSchedule = (typeof JobSchedule)[keyof typeof JobSchedule];
+
+/** The time zone of the job schedules. */
+export const JOB_TIME_ZONE = 'UTC';
 
 /** The ports TURN and TURNS addresses use when they name none (RFC 7065). */
 export const TURN_DEFAULT_PORT = { turn: 3478, turns: 5349 } as const;

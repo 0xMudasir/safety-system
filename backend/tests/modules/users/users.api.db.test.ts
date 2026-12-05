@@ -12,6 +12,7 @@ import { TEST_USER, TestToken } from '../../support/auth/fake-token-verifier.ts'
 import { buildTestApp, type TestApp } from '../../support/build-test-app.ts';
 import { insertUser } from '../../support/database/fixtures.ts';
 import { useTestDatabase } from '../../support/database/use-test-database.ts';
+import { RecordingSignInAccounts } from '../../support/recording-sign-in-accounts.ts';
 import { withField } from '../../support/request-body.ts';
 
 const database = useTestDatabase();
@@ -54,10 +55,15 @@ interface ErrorBody {
   error: { code: string; message: string };
 }
 
+/** Firebase Authentication as the users service sees it in the latest test app. */
+let signInAccounts = new RecordingSignInAccounts();
+
 function buildUsersTestApp(): TestApp {
+  signInAccounts = new RecordingSignInAccounts();
   const usersService = new UsersService(
     new UsersRepository(database),
     new SystemDefaultsService(new SystemDefaultsRepository(database)),
+    signInAccounts,
   );
   return buildTestApp({
     userRouters: [createUsersRouter(new UsersController(usersService))],
@@ -236,6 +242,37 @@ describe('API-03 PUT /me', () => {
       registeredAt: before.profile.registeredAt,
     });
     expect((await getMe(app)).body).toMatchObject({ preferences: VALID_PREFERENCES });
+  });
+
+  it('SED-1 API-29 never re-creates a deleted account from a token issued before the deletion (401)', async () => {
+    const { app } = buildUsersTestApp();
+    await signInAccounts.delete(TEST_USER.userId);
+
+    const response = await request(app)
+      .put(ME)
+      .set('Authorization', AUTHORIZATION)
+      .send(VALID_PROFILE);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      error: { code: 'UNAUTHENTICATED', message: 'This account no longer exists.' },
+    });
+    const users = await database.many(sql`SELECT id FROM users`, z.object({ id: z.string() }));
+    expect(users).toEqual([]);
+  });
+
+  it('API-03 updates a registered profile without asking Firebase whether the account exists', async () => {
+    const { app } = buildUsersTestApp();
+    await registerProfile(app);
+    await signInAccounts.delete(TEST_USER.userId);
+
+    const response = await request(app)
+      .put(ME)
+      .set('Authorization', AUTHORIZATION)
+      .send({ ...VALID_PROFILE, appVersion: '1.1.0' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ appVersion: '1.1.0' });
   });
 
   it('API-03 accepts a phone that has no push token yet', async () => {

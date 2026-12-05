@@ -10,6 +10,7 @@ export const ErrorMessage = {
   INVALID_TOKEN: 'The sign-in token is missing, invalid or expired.',
   EMAIL_NOT_VERIFIED: 'The email address is not verified yet.',
   ACCOUNT_SUSPENDED: 'This account is suspended.',
+  ACCOUNT_DELETED: 'This account no longer exists.',
   ADMIN_ROLE_REQUIRED: 'This endpoint needs the admin role.',
   NOT_OWN_RECORD: 'This record belongs to another account.',
   PROFILE_REQUIRED: 'Create the profile first (PUT /me).',

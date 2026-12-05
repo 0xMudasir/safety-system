@@ -170,6 +170,39 @@ Accounts the team needs (Firebase, Mapbox, Apple Developer, Codemagic, a cloud V
 
 ---
 
+## Backend
+
+One Node.js 24 + Express 5 service in TypeScript (`backend/`): the REST API at `/api/v1` (API-01 to API-35), Socket.IO signaling for SOS voice at `/api/v1/socket.io`, the admin API under `/api/v1/admin`, and two scheduled jobs. PostgreSQL 18 holds the data; Firebase verifies sign-in tokens and sends push alerts; coturn relays voice.
+
+### How the code is organized
+
+- `src/modules/<name>/`: one folder per feature, each split into routes → controller → service → repository, with `schemas` (request validation with zod), `model` and `openapi` (the endpoint's documentation). Services hold the business rules; repositories hold the SQL, always parameterized.
+- `src/integrations/`: Firebase, push, TURN, health probes, the scheduler and the clock, each behind an interface, so tests use fakes.
+- `src/core/`: authentication, errors, logging, request validation, the OpenAPI builder and Socket.IO set-up.
+- `src/jobs/`: the health check every 5 minutes (AVL-1) and the daily deletion of log entries older than 90 days.
+- `src/container.ts` wires everything together; `migrations/` holds the database schema as plain SQL.
+
+### Commands (in `backend/`)
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the server and its jobs, restarting on changes |
+| `npm run migrate` / `npm run migrate:down` | Applies the migrations / reverts the latest one |
+| `npm run lint` | Type-check, ESLint and Prettier; must be clean |
+| `npm test` | Unit tests, and database tests against the infra PostgreSQL |
+| `npm run test:coverage` | The same, failing below 70 % line coverage of the services (MNT-2); report in `coverage/` |
+| `npm run admin:grant -- <email>` | Gives an existing Firebase account the admin role |
+
+### API documentation
+
+With `npm run dev`, the OpenAPI 3.1 document is at <http://localhost:3000/api/v1/docs> (development only). It is generated from the same zod schemas that validate the requests, and every API test checks each answer against it, so the documentation can't drift from the code.
+
+### Tests
+
+Every test name starts with the requirement it covers (for example `API-09 ...`), which gives the traceability matrix. External services are faked; the database tests run against a real PostgreSQL 18.
+
+---
+
 ## Security
 
 - No secret, key or password is ever committed. Each app has an `.env.example` (or `env/*.example.json`) with placeholder values only.

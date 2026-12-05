@@ -198,6 +198,24 @@ describe('requireAdmin (CON-5, SED-3)', () => {
     },
   );
 
+  it('FR-53 rejects an admin whose email is not verified (401) and logs one invalid_token event', async () => {
+    const { app, tokenVerifier, securityEvents } = buildAuthTestApp();
+    const unverifiedAdmin = { ...TEST_ADMIN, emailVerified: false };
+    tokenVerifier.accept('test-token-unverified-admin', unverifiedAdmin);
+
+    const response = await request(app)
+      .get(ADMIN_PATH)
+      .set('Authorization', bearer('test-token-unverified-admin'));
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      error: { code: 'UNAUTHENTICATED', message: 'The email address is not verified yet.' },
+    });
+    expect(securityEvents.events).toEqual([
+      { type: 'invalid_token', userId: TEST_ADMIN.userId, endpoint: `GET ${ADMIN_PATH}` },
+    ]);
+  });
+
   it('CON-5 lets an account with the admin claim through', async () => {
     const { app, securityEvents } = buildAuthTestApp();
 

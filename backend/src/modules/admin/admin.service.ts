@@ -29,9 +29,10 @@ export interface AdminServiceDependencies {
 }
 
 /**
- * The admin operations (API-27 to API-35; SRS 2.2 Administrator). Each method is one
- * admin action: it is written to the activity log first, so no action happens without an
- * entry (SED-9), and then carried out by the module that owns the data. Admins only ever
+ * The admin operations (API-27 to API-35; SRS 2.2 Administrator). Each method but
+ * deleteExpiredActivityLogs (the retention job's) is one admin action: it is written to the
+ * activity log first, so no action happens without an entry (SED-9), and then carried out
+ * by the module that owns the data. Admins only ever
  * get account details with masked phone numbers, totals and logs: no locations, journeys,
  * incident details, contacts or voice (PRV-1, CON-15).
  */
@@ -117,6 +118,11 @@ export class AdminService {
   async setDefaults(adminId: string, defaults: SafetyPreferences): Promise<SafetyPreferences> {
     await this.record(adminId, AdminAction.CHANGE_DEFAULTS);
     return this.dependencies.systemDefaultsService.setSafetyPreferenceDefaults(defaults, adminId);
+  }
+
+  /** The daily retention job, not an admin action: deletes entries older than `days`. */
+  deleteExpiredActivityLogs(days: number): Promise<number> {
+    return this.dependencies.activityLogs.deleteExpired(days);
   }
 
   private async requireUser(userId: string): Promise<void> {

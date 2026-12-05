@@ -541,6 +541,10 @@ mobile/lib/
 ### D1 · Production server
 - **SRS:** 5.5; ADR-10, ADR-14, ADR-15; deployment view (4.2).
 - **Build:** production Docker Compose (Nginx, backend, PostgreSQL 18, coturn); Nginx with HTTPS, the admin dashboard and Socket.IO forwarding; PostgreSQL on the internal network only; secrets only as server environment variables.
+- **From the B12 security review (DECISIONS D-021):**
+  - Nginx `limit_req` per IP in front of the API and Socket.IO.
+  - coturn with `--denied-peer-ip` for the private, loopback and link-local ranges (IPv4 and IPv6), `--no-multicast-peers`, `--no-cli`, `--user-quota` and `--total-quota`.
+  - The TURN shared secret read from an env file, not passed as a command argument.
 
 ### D2 · Deployment, rollback and backups
 - **Build:** deploy script (backup → pull tagged release → migrate → restart → health check); rollback to the previous image tag; daily database backup, kept 7 days with a copy off the VM, plus a backup before every deployment (SRS 5.5).

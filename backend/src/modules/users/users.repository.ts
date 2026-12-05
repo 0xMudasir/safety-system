@@ -151,7 +151,29 @@ export class UsersRepository {
    * Creates the profile, or updates it and the device details. Registration time and
    * preferences are kept; the email is always the one from the sign-in token.
    */
-  async saveProfile(user: SignedInUser, input: ProfileInput): Promise<Profile> {
+  /** Updates a registered profile and its device; undefined when there is none yet. */
+  async updateProfile(user: SignedInUser, input: ProfileInput): Promise<Profile | undefined> {
+    const row = await this.database.one(
+      sql`
+        UPDATE users SET
+          name = ${input.name},
+          email = ${user.email},
+          phone_number = ${input.phoneNumber},
+          language = ${input.language},
+          fcm_token = ${input.fcmToken},
+          platform = ${input.platform},
+          app_version = ${input.appVersion},
+          last_active_at = now()
+         WHERE id = ${user.id}
+        RETURNING id, name, email, phone_number, language, platform, app_version, registered_at
+      `,
+      profileRow,
+    );
+    return row && toProfile(row);
+  }
+
+  /** Registers the user; a second registration at the same moment updates the first. */
+  async registerProfile(user: SignedInUser, input: ProfileInput): Promise<Profile> {
     const row = await this.database.one(
       sql`
         INSERT INTO users (id, name, email, phone_number, language, fcm_token, platform, app_version)

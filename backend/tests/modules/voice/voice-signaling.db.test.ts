@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { sql } from '../../../src/db/sql.ts';
 import { TEST_USER, TestToken, UNVERIFIED_USER } from '../../support/auth/fake-token-verifier.ts';
 import { buildTestServices } from '../../support/build-test-services.ts';
 import {
@@ -279,6 +280,44 @@ describe('Voice signaling: offer, answer and ICE candidates (FR-29)', () => {
       ok: false,
       error: { code: 'NOT_FOUND', message: 'That participant is not in the voice session.' },
     });
+  });
+
+  it('FR-30 a contact whose SOS voice is turned off after joining is taken out of the session (403)', async () => {
+    const owner = await joined(TestToken.USER);
+    const sara = await joined(saraToken);
+    const offers = collectEvents(owner.client, 'offer');
+    const left = nextEvent(owner.client, 'leave');
+    await database.execute(
+      sql`UPDATE trusted_contacts SET voice_authorized = false WHERE contact_user_id = ${saraUserId}`,
+    );
+
+    const ack = await send(sara.client, 'offer', {
+      incidentId,
+      to: owner.client.id,
+      sdp: OFFER_SDP,
+    });
+
+    expect(ack).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    expect(await left).toEqual({ incidentId, peerId: sara.client.id, userId: saraUserId });
+    await settle(owner.client);
+    expect(offers).toEqual([]);
+  });
+
+  it('FR-28 passes no more signals once the emergency has ended (400)', async () => {
+    const owner = await joined(TestToken.USER);
+    const sara = await joined(saraToken);
+    const candidates = collectEvents(sara.client, 'ice-candidate');
+    await database.execute(sql`UPDATE incidents SET ended_at = now() WHERE id = ${incidentId}`);
+
+    const ack = await send(owner.client, 'ice-candidate', {
+      incidentId,
+      to: sara.client.id,
+      candidate: CANDIDATE,
+    });
+
+    expect(ack).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } });
+    await settle(sara.client);
+    expect(candidates).toEqual([]);
   });
 
   it.each([

@@ -20,9 +20,9 @@ BuildContext _home(WidgetTester tester) =>
     tester.element(find.byType(HomeScreen));
 
 Future<void> _choose(WidgetTester tester, AppLanguage language) async {
-  ProviderScope.containerOf(
-    _home(tester),
-  ).read(languageProvider.notifier).choose(language);
+  ProviderScope.containerOf(_home(tester))
+      .read(languageProvider.notifier)
+      .choose(language);
   await tester.pumpAndSettle();
 }
 

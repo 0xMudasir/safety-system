@@ -22,12 +22,9 @@ void main() {
       );
     });
 
-    test(
-      'accepts plain HTTP in a development build, for a backend on the same computer',
-      () {
-        expect(_parse(_localAddress).apiBaseUrl, Uri.parse(_localAddress));
-      },
-    );
+    test('accepts plain HTTP in a development build, for a backend on the same computer', () {
+      expect(_parse(_localAddress).apiBaseUrl, Uri.parse(_localAddress));
+    });
 
     test('SEC-4 refuses plain HTTP in a release build', () {
       expect(

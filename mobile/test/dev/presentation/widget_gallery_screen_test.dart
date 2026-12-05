@@ -14,8 +14,12 @@ import 'package:safetysystem/core/widgets/app_radio.dart';
 import 'package:safetysystem/core/widgets/app_switch.dart';
 import 'package:safetysystem/core/widgets/app_text_field.dart';
 import 'package:safetysystem/core/widgets/banners.dart';
+import 'package:safetysystem/core/widgets/emphasis_text.dart';
 import 'package:safetysystem/core/widgets/icon_tile.dart';
 import 'package:safetysystem/core/widgets/initials_avatar.dart';
+import 'package:safetysystem/core/widgets/inline_error.dart';
+import 'package:safetysystem/core/widgets/prompt_link.dart';
+import 'package:safetysystem/core/widgets/screen_heading.dart';
 import 'package:safetysystem/core/widgets/status_chip.dart';
 import 'package:safetysystem/dev/gallery_samples.dart';
 import 'package:safetysystem/dev/presentation/widget_gallery_screen.dart';
@@ -67,6 +71,10 @@ void main() {
         IconTile,
         NoteBanner,
         OfflineBanner,
+        ScreenHeading,
+        EmphasisText,
+        InlineError,
+        PromptLink,
       ]) {
         expect(find.byType(type), findsWidgets, reason: '$type');
       }
@@ -97,7 +105,7 @@ void main() {
     });
 
     testWidgets('UI-1 the gallery is not one of the app screens a user can '
-        'reach: the app starts on Home', (tester) async {
+        'reach: the app starts on Welcome', (tester) async {
       await tester.pumpWidget(const ProviderScope(child: PingoApp()));
       await tester.pumpAndSettle();
 
@@ -105,7 +113,7 @@ void main() {
       final router =
           tester.widget<MaterialApp>(find.byType(MaterialApp)).routerConfig!
               as GoRouter;
-      expect(router.state.uri.path, AppRoute.home.path);
+      expect(router.state.uri.path, AppRoute.welcome.path);
     });
   });
 }

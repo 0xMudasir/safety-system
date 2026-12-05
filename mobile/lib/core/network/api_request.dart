@@ -16,6 +16,8 @@ enum HttpMethod {
 final class ApiRequest {
   const ApiRequest({required this.method, required this.path, this.body});
 
+  const ApiRequest.get(String path) : this(method: HttpMethod.get, path: path);
+
   const ApiRequest.put(String path, Map<String, Object?> body)
     : this(method: HttpMethod.put, path: path, body: body);
 

@@ -18,6 +18,7 @@ abstract final class GallerySamples {
   static const lists = 'Cards, rows, switch and radio buttons';
   static const avatarsAndTiles = 'Avatars and icon tiles';
   static const banners = 'Banners';
+  static const accountParts = 'Account screen parts';
   static const dialog = 'Dialog';
 
   static const signIn = 'Sign in';
@@ -69,10 +70,22 @@ abstract final class GallerySamples {
   static const userName = 'Ayesha Khan';
   static const otherContactName = 'Hina';
 
+  /// A profile before the user has typed a name.
+  static const noName = '';
+
   static const note =
       "If you forget the passphrase, the backup can't be restored. "
       'The app will learn your patterns again.';
   static const offline = "You're offline. Monitoring continues on your phone.";
+
+  static const heading = 'Welcome back';
+  static const verificationSent =
+      'We sent a verification link to ayesha.khan@example.com. '
+      'Open it to continue.';
+  static const signInFailed =
+      "We couldn't sign you in. Check your email and password.";
+  static const newHere = 'New here?';
+  static const createAccount = 'Create account';
 
   static const dialogTitle = 'End the emergency?';
   static const dialogMessage = "Your contacts will be told you're safe.";

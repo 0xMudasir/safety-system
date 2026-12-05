@@ -7,12 +7,15 @@ import 'package:safetysystem/core/database/database_key_store.dart';
 import 'package:safetysystem/core/database/encrypted_database.dart';
 import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/di/sync_providers.dart';
+import 'package:safetysystem/features/account/presentation/account_controller.dart';
 
 /// Starts the app. The build settings are read first, so a missing one stops
 /// the app at once instead of failing later. Then Firebase starts, from the
 /// app files the team provides (DECISIONS D-026), the encrypted database is
-/// opened, the journey trails past their 30 days are deleted (SRS 4.4), and
-/// the queue of operations for the backend starts (FR-48).
+/// opened, the journey trails past their 30 days are deleted (SRS 4.4), the
+/// queue of operations for the backend starts (FR-48), and the user's sign-in
+/// stage is read from the phone, so the first screen is the right one, offline
+/// too (FR-53).
 Future<void> bootstrap() async {
   final config = AppConfig.fromEnvironment();
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +34,7 @@ Future<void> bootstrap() async {
     container.read(clockProvider).now(),
   );
   await container.read(syncQueueProvider).start();
+  await container.read(accountProvider.notifier).restore();
   runApp(
     UncontrolledProviderScope(container: container, child: const PingoApp()),
   );

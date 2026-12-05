@@ -24,4 +24,19 @@ abstract final class AppConstants {
   /// before the backend counts as unreachable (FR-42).
   static const apiConnectTimeout = Duration(seconds: 10);
   static const apiTransferTimeout = Duration(seconds: 15);
+
+  /// The shortest password a new account may have: Firebase Authentication's
+  /// own minimum (FR-53).
+  static const minimumPasswordLength = 6;
+
+  /// The longest name the backend stores (DECISIONS D-013).
+  static const maximumNameLength = 100;
+
+  /// A phone number in E.164 form, such as +923001234567 (CLAUDE.md §4.13);
+  /// the backend checks the same pattern.
+  static const e164PhoneNumberPattern = r'^\+[1-9][0-9]{1,14}$';
+
+  /// A rough check that a value is an email address before Firebase
+  /// Authentication checks it fully (FR-53).
+  static const emailAddressPattern = r'^[^@\s]+@[^@\s]+\.[^@\s]+$';
 }

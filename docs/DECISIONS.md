@@ -802,6 +802,68 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - 4.5: correct the red/green sentence (D2 item 14).
   - 5.4: the screenshots of the built app (Q2) will show the green status chips.
 
+### D-028 · Account screens and sign-in (step F6)
+- Date: 2026-12-05 · Step: F6 · Decided by: developer
+- Decision:
+  - **Package:** firebase_auth **7.0.0**, pinned exactly (A1.1). The app reaches it only through `AuthService` (`lib/features/account/domain/`), which is also the `IdTokenSource` that adds the ID token to API calls. `SignedOutIdTokenSource` is removed.
+  - **Account stages:** signed out, email not verified, profile missing, signed in.
+    - Each route belongs to one stage. When the stage changes, the router sends the user to that stage's first screen, so a screen of another stage is never shown (SEC-1).
+    - The widget gallery is open at every stage (debug builds only, D-027).
+  - **Staying signed in (FR-53):** at start-up the stage comes from Firebase's kept sign-in and the Users row in the encrypted database, with no network call. If Firebase signs the user out by itself, the app returns to Welcome.
+  - **Sign in:**
+    - Unverified email → Verify your email (UC-01 E2).
+    - Verified → `GET /me` (API-02). With no profile yet → Profile. With a profile → it is saved in the encrypted database (Users, and Consent once there is one) → Home.
+    - If `GET /me` fails, the user is signed out again and told why (E3). The app is never half signed in.
+  - **Verify your email (SRS 5.4):**
+    - "I've verified my email" reloads the account. Once it is verified, the app refreshes the ID token, because the backend refuses a token that still says "not verified" (D-012), then continues.
+    - "Resend link" sends the link again and says so.
+    - The Figma copy is kept.
+  - **Profile (SCR-06):**
+    - Full name (at most 100 characters, D-013).
+    - The email, read-only, from the account.
+    - The phone number in international format: spaces, dashes, brackets and dots are removed, and it is sent as E.164.
+    - The language is the one the app is showing.
+    - "Save and continue" sends `PUT /me` (API-03) with the platform and app version, then reads `GET /me`.
+  - **Direct calls:** `GET /me` and `PUT /me` happen while the user waits on the screen, so they go straight to the backend rather than through the offline queue (D-025), and a failure shows on that screen.
+  - **App version:** the Flutter tool sets `FLUTTER_BUILD_NAME` and `FLUTTER_BUILD_NUMBER` from `pubspec.yaml`. `AppConfig` reads both, and the app fails fast without them, so no extra package is needed. The platform comes from `defaultTargetPlatform`.
+  - **FCM token:** sent as null until F8 (`TODO(F8)`).
+  - **Messages (FR-53):**
+    - Every Firebase code meaning "this email and password don't match an account" gives one message that doesn't say which field was wrong (E1).
+    - No internet: connect and try again (E3).
+    - A suspended account (Firebase `user-disabled`, or the backend's 403) has its own message.
+    - Reset password never says whether an account uses the address: Firebase's `user-not-found` is ignored.
+    - Field problems show under the field. Failures from Firebase or the backend show under the form, in black with an alert icon (D-027), and screen readers announce them.
+    - Sending the form again clears the last failure.
+    - A new password needs at least 6 characters (Firebase's minimum). Sign in only checks that a password was typed.
+  - **Back arrows:**
+    - Sign up goes back to Welcome, and Reset password to Sign in.
+    - On Verify your email and Profile, the arrow signs out and returns to Welcome, for example to use another email. These first-run screens have nothing behind them.
+    - Sign in has no back arrow, as in the Figma.
+  - **Left for later steps:**
+    - `TODO(F7)`: onboarding comes before Home after the first sign-in.
+    - `TODO(P2)`: on a 401 "This account no longer exists" (D-021), sign out and clear the local data (CLAUDE.md §4.11). Opening Profile from Settings also comes in P2.
+  - **Shared widgets and tokens:**
+    - New widgets: `ScreenBody` (content with the buttons at the bottom, scrolling together when they don't fit), `ScreenHeading`, `PromptLink`, `EmphasisText` and `InlineError`.
+    - Additions to existing widgets: `IconTileSize.hero`; `AvatarSize.profile`, which shows a person icon until a name is typed; `NoteBanner(announce:)`; `AppTextField(readOnly:, onSubmitted:)`.
+    - New spacing, size and text-style tokens from the Figma.
+    - The gallery shows them all.
+  - **Texts:** 47 new messages in both ARB files. The Urdu wording is the developer's and is reviewed in **P3**.
+- Checked:
+  - Setup: the Android 16 emulator, the local backend and the team's dev Firebase project, with a test account `pingo.f6.check@example.com`.
+  - Sign up and verify: Firebase sent the verification email, and "I've verified my email" was refused at first. The account was then marked verified with the admin SDK, since `example.com` receives no mail.
+  - Profile: the backend's row has platform `android`, app version `0.1.0+1`, the phone in E.164, language `en` and no FCM token. The first save landed during a backend restart and showed the no-connection message, as it should.
+  - Offline restart: in airplane mode the app opened on Home.
+  - Signing in again, after clearing the app's data: a wrong password and an unknown email gave the same message, and the right details reached Home.
+  - Cleanup: the test account was then deleted from Firebase and the database.
+  - Tests: 209 pass; 11 of 11 mutations caught.
+- Reason:
+  - One stage that the router follows keeps the rules for who sees which screen in one place, where they can be tested.
+  - Restoring the stage from the phone keeps the app usable offline (FR-53), which SOS and journeys need.
+  - Signing out after a failed `GET /me` keeps the stage machine simple and the user's next step clear.
+- SRS impact:
+  - 5.2: firebase_auth 7.0.0 (unchanged from SRS 5.2).
+  - None otherwise.
+
 ---
 
 ## D. SRS sections to complete or correct after development

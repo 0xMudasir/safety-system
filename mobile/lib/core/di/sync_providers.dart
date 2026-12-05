@@ -6,9 +6,11 @@ import 'package:safetysystem/core/platform/connectivity_monitor.dart';
 import 'package:safetysystem/core/sync/queue_processor.dart';
 import 'package:safetysystem/core/sync/queued_operation_store.dart';
 import 'package:safetysystem/core/sync/sync_queue.dart';
+import 'package:safetysystem/features/account/auth_providers.dart';
 
+/// The signed-in user's ID token, for every request to the backend (SEC-1).
 final idTokenSourceProvider = Provider<IdTokenSource>(
-  (ref) => const SignedOutIdTokenSource(),
+  (ref) => ref.watch(authServiceProvider),
 );
 
 /// The backend's REST API, at the address in the build settings.

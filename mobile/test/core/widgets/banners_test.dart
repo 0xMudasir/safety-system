@@ -33,6 +33,31 @@ void main() {
       expect((box.decoration as BoxDecoration).color, AppColors.subtle);
     });
 
+    testWidgets('UI-5 a note that appears after an action is announced; a '
+        'note that is always there is not', (tester) async {
+      final semantics = tester.ensureSemantics();
+      for (final announce in [false, true]) {
+        await pumpThemed(
+          tester,
+          NoteBanner(
+            icon: TablerIcons.mail_check,
+            message: 'We sent a reset link to your email.',
+            announce: announce,
+          ),
+        );
+
+        expect(
+          tester.getSemantics(find.text('We sent a reset link to your email.')),
+          isSemantics(
+            label: 'We sent a reset link to your email.',
+            isLiveRegion: announce,
+          ),
+          reason: 'announce: $announce',
+        );
+      }
+      semantics.dispose();
+    });
+
     testWidgets('FR-42 the offline strip is dark, shows the no-connection '
         'icon, and screen readers announce it when it appears', (tester) async {
       final semantics = tester.ensureSemantics();

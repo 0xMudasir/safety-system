@@ -96,7 +96,7 @@ void main() {
     test('SEC-1 sends no token when no one is signed in', () async {
       final (client, adapter) = _client(
         (request) => _json(200, null),
-        tokens: const SignedOutIdTokenSource(),
+        tokens: const _Tokens(null),
       );
 
       await client.send(_journey);

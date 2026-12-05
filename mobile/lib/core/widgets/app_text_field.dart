@@ -4,6 +4,7 @@ import 'package:safetysystem/core/l10n/l10n.dart';
 import 'package:safetysystem/core/theme/app_colors.dart';
 import 'package:safetysystem/core/theme/app_dimensions.dart';
 import 'package:safetysystem/core/theme/app_text_styles.dart';
+import 'package:safetysystem/core/widgets/inline_error.dart';
 
 /// The app's text field: a label above a rounded box with an icon, and a help
 /// or error message under it. An error turns the border black and thicker and
@@ -18,9 +19,11 @@ class AppTextField extends StatefulWidget {
     this.textInputAction,
     this.autofillHints,
     this.isPassword = false,
+    this.readOnly = false,
     this.helperText,
     this.errorText,
     this.onChanged,
+    this.onSubmitted,
     super.key,
   });
 
@@ -34,12 +37,19 @@ class AppTextField extends StatefulWidget {
   /// Hides what is typed, with an eye button that shows it.
   final bool isPassword;
 
+  /// Shows a value the user can read and select but not change, such as the
+  /// account's email on SCR-06 Profile.
+  final bool readOnly;
+
   /// Help shown under the field while there is no error.
   final String? helperText;
 
   /// What is wrong with the value, shown under the field.
   final String? errorText;
   final ValueChanged<String>? onChanged;
+
+  /// Runs when the user presses the keyboard's action key, such as Done.
+  final ValueChanged<String>? onSubmitted;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -51,7 +61,7 @@ class _AppTextFieldState extends State<AppTextField> {
   @override
   Widget build(BuildContext context) {
     final errorText = widget.errorText;
-    final message = errorText ?? widget.helperText;
+    final helperText = widget.helperText;
     final hasError = errorText != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -69,6 +79,8 @@ class _AppTextFieldState extends State<AppTextField> {
             textInputAction: widget.textInputAction,
             autofillHints: widget.autofillHints,
             onChanged: widget.onChanged,
+            onSubmitted: widget.onSubmitted,
+            readOnly: widget.readOnly,
             obscureText: widget.isPassword && _hidden,
             enableSuggestions: !widget.isPassword,
             autocorrect: !widget.isPassword,
@@ -77,32 +89,12 @@ class _AppTextFieldState extends State<AppTextField> {
             decoration: _decoration(context, hasError: hasError),
           ),
         ),
-        if (message != null) ...[
+        if (errorText != null) ...[
           const SizedBox(height: AppSpacing.xs),
-          Semantics(
-            liveRegion: hasError,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (hasError) ...[
-                  const Icon(
-                    TablerIcons.alert_circle,
-                    size: AppSizes.fieldMessageIcon,
-                    color: AppColors.ink,
-                  ),
-                  const SizedBox(width: AppSpacing.xxs),
-                ],
-                Expanded(
-                  child: Text(
-                    message,
-                    style: hasError
-                        ? AppTextStyles.fieldError
-                        : AppTextStyles.fieldMessage,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          InlineError(message: errorText),
+        ] else if (helperText != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(helperText, style: AppTextStyles.fieldMessage),
         ],
       ],
     );

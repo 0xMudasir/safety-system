@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/app.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/l10n/language_controller.dart';
-import 'package:safetysystem/features/home/presentation/home_screen.dart';
+import 'package:safetysystem/features/account/presentation/welcome_screen.dart';
 
 Future<void> _startApp(WidgetTester tester) async {
   await tester.pumpWidget(const ProviderScope(child: PingoApp()));
@@ -16,8 +16,9 @@ void _setPhoneLanguage(WidgetTester tester, Locale locale) {
   addTearDown(tester.platformDispatcher.clearLocalesTestValue);
 }
 
+/// The first screen, SCR-01 Welcome, as no one is signed in.
 BuildContext _home(WidgetTester tester) =>
-    tester.element(find.byType(HomeScreen));
+    tester.element(find.byType(WelcomeScreen));
 
 Future<void> _choose(WidgetTester tester, AppLanguage language) async {
   ProviderScope.containerOf(_home(tester))

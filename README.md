@@ -218,12 +218,15 @@ One Flutter app for Android (API 29 to 36) and iOS 15+, shown on the phone as **
 - Every change for the backend goes through the offline queue (`SyncQueue.enqueue`): it is saved in the local database, sent at once when the phone is online, and otherwise sent when the connection returns, emergency operations first. A failed send waits 5 s, then longer, up to 5 min.
 - Build settings come from `env/<name>.json` through `--dart-define-from-file`; copy `env/dev.example.json` to start.
 - Every text the user sees comes from `lib/core/l10n/arb` (`app_en.arb` and `app_ur.arb`, with the same messages); widget code holds no text of its own, and a test checks it. `flutter pub get` regenerates the Dart code from these files.
+- The look comes from the team's Figma file: colours, text styles, spacing and sizes are tokens in `lib/core/theme`, and screens are built from the shared widgets in `lib/core/widgets` (buttons, text fields, status chips, header, navigation bar, cards and rows, switch, radio, banners, dialog). Widget code names no colour or font size of its own, and a test checks it. Icons are Tabler icons (`flutter_tabler_icons`); the font is the phone's own.
+- In debug builds, a widget gallery at `/dev/widgets` shows every token and shared widget; it is not in release builds.
 
 ### Commands (in `mobile/`)
 
 | Command | What it does |
 |---|---|
 | `flutter run --dart-define-from-file=env/dev.json` | Runs the app on the emulator or a connected phone |
+| `flutter run --dart-define-from-file=env/dev.json --route /dev/widgets` | Opens the widget gallery (debug builds only) |
 | `flutter test` | Unit and widget tests |
 | `flutter analyze` | Static analysis; must report no issues |
 | `dart format lib test` | Formats the code (CI fails on unformatted code) |

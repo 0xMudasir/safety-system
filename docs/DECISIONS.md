@@ -98,7 +98,7 @@ The SRS (BR-2, FR-51, 4.4 SystemDefaults) says these values have **system defaul
 | B-5 | **Admin dashboard screens**: no Figma designs exist | A1 | 5.4 summary mentions the admin dashboard UI; no admin FRs or use cases (left out on purpose) | (a) the team designs them in Figma first; (b) build a simple, consistent layout directly from the API list | Open |
 | B-6 | **Cloud provider**, **domain name** and **HTTPS certificate** source | D1 | "Cloud provider to be selected; region chosen by latency from Pakistan" (2.1, DEP-3, 4.2, 5.5) | Team chooses the provider and domain; certificate from Let's Encrypt (free, auto-renewing) is suggested | Open |
 | B-7 | **Git host** and **CI tool** | S1 | 5.5: tests run before each merge; no tool named | If GitHub, GitHub Actions runs lint and tests on each pull request | Decided (D-006): GitHub, private repo; GitHub Actions |
-| B-8 | **App ID / bundle ID** and the **app name** shown on the phone | F1 | Product name is the full title; the Figma may show a shorter name | Team chooses | Open |
+| B-8 | **App ID / bundle ID** and the **app name** shown on the phone | F1 | Product name is the full title; the Figma may show a shorter name | Team chooses | Decided (D-022): `com.fyp.safetysystem`, PINGO |
 | B-9 | **Risk scoring** indicators, weights, threshold and the **learning method** (M2) | R1, R2 | FR-7 to FR-12, ADR-12 describe what, not the numbers | Developer prepares a short proposal at R1 for the team to approve; it feeds SRS 5.1 | Open (R1) |
 | B-10 | Figma file link | F2 | — | Team shares the final Figma file | Open (F2) |
 
@@ -564,6 +564,40 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - 4.4 and SED-18: the daily deletion at 03:00 UTC, `failed_sync_requests` included.
   - 5.3: the OpenAPI document at `/api/v1/docs` (development only).
   - M5 signaling: signals from a peer who may no longer take part are refused, and the peer is removed from the session.
+
+### D-022 · Flutter project setup (step F1)
+- Date: 2026-12-05 · Step: F1 · Decided by: team (B-8, Firebase later), developer (the rest)
+- Decision:
+  - **App ID and name (B-8):**
+    - The Android application ID and iOS bundle ID are both `com.fyp.safetysystem`.
+    - The name shown under the icon is **PINGO** (Android `android:label`; iOS `CFBundleDisplayName` and `CFBundleName`).
+    - The Dart package is `safetysystem`.
+  - **Flutter 3.41.9 (Dart 3.11),** pinned in `pubspec.yaml` (`environment.flutter`) and in CI.
+    - The packages are pinned exactly: `flutter_riverpod` 3.3.2 (A3.1), `go_router` 17.5.0 (A3.2) and `flutter_lints` 6.0.0 (A3.14).
+    - These are the latest releases for Dart 3.11. Riverpod 3.5 and go_router 18 need a newer Flutter.
+    - The template's `cupertino_icons` was removed, because it is not in A3.
+  - **Platforms:**
+    - Android: `minSdk` 29, `targetSdk` and `compileSdk` 36 (OE-1, CMP-1).
+    - iOS: deployment target 15.0, in the Xcode project and the Podfile (OE-2).
+  - **Build settings:** passed with `--dart-define-from-file=env/<name>.json`.
+    - `env/dev.example.json` is committed; every other `env/*.json` is git-ignored.
+    - The only setting so far is `API_BASE_URL`, the backend's `/api/v1` address. The emulator reaches a backend on the same computer at `10.0.2.2`.
+    - `AppConfig.fromEnvironment` checks it at start-up. A missing value, or one that is not a web address, stops the app with a `ConfigException` that names the setting.
+    - A release build accepts only `https` (SEC-4).
+  - **Structure:**
+    - `main.dart` → `bootstrap.dart`, which reads the settings and runs the app in a Riverpod `ProviderScope` with `appConfigProvider` overridden → `app.dart` (`PingoApp`, `MaterialApp.router`).
+    - `lib/core/config`, `core/di`, `core/routing` (the `AppRoute` enum of paths, and `routerProvider`).
+    - `features/home/presentation`: the Home screen, empty until F10.
+    - The theme (F2) and texts (F3) are not there yet, so the app shows no text.
+  - **Lint:** `flutter_lints` plus strict casts, inference and raw types, and 27 more rules in `analysis_options.yaml`; package imports only. CI runs `dart format --set-exit-if-changed`, `flutter analyze --fatal-infos` and `flutter test`.
+  - **Firebase later (team):** F1 goes on without Firebase core until the team adds the Firebase app files registered for `com.fyp.safetysystem`. F1 stays in progress until then.
+- Reason:
+  - One ID on both platforms keeps the Firebase registration simple.
+  - Pinning Flutter in CI means CI checks the same SDK the team builds with.
+  - Checking the settings at start-up makes a wrong build fail at once, not on the first request.
+- SRS impact:
+  - The app name shown on the phone is PINGO.
+  - 5.2: Flutter 3.41.9, `flutter_riverpod` 3.3.2, `go_router` 17.5.0.
 
 ---
 

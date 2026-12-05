@@ -109,9 +109,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
+          # The same Flutter as pubspec.yaml (DECISIONS D-022).
+          flutter-version: 3.41.9
           channel: stable
           cache: true
       - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze --fatal-infos
       - run: flutter test
 

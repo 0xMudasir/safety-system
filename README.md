@@ -143,7 +143,7 @@ Together they form one complete story for the demo: *start a journey → go off 
 
 ## Getting started (filled in as steps are completed)
 
-Prerequisites: Git, Node.js 24 LTS, Docker Desktop, Flutter SDK (stable), Android Studio (Android SDK and an emulator), and VS Code with the extensions it recommends from `.vscode/extensions.json`.
+Prerequisites: Git, Node.js 24 LTS, Docker Desktop, Flutter SDK 3.41.9, Android Studio (Android SDK and an emulator), and VS Code with the extensions it recommends from `.vscode/extensions.json`.
 
 ```bash
 # clone (private repository: ask the owner to add you as a collaborator)
@@ -161,7 +161,7 @@ cd backend && cp .env.example .env        # fill in local values, incl. the Fire
 npm install && npm run migrate && npm run dev   # http://localhost:3000/api/v1/health
 
 # mobile (after step F1)
-cd mobile && cp env/dev.example.json env/dev.json
+cd mobile && cp env/dev.example.json env/dev.json   # 10.0.2.2 is this computer, seen from the emulator
 flutter pub get
 flutter run --dart-define-from-file=env/dev.json
 ```
@@ -200,6 +200,28 @@ With `npm run dev`, the OpenAPI 3.1 document is at <http://localhost:3000/api/v1
 ### Tests
 
 Every test name starts with the requirement it covers (for example `API-09 ...`), which gives the traceability matrix. External services are faked; the database tests run against a real PostgreSQL 18.
+
+---
+
+## Mobile app
+
+One Flutter app for Android (API 29 to 36) and iOS 15+, shown on the phone as **PINGO** (`com.fyp.safetysystem`).
+
+### How the code is organized
+
+- `lib/main.dart` → `bootstrap.dart` (reads the build settings, then starts the app) → `app.dart` (the app and its navigation).
+- `lib/core/`: code shared by every feature: `config` (build settings, checked at start-up), `di` (Riverpod providers), `routing` (go_router; every route is an `AppRoute`), and more as the steps add them.
+- `lib/features/<name>/`: one folder per feature, split into `data`, `domain` and `presentation`.
+- Build settings come from `env/<name>.json` through `--dart-define-from-file`; copy `env/dev.example.json` to start.
+
+### Commands (in `mobile/`)
+
+| Command | What it does |
+|---|---|
+| `flutter run --dart-define-from-file=env/dev.json` | Runs the app on the emulator or a connected phone |
+| `flutter test` | Unit and widget tests |
+| `flutter analyze` | Static analysis; must report no issues |
+| `dart format lib test` | Formats the code (CI fails on unformatted code) |
 
 ---
 

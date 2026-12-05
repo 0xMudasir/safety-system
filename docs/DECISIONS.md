@@ -761,6 +761,47 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - 5.2: firebase_core 5.0.0 (unchanged from SRS 5.2).
   - None otherwise; the iOS deferral is a development note (CLAUDE.md §7).
 
+### D-027 · Design system from Figma (step F2)
+- Date: 2026-12-05 · Step: F2 · Decided by: team (icons, font, status colours, field errors), developer (the rest)
+- Decision:
+  - **Source:** the team's final Figma file, sections A–I (screens 384 wide). It has no Figma components or variables, so the tokens were read from the screens themselves.
+  - **Icons (team):** `flutter_tabler_icons` **1.43.0**, pinned exactly; the Figma uses Tabler icons.
+  - **Font (team):** the phone's own (Roboto on Android, San Francisco on iOS). No font file is bundled and no style names a font family; the Figma's Roboto is Android's own.
+  - **Tokens (`lib/core/theme/`):**
+    - `AppColors`: white base, jet black `#111111` accent, the greys of the Figma, red `#DC2626` for emergency actions and green `#15803D` for "I'm safe".
+    - `AppTextStyles`: 21 styles (header title, heading, intro, rows, fields, buttons, chips, notes, navigation, avatars), sizes and weights from the Figma.
+    - `AppSpacing`, `AppRadii`, `AppSizes`, `AppMotion`.
+    - `buildAppTheme()` gives Material widgets the same colours and is set in `app.dart`.
+    - Widget code may not name a colour or a font size directly; a test checks it.
+  - **Status colours (team):** follow the Figma. A status that is fine (Active, Online, Delivered, Connected) is a green chip with a check, and the emergency header has a red dot. The SRS 4.5 rule ("red only for emergency actions, green only for I'm safe") is read as covering **buttons and actions**; no other button or control is red or green. The SRS wording is corrected in Section D2 (item 14).
+  - **Chip green (developer, UI-7):** the Figma's green text on the light green chip is 4.47:1, just under the 4.5:1 small text needs. Chip text and icons use `#157C3D`, the same green darkened just enough (4.70:1). The team may revert this.
+  - **Field errors (team):** the Figma shows no error or focus state, and red is reserved. A field with an error gets a 2 px black border and, below it, the message in black after an alert icon; screen readers announce it. A focused field has a 1 px black border.
+  - **Shared widgets (`lib/core/widgets/`):**
+    - `AppButton`: primary (black), outline, emergency (red), safe (green); regular (full width) or small; grey when it can't be used yet.
+    - `AppTextField`: label above, icon, helper or error message, a show/hide eye for passwords.
+    - `StatusChip`: icon, text and colour (green or grey).
+    - `AppHeader`: black, with the title and an optional back arrow.
+    - `AppNavigationBar`: the five tabs (Home, Journey, Contacts, Incidents, Settings), the shown tab on a pill.
+    - `AppCard`, `AppListCard`, `AppListRow` (title, subtitle, leading, trailing, optional tap), `RowChevron`.
+    - `AppSwitch` (46 × 26) and `AppRadio` (24): drawn to the Figma's sizes, because Material's switch and radio have other sizes and shapes.
+    - `IconTile` (three sizes), `InitialsAvatar` (three sizes; `initialsOf` in `lib/core/formatting/`).
+    - `NoteBanner`, `OfflineBanner`.
+    - `AppDialog` with `showAppDialog` (icon tile, title, message, side-by-side actions).
+  - **Accessibility and size (UI-3, UI-7):**
+    - Heights are minimums, so controls grow with the phone's text size instead of clipping.
+    - Every control has a touch area of at least 48 × 48, and every control and status has a screen-reader label (checked with Flutter's tap-target, label and contrast guidelines).
+    - Arrows and chevrons flip when the app is in Urdu (UI-6).
+  - **Texts:** the tab names and the password eye's labels are in both ARB files. The Urdu wording is the developer's and is reviewed in **P3**.
+  - **Widget gallery:** `lib/dev/`, route `/dev/widgets`, registered only in debug builds (`kDebugMode`), so it is never in a release. It shows every token and widget with sample texts from the Figma. Those samples are a developer tool, kept in English and not translated.
+- Checked: on the Android 16 emulator the gallery shows every widget matching the Figma (colours, sizes, chips, header, navigation, dialog); 132 tests pass.
+- Reason:
+  - One set of tokens and widgets keeps all 30 screens consistent and makes a later colour or size change a one-line edit.
+  - Following the Figma's status colours keeps the app as the team designed it, while red and green buttons still mean only emergency and "I'm safe".
+- SRS impact:
+  - 5.2: add flutter_tabler_icons 1.43.0.
+  - 4.5: correct the red/green sentence (D2 item 14).
+  - 5.4: the screenshots of the built app (Q2) will show the green status chips.
+
 ---
 
 ## D. SRS sections to complete or correct after development
@@ -799,3 +840,4 @@ The team asked to finish the pending SRS sections after development. This list s
 | 11 | 6.1 Unit Testing | UT-01 to UT-10 show actual results and Pass/Fail before any code was written; they test server-side journey creation and location updates, "duplicate active journeys" and a "journey description" field, none of which are in the design; UT-04 sets "risk level high" on a deviation (BR-1 says a deviation starts a safety check); 6.6 totals come from these | Replace with real tests (Q1) |
 | 12 | 3.3 BR-19 | Priority cell empty | Fill in (team) |
 | 13 | 2.3 and 5.5 | Development environment says Flutter in Android Studio | Update per D-001 |
+| 14 | 4.5 opening paragraph and 5.4 introduction | "Red is used only for emergency actions … and green only for 'I'm safe'", but the Figma also shows green status chips (Active, Online, Delivered) and a red dot in the emergency header | Say that red and green **buttons and actions** are only SOS, Hold to talk, I need help and "I'm safe"; statuses that are fine show green (D-027) |

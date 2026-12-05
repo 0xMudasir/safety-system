@@ -1,4 +1,11 @@
 {
   "@@locale": "ur",
-  "appTitle": "PINGO"
+  "appTitle": "PINGO",
+  "tabHome": "ہوم",
+  "tabJourney": "سفر",
+  "tabContacts": "رابطے",
+  "tabIncidents": "واقعات",
+  "tabSettings": "ترتیبات",
+  "showPassword": "پاس ورڈ دکھائیں",
+  "hidePassword": "پاس ورڈ چھپائیں"
 }

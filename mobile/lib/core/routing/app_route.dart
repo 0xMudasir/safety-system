@@ -2,7 +2,10 @@
 /// navigation flow.
 enum AppRoute {
   /// SCR-09 Home.
-  home('/');
+  home('/'),
+
+  /// The widget gallery, in debug builds only (F2, DECISIONS D-027).
+  widgetGallery('/dev/widgets');
 
   const AppRoute(this.path);
 

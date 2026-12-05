@@ -3,5 +3,33 @@
   "appTitle": "PINGO",
   "@appTitle": {
     "description": "The app's name, shown in the phone's list of open apps. A brand name: the same in every language."
+  },
+  "tabHome": "Home",
+  "@tabHome": {
+    "description": "Bottom navigation tab that opens the Home screen, with the SOS button (SRS 4.5)."
+  },
+  "tabJourney": "Journey",
+  "@tabJourney": {
+    "description": "Bottom navigation tab that opens journey monitoring (SRS 4.5)."
+  },
+  "tabContacts": "Contacts",
+  "@tabContacts": {
+    "description": "Bottom navigation tab that opens the user's trusted contacts (SRS 4.5)."
+  },
+  "tabIncidents": "Incidents",
+  "@tabIncidents": {
+    "description": "Bottom navigation tab that opens the list of the user's past emergencies (SRS 4.5)."
+  },
+  "tabSettings": "Settings",
+  "@tabSettings": {
+    "description": "Bottom navigation tab that opens the app's settings (SRS 4.5)."
+  },
+  "showPassword": "Show password",
+  "@showPassword": {
+    "description": "Screen-reader label of the eye button in a password field, while the password is hidden (UI-7)."
+  },
+  "hidePassword": "Hide password",
+  "@hidePassword": {
+    "description": "Screen-reader label of the eye button in a password field, while the password is shown (UI-7)."
   }
 }

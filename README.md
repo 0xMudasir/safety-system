@@ -143,7 +143,7 @@ Together they form one complete story for the demo: *start a journey → go off 
 
 ## Getting started (filled in as steps are completed)
 
-Prerequisites: Git, Node.js 24 LTS, Docker Desktop, Flutter SDK 3.41.9, Android Studio (Android SDK and an emulator), and VS Code with the extensions it recommends from `.vscode/extensions.json`.
+Prerequisites: Git, Node.js 24 LTS, Docker Desktop, Flutter SDK 3.50.2, Android Studio (Android SDK and an emulator), and VS Code with the extensions it recommends from `.vscode/extensions.json`.
 
 ```bash
 # clone (private repository: ask the owner to add you as a collaborator)
@@ -210,7 +210,8 @@ One Flutter app for Android (API 29 to 36) and iOS 15+, shown on the phone as **
 ### How the code is organized
 
 - `lib/main.dart` → `bootstrap.dart` (reads the build settings, then starts the app) → `app.dart` (the app and its navigation).
-- `lib/core/`: code shared by every feature: `config` (build settings, checked at start-up), `di` (Riverpod providers), `routing` (go_router; every route is an `AppRoute`), and more as the steps add them.
+- `lib/core/`: code shared by every feature: `config` (build settings, checked at start-up), `database` (the encrypted local database), `domain` (the shared enumerations), `di` (Riverpod providers), `routing` (go_router; every route is an `AppRoute`), and more as the steps add them.
+- The local database is drift on SQLCipher: the file is encrypted with a random key made on the first run and kept in the Android Keystore or iOS Keychain. Its tables are in `lib/core/database/tables`; after changing one, run `dart run build_runner build` and commit the regenerated `app_database.g.dart` (CI checks it is up to date).
 - `lib/features/<name>/`: one folder per feature, split into `data`, `domain` and `presentation`.
 - Build settings come from `env/<name>.json` through `--dart-define-from-file`; copy `env/dev.example.json` to start.
 - Every text the user sees comes from `lib/core/l10n/arb` (`app_en.arb` and `app_ur.arb`, with the same messages); widget code holds no text of its own, and a test checks it. `flutter pub get` regenerates the Dart code from these files.
@@ -223,6 +224,7 @@ One Flutter app for Android (API 29 to 36) and iOS 15+, shown on the phone as **
 | `flutter test` | Unit and widget tests |
 | `flutter analyze` | Static analysis; must report no issues |
 | `dart format lib test` | Formats the code (CI fails on unformatted code) |
+| `dart run build_runner build` | Regenerates the database code after a table changes |
 
 ---
 

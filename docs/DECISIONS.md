@@ -572,7 +572,7 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
     - The Android application ID and iOS bundle ID are both `com.fyp.safetysystem`.
     - The name shown under the icon is **PINGO** (Android `android:label`; iOS `CFBundleDisplayName` and `CFBundleName`).
     - The Dart package is `safetysystem`.
-  - **Flutter 3.41.9 (Dart 3.11),** pinned in `pubspec.yaml` (`environment.flutter`) and in CI.
+  - **Flutter 3.41.9 (Dart 3.11),** pinned in `pubspec.yaml` (`environment.flutter`) and in CI. *Superseded by D-024: Flutter 3.50.2.*
     - The packages are pinned exactly: `flutter_riverpod` 3.3.2 (A3.1), `go_router` 17.5.0 (A3.2) and `flutter_lints` 6.0.0 (A3.14).
     - These are the latest releases for Dart 3.11. Riverpod 3.5 and go_router 18 need a newer Flutter.
     - The template's `cupertino_icons` was removed, because it is not in A3.
@@ -625,6 +625,68 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - Following the phone's language is what a new user expects before they choose one.
 - SRS impact: UI-6: until the user chooses a language, the app follows the phone's language (English or Urdu), and uses English otherwise.
 
+### D-024 · Encrypted local database (step F4)
+- Date: 2026-12-05 · Step: F4 · Decided by: team (Flutter upgrade, new packages), developer (the rest)
+- Decision:
+  - **Flutter 3.50.2 (Dart 3.14.2)** replaces 3.41.9 (D-022), in `pubspec.yaml` and CI. Every teammate upgrades (`flutter upgrade`).
+    - `sqlite3` 3.7.1 (A1.1, the SRS 5.2 version) and `drift_dev` need packages newer than Flutter 3.41.9 allows.
+    - Because of the upgrade:
+      - `intl` is 0.20.3, the version `flutter_localizations` now needs.
+      - Material widgets come from `material_ui` 1.12.0, because `package:flutter/material.dart` is deprecated since Flutter 3.47.
+      - The deprecated lint `unnecessary_await_in_return` is removed, leaving 26 extra rules.
+      - Generated code is left out of analysis.
+      - The Android build moves to Gradle 9.5.0, Android Gradle Plugin 9.3.1 and Kotlin 2.4.20, as in the Flutter 3.50.2 template (Flutter refuses Gradle below 9.3.1). The app module sets its Kotlin JVM target the template's way; the SDK levels stay as in D-022.
+  - **Packages,** pinned exactly:
+    - drift 2.35.4 (A1.1);
+    - sqlite3 3.7.1, built from its SQLCipher source (`hooks: user_defines: sqlite3: source: sqlcipher` in `pubspec.yaml`);
+    - flutter_secure_storage 11.2.0 (A3.4);
+    - path_provider 2.1.6, for the app's private folder;
+    - development only: drift_dev 2.35.3, the latest, and build_runner 2.17.1.
+  - **The key (SED-6):**
+    - **What it is:** 32 random bytes from `Random.secure`, written as 64 hex digits and given to SQLCipher as a raw key (`PRAGMA key = "x'…'"`).
+    - **Where it is kept:** in flutter_secure_storage, which uses the Android Keystore and the iOS Keychain.
+      - On iOS it is readable from the first unlock after the phone starts, so background monitoring works while the phone is locked.
+      - It never goes into a backup or to another phone (`first_unlock_this_device`).
+    - **First run:** a new key is made and stored before the database file is created.
+    - **No stored key:** an old file left without its key can never be read, so it is replaced by an empty one.
+    - **A stored value that is not a key:** the app stops and keeps the file, instead of deleting the user's data.
+    - **Opening:** the app first checks that SQLCipher is present (`PRAGMA cipher_version`), and refuses to open the database rather than store it unencrypted.
+  - **Schema (CON-2, SRS 4.4):** the 12 device-side entities, one table each, with snake_case names. The file is `pingo.db` in the app's private support folder.
+    - **IDs** are text; the phone makes them (BR-13).
+    - **No foreign keys to the user,** because the phone holds only the signed-in user's data.
+    - **Cascading deletes:** from an incident to its evidence, shares, alerts and risk events, and from a journey to its locations and risk events. Foreign keys are turned on for every connection.
+    - **Indexes:** for the lists and lookups.
+    - **One trusted contact per phone number** (FR-52).
+    - **One alert per contact per incident,** as on the server (D-017).
+    - **Users** keeps no push token, because it stays on the server.
+    - **Evidence:** the `text` column is `detailText` in Dart, because drift tables already have a `text()` method.
+  - **Stored formats:**
+    - Each enumeration value is stored by its Dart name (`lib/core/domain/enums.dart`), so renaming a value needs a migration.
+    - Times are stored as ISO 8601 UTC text (`build.yaml`).
+  - **Migrations:** the schema is version 1. Every change raises `schemaVersion` and adds its step to `migration`.
+  - **Generated code is committed:** `app_database.g.dart` is regenerated with `dart run build_runner build`.
+    - CI regenerates it and fails if the committed copy differs.
+    - `.gitattributes` marks `*.g.dart` as generated, so pull request diffs fold it.
+  - **Start-up:**
+    - `bootstrap.dart` opens the database before the app starts, and gives it to the app through `appDatabaseProvider`.
+    - It then deletes the location points of every journey that ended more than 30 days ago. The journey itself stays.
+  - **Backups:**
+    - **Android:** `allowBackup` and `fullBackupContent` are off, and `data_extraction_rules.xml` excludes everything from cloud backup and from transfer to a new phone (Android 12+).
+    - **iOS:** a phone backup may hold the database file, but only encrypted, and never its key.
+- Reason:
+  - The 3.50.2 upgrade is the only way to use the SRS 5.2 sqlite3 version with SQLCipher.
+  - **Raw key:**
+    - The key is already random, so SQLCipher's slow passphrase derivation adds nothing.
+    - Skipping it keeps opening the database fast at start-up and in the background.
+  - **Android backup off:**
+    - The key never leaves the Keystore, so a database copied to another phone could never be opened.
+    - flutter_secure_storage's own data fails to decrypt when restored.
+    - The journey trail must never leave the phone (FR-21).
+  - **Generated code committed:** unlike the localization code, drift's code is not regenerated by `flutter pub get`, so a teammate who forgot `build_runner` would face confusing errors.
+- SRS impact:
+  - 5.2: Flutter 3.50.2; add flutter_secure_storage 11.2.0, path_provider 2.1.6, material_ui 1.12.0, intl 0.20.3, and the development tools drift_dev 2.35.3 and build_runner 2.17.1.
+  - SED-6: the key is a random 256-bit raw key, made on the first run.
+
 ---
 
 ## D. SRS sections to complete or correct after development
@@ -636,7 +698,7 @@ The team asked to finish the pending SRS sections after development. This list s
 | SRS section | What's needed | Input comes from |
 |---|---|---|
 | **5.1 Algorithms** (says "Pending") | Algorithms for: safety check and escalation; deviation, ETA and delay detection; risk scoring and on-device learning; alert channel choice and retry; offline queue processing; profile backup encryption | E3, J4, R1, R2, C1, C4, F5, R4 (+ D-004) |
-| **5.2 External APIs/SDKs** | Pin the exact versions used; add confirmed plugins (Section A3); add Mapbox search if B-3 = (a) | S3, F1, J1 |
+| **5.2 External APIs/SDKs** | Pin the exact versions used; add confirmed plugins (Section A3); add Mapbox search if B-3 = (a) | S3, F1, F4, J1 |
 | **5.4 Implemented User Interface** | Replace the Figma images with screenshots of the real app; add the admin dashboard screens (the 5.4 summary mentions them) | Q2, A1–A5 |
 | **5.5 Deployment** | Cloud provider, domain, certificate; name the Git host and CI tool in CI/CD (GitHub, GitHub Actions) | B-6, D1, D-006 |
 | **4.7 Risk Analysis and Sprint Plan** | Rewrite (see D2 items 9 and 10) from the real phases and dates | D-002, D-003, `CLAUDE.md` progress |

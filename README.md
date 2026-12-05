@@ -210,9 +210,10 @@ One Flutter app for Android (API 29 to 36) and iOS 15+, shown on the phone as **
 ### How the code is organized
 
 - `lib/main.dart` → `bootstrap.dart` (reads the build settings, then starts the app) → `app.dart` (the app and its navigation).
-- `lib/core/`: code shared by every feature: `config` (build settings, checked at start-up), `database` (the encrypted local database), `domain` (the shared enumerations), `di` (Riverpod providers), `routing` (go_router; every route is an `AppRoute`), and more as the steps add them.
+- `lib/core/`: code shared by every feature: `config` (build settings, checked at start-up), `database` (the encrypted local database), `domain` (the shared enumerations), `network` (the backend API client), `platform` (phone services such as connectivity), `sync` (the offline queue), `di` (Riverpod providers), `routing` (go_router; every route is an `AppRoute`), and more as the steps add them.
 - The local database is drift on SQLCipher: the file is encrypted with a random key made on the first run and kept in the Android Keystore or iOS Keychain. Its tables are in `lib/core/database/tables`; after changing one, run `dart run build_runner build` and commit the regenerated `app_database.g.dart` (CI checks it is up to date).
 - `lib/features/<name>/`: one folder per feature, split into `data`, `domain` and `presentation`.
+- Every change for the backend goes through the offline queue (`SyncQueue.enqueue`): it is saved in the local database, sent at once when the phone is online, and otherwise sent when the connection returns, emergency operations first. A failed send waits 5 s, then longer, up to 5 min.
 - Build settings come from `env/<name>.json` through `--dart-define-from-file`; copy `env/dev.example.json` to start.
 - Every text the user sees comes from `lib/core/l10n/arb` (`app_en.arb` and `app_ur.arb`, with the same messages); widget code holds no text of its own, and a test checks it. `flutter pub get` regenerates the Dart code from these files.
 

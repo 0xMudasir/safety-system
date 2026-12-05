@@ -50,5 +50,6 @@ enum OperationType {
 /// QueuedOperation.priority: emergency operations are sent first (FR-48).
 enum OperationPriority { emergency, normal }
 
-/// QueuedOperation.status.
+/// QueuedOperation.status: `failed` means the backend refused it; it is set
+/// aside until the connection comes back or the app restarts (DECISIONS D-025).
 enum OperationStatus { queued, sending, failed }

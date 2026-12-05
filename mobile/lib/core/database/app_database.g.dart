@@ -5655,7 +5655,7 @@ class QueuedOperationRow extends DataClass
   final String id;
   final OperationType type;
 
-  /// JSON.
+  /// The request, as JSON (`ApiRequest.toJson`).
   final String payload;
   final OperationPriority priority;
   final OperationStatus status;

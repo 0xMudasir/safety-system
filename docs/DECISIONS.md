@@ -687,6 +687,60 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - 5.2: Flutter 3.50.2; add flutter_secure_storage 11.2.0, path_provider 2.1.6, material_ui 1.12.0, intl 0.20.3, and the development tools drift_dev 2.35.3 and build_runner 2.17.1.
   - SED-6: the key is a random 256-bit raw key, made on the first run.
 
+### D-025 · Network layer, connectivity and sync queue (step F5)
+- Date: 2026-12-05 · Step: F5 · Decided by: team (refused operations), developer (the rest)
+- Decision:
+  - **Packages,** pinned exactly: dio 5.11.1 (A3.3), connectivity_plus 7.3.2 (A3.5), uuid 4.6.0 (A3.11).
+  - **API client (`lib/core/network`):**
+    - `ApiClient.send(ApiRequest)` sends one request, relative to `/api/v1`, to the address in the build settings, and returns the decoded JSON answer.
+    - Every request carries `Authorization: Bearer <ID token>` from an `IdTokenSource`. Until sign-in exists (F6), no one is signed in and no token is sent (`TODO(F6)`).
+    - The backend counts as unreachable after 10 s without a connection, or 15 s sending or receiving (constants file).
+    - **Typed failures:**
+      - `ApiError` (status, SRS 5.3 code, message) for an error answer in the 5.3 form.
+      - `ApiUnreachable` for no connection, a timeout, a token that can't be read, or an answer that is not the backend's own (a proxy's error page, an unknown code). This is FR-42's "network, but the backend can't be reached".
+  - **Connectivity (`lib/core/platform`):**
+    - `ConnectivityMonitor` over connectivity_plus. Any network counts as a connection.
+    - Whether the backend can actually be reached is learned from the requests themselves (FR-42 error condition).
+    - The other half of FR-42, whether cellular service is available for SMS, needs Android code and comes with the SMS fallback in **C3**.
+  - **The queue (`lib/core/sync`),** on the F4 `queued_operations` table:
+    - **Queueing:** features queue every change for the backend with `SyncQueue.enqueue` (the ID of the record it changes, the type, the priority, the request), online or not.
+      - It returns once the change is saved, or throws `QueueSaveFailure` when it can't be saved, for the feature to tell the user (FR-44).
+      - **One operation per record:** a newer change to a queued record replaces the queued request and keeps its place (FR-44).
+      - The result of a send applies only to the request that was sent, so a change made during a send is sent next and never lost.
+    - **Order:** emergency operations first, then the rest in the order they were queued (FR-48), sent one at a time.
+    - **When a send fails:**
+      - **No connection, a timeout, a server error (500) or an expired sign-in (401):** the operation waits 5 s, then twice as long after each further failure, at most 5 min, with no limit on attempts (A5.8, FR-45). Sending stops there, so the operations after it keep their order (D-015).
+      - **A refusal (400, 403, 404, 409): set aside (team, this step).**
+        - The operation is kept with status `failed` and logged at WARN with its type and ID only, and the rest of the queue goes on.
+        - It is tried again, in its old place, when the connection comes back or the app restarts.
+        - A risk event whose journey was refused is refused too ("sync the journey first"), so the two come back together in order.
+      - **A `DELETE` answered 404:** done, because the record is already gone (D-016).
+    - **When the queue sends:**
+      - when an operation is queued;
+      - when the connection comes back: everything is due at once and the waits start over (FR-48);
+      - when the wait of the operation at the head ends (a timer);
+      - at start-up, including any operation whose send the app's stop cut off (REL-2).
+      - There is never more than one run at a time, and nothing is sent while the phone is offline (FR-43).
+    - **Resending is safe:** every request names its record by the ID the phone made, and the backend's PUTs are idempotent (BR-13, REL-5).
+    - **Left for later:** updating a record's own local state once it is synced (for example `Incident.syncStatus`) comes with each feature's sync (F9, J5, C1, I1).
+  - **Shared services,** as Riverpod providers:
+    - `Clock` (UTC);
+    - `AppLogger` (INFO, WARN and ERROR through `dart:developer`, never content);
+    - `IdGenerator` (random UUIDs, BR-13).
+  - **Start-up:**
+    - `bootstrap.dart` builds one `ProviderContainer`, deletes the expired trails, and starts the queue.
+    - Sending runs in the background, so opening the app never waits for the network (PER-5).
+  - **Android:** the `INTERNET` permission is in the main manifest. Flutter's template has it only in debug builds, so release builds could not reach the backend.
+- Reason:
+  - **Stopping at a connection failure** keeps the order the backend needs (a journey before its risk events) and avoids a burst of requests that would all fail.
+  - **Setting a refusal aside** keeps one operation that can never succeed from blocking the rest, without losing it.
+  - **Learning reachability from real requests** needs no extra "ping" traffic and covers the case FR-42 names.
+- SRS impact:
+  - 5.1 Algorithms: offline queue processing, as above.
+  - 5.2: dio 5.11.1, connectivity_plus 7.3.2, uuid 4.6.0.
+  - FR-45: an operation the backend refuses is set aside and retried when the connection comes back or the app restarts.
+  - FR-42: the cellular service check comes with the SMS fallback (C3).
+
 ---
 
 ## D. SRS sections to complete or correct after development

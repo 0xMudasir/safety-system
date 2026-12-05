@@ -1,0 +1,43 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safetysystem/core/di/core_providers.dart';
+import 'package:safetysystem/core/network/api_client.dart';
+import 'package:safetysystem/core/network/id_token_source.dart';
+import 'package:safetysystem/core/platform/connectivity_monitor.dart';
+import 'package:safetysystem/core/sync/queue_processor.dart';
+import 'package:safetysystem/core/sync/queued_operation_store.dart';
+import 'package:safetysystem/core/sync/sync_queue.dart';
+
+final idTokenSourceProvider = Provider<IdTokenSource>(
+  (ref) => const SignedOutIdTokenSource(),
+);
+
+/// The backend's REST API, at the address in the build settings.
+final apiClientProvider = Provider<ApiClient>(
+  (ref) => DioApiClient.create(
+    baseUrl: ref.watch(appConfigProvider).apiBaseUrl,
+    idTokenSource: ref.watch(idTokenSourceProvider),
+  ),
+);
+
+final connectivityMonitorProvider = Provider<ConnectivityMonitor>(
+  (ref) => PluginConnectivityMonitor(),
+);
+
+/// The queue of operations for the backend. The app's start-up starts it.
+final syncQueueProvider = Provider<SyncQueue>((ref) {
+  final store = QueuedOperationStore(ref.watch(appDatabaseProvider));
+  final queue = SyncQueue(
+    store: store,
+    processor: QueueProcessor(
+      store: store,
+      apiClient: ref.watch(apiClientProvider),
+      clock: ref.watch(clockProvider),
+      logger: ref.watch(appLoggerProvider),
+    ),
+    connectivity: ref.watch(connectivityMonitorProvider),
+    clock: ref.watch(clockProvider),
+    logger: ref.watch(appLoggerProvider),
+  );
+  ref.onDispose(queue.dispose);
+  return queue;
+});

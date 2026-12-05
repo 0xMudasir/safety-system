@@ -3,6 +3,7 @@ import 'package:safetysystem/core/config/app_config.dart';
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/ids/id_generator.dart';
 import 'package:safetysystem/core/logging/app_logger.dart';
+import 'package:safetysystem/core/platform/device_details.dart';
 import 'package:safetysystem/core/time/clock.dart';
 
 /// The build settings. The app's start-up (bootstrap.dart) overrides this with
@@ -30,4 +31,12 @@ final appLoggerProvider = Provider<AppLogger>(
 /// Makes the IDs of the records the phone creates (BR-13).
 final idGeneratorProvider = Provider<IdGenerator>(
   (ref) => const UuidIdGenerator(),
+);
+
+/// This phone's platform and the app's version, which the backend keeps for
+/// the user (API-03).
+final deviceDetailsProvider = Provider<DeviceDetails>(
+  (ref) => DeviceDetails.current(
+    appVersion: ref.watch(appConfigProvider).appVersion,
+  ),
 );

@@ -11,4 +11,11 @@ enum AppLanguage {
   final String code;
 
   Locale get locale => Locale(code);
+
+  /// The app language shown for [locale]: Urdu for Urdu, English otherwise,
+  /// as the app falls back to English (DECISIONS D-023).
+  static AppLanguage of(Locale locale) => values.firstWhere(
+    (language) => language.code == locale.languageCode,
+    orElse: () => english,
+  );
 }

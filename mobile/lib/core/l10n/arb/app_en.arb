@@ -31,5 +31,221 @@
   "hidePassword": "Hide password",
   "@hidePassword": {
     "description": "Screen-reader label of the eye button in a password field, while the password is shown (UI-7)."
+  },
+  "systemName": "AI-Enabled Intelligent Personal Safety & Threat Detection System",
+  "@systemName": {
+    "description": "The system's full name, under the logo on SCR-01 Welcome."
+  },
+  "welcomeIntro": "Get help fast when you feel unsafe, even without internet.",
+  "@welcomeIntro": {
+    "description": "SCR-01 Welcome: what the app does, in one sentence."
+  },
+  "createAccount": "Create account",
+  "@createAccount": {
+    "description": "Button on SCR-01 Welcome and SCR-02 Sign up, link on SCR-04 Sign in, and the title of SCR-02."
+  },
+  "signIn": "Sign in",
+  "@signIn": {
+    "description": "Button on SCR-01 Welcome and SCR-04 Sign in, link on SCR-02 Sign up, and the title of SCR-04."
+  },
+  "linkWithPrompt": "{prompt} {link}",
+  "@linkWithPrompt": {
+    "description": "Joins a question and the link that answers it, such as 'New here? Create account'.",
+    "placeholders": {
+      "prompt": {
+        "type": "String",
+        "example": "New here?"
+      },
+      "link": {
+        "type": "String",
+        "example": "Create account"
+      }
+    }
+  },
+  "emailLabel": "Email",
+  "@emailLabel": {
+    "description": "Label of the email field on the account screens."
+  },
+  "passwordLabel": "Password",
+  "@passwordLabel": {
+    "description": "Label of the password field on SCR-02 Sign up and SCR-04 Sign in."
+  },
+  "signUpHeading": "Create your account",
+  "@signUpHeading": {
+    "description": "Heading of SCR-02 Sign up."
+  },
+  "signUpIntro": "Use your email and a password to sign up.",
+  "@signUpIntro": {
+    "description": "SCR-02 Sign up: what to enter."
+  },
+  "haveAccountPrompt": "Already have an account?",
+  "@haveAccountPrompt": {
+    "description": "SCR-02 Sign up: the question before the Sign in link."
+  },
+  "verifyEmailTitle": "Verify your email",
+  "@verifyEmailTitle": {
+    "description": "Title of SCR-03 Verify your email."
+  },
+  "verifyEmailHeading": "Check your inbox",
+  "@verifyEmailHeading": {
+    "description": "Heading of SCR-03 Verify your email."
+  },
+  "verifyEmailSent": "We sent a verification link to {email}. Open the link to confirm your email, then sign in.",
+  "@verifyEmailSent": {
+    "description": "SCR-03 Verify your email: where the link went; the address is shown in bold.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "name@example.com"
+      }
+    }
+  },
+  "verifyEmailNote": "Didn't get it? Check your spam folder, or send the link again.",
+  "@verifyEmailNote": {
+    "description": "SCR-03 Verify your email: the note under the explanation."
+  },
+  "verifyEmailResent": "We sent the link again. It can take a few minutes to arrive.",
+  "@verifyEmailResent": {
+    "description": "SCR-03 Verify your email: the note after Resend link was tapped."
+  },
+  "emailVerified": "I've verified my email",
+  "@emailVerified": {
+    "description": "Button on SCR-03 Verify your email: the user confirmed the email through the link and continues."
+  },
+  "resendLink": "Resend link",
+  "@resendLink": {
+    "description": "Button on SCR-03 Verify your email that sends the verification link again."
+  },
+  "signInHeading": "Welcome back",
+  "@signInHeading": {
+    "description": "Heading of SCR-04 Sign in."
+  },
+  "signInIntro": "Sign in with your email and password.",
+  "@signInIntro": {
+    "description": "SCR-04 Sign in: what to enter."
+  },
+  "forgotPassword": "Forgot password?",
+  "@forgotPassword": {
+    "description": "Link on SCR-04 Sign in that opens SCR-05 Reset password."
+  },
+  "newHerePrompt": "New here?",
+  "@newHerePrompt": {
+    "description": "SCR-04 Sign in: the question before the Create account link."
+  },
+  "resetPasswordTitle": "Reset password",
+  "@resetPasswordTitle": {
+    "description": "Title of SCR-05 Reset password."
+  },
+  "resetPasswordHeading": "Forgot your password?",
+  "@resetPasswordHeading": {
+    "description": "Heading of SCR-05 Reset password."
+  },
+  "resetPasswordIntro": "Enter your account email. We'll send you a link to set a new password.",
+  "@resetPasswordIntro": {
+    "description": "SCR-05 Reset password: what happens."
+  },
+  "sendResetLink": "Send reset link",
+  "@sendResetLink": {
+    "description": "Button on SCR-05 Reset password."
+  },
+  "resetLinkSent": "Check your inbox for a link to set a new password. It can take a few minutes to arrive.",
+  "@resetLinkSent": {
+    "description": "SCR-05 Reset password: after the link was sent. It never says whether an account uses the address."
+  },
+  "profileTitle": "Your profile",
+  "@profileTitle": {
+    "description": "Title of SCR-06 Profile."
+  },
+  "fullNameLabel": "Full name",
+  "@fullNameLabel": {
+    "description": "Label of the name field on SCR-06 Profile."
+  },
+  "phoneNumberLabel": "Phone number",
+  "@phoneNumberLabel": {
+    "description": "Label of the phone number field on SCR-06 Profile."
+  },
+  "phoneNumberHelp": "Your phone number is used for SMS alerts and invites.",
+  "@phoneNumberHelp": {
+    "description": "SCR-06 Profile: why the phone number is needed."
+  },
+  "saveAndContinue": "Save and continue",
+  "@saveAndContinue": {
+    "description": "Button on SCR-06 Profile."
+  },
+  "errorEmailMissing": "Enter your email address.",
+  "@errorEmailMissing": {
+    "description": "Under the email field when it is empty."
+  },
+  "errorEmailInvalid": "Enter an email address, such as name@example.com.",
+  "@errorEmailInvalid": {
+    "description": "Under the email field, or the form, when the value is not an email address."
+  },
+  "errorPasswordMissing": "Enter your password.",
+  "@errorPasswordMissing": {
+    "description": "Under the password field when it is empty."
+  },
+  "errorPasswordTooShort": "Use at least {count} characters.",
+  "@errorPasswordTooShort": {
+    "description": "Under the password field on SCR-02 Sign up when the password is too short.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "errorWeakPassword": "Choose a stronger password, then try again.",
+  "@errorWeakPassword": {
+    "description": "SCR-02 Sign up: Firebase Authentication refused the password."
+  },
+  "errorNameMissing": "Enter your full name.",
+  "@errorNameMissing": {
+    "description": "Under the name field on SCR-06 Profile when it is empty."
+  },
+  "errorNameTooLong": "Use at most {count} characters.",
+  "@errorNameTooLong": {
+    "description": "Under the name field on SCR-06 Profile when the name is too long.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "100"
+      }
+    }
+  },
+  "errorPhoneNumberMissing": "Enter your phone number.",
+  "@errorPhoneNumberMissing": {
+    "description": "Under the phone number field on SCR-06 Profile when it is empty."
+  },
+  "errorPhoneNumberInvalid": "Enter the number with its country code, such as +92 300 1234567.",
+  "@errorPhoneNumberInvalid": {
+    "description": "Under the phone number field when it is not an international number."
+  },
+  "errorWrongCredentials": "The email or password is incorrect. Check them and try again.",
+  "@errorWrongCredentials": {
+    "description": "SCR-04 Sign in failed. Never says which of the two was wrong (FR-53)."
+  },
+  "errorEmailInUse": "An account with this email already exists. Sign in instead.",
+  "@errorEmailInUse": {
+    "description": "SCR-02 Sign up: the email already has an account."
+  },
+  "errorEmailNotVerified": "Your email isn't verified yet. Open the link we sent, then try again.",
+  "@errorEmailNotVerified": {
+    "description": "SCR-03: the user tapped I've verified my email before opening the link."
+  },
+  "errorNoConnection": "No connection. Connect to the internet and try again.",
+  "@errorNoConnection": {
+    "description": "An account screen could not reach Firebase or the backend (UC-01 E3)."
+  },
+  "errorTooManyAttempts": "Too many attempts. Wait a few minutes, then try again.",
+  "@errorTooManyAttempts": {
+    "description": "Firebase Authentication refuses more attempts for a while."
+  },
+  "errorAccountSuspended": "This account is suspended, so it can't be used.",
+  "@errorAccountSuspended": {
+    "description": "An administrator suspended the account."
+  },
+  "errorUnexpected": "Something went wrong. Try again.",
+  "@errorUnexpected": {
+    "description": "Any other failure on an account screen."
   }
 }

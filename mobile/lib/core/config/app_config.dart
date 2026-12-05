@@ -3,17 +3,24 @@ import 'package:flutter/foundation.dart';
 /// The names of the build settings, as written in `env/*.json`.
 abstract final class ConfigKey {
   static const apiBaseUrl = 'API_BASE_URL';
+
+  /// The app's version and build number. The Flutter tool sets them from
+  /// `version:` in pubspec.yaml, so they are not in `env/*.json`.
+  static const buildName = 'FLUTTER_BUILD_NAME';
+  static const buildNumber = 'FLUTTER_BUILD_NUMBER';
 }
 
 /// The settings compiled into a build with `--dart-define-from-file=env/<name>.json`.
 /// Addresses and keys come only from here, never from code (CLAUDE.md §5).
 final class AppConfig {
-  const AppConfig({required this.apiBaseUrl});
+  const AppConfig({required this.apiBaseUrl, required this.appVersion});
 
   /// Reads the settings of this build. A missing or invalid one stops the app at
   /// start-up, before anything else runs.
   factory AppConfig.fromEnvironment() => AppConfig.parse(const {
     ConfigKey.apiBaseUrl: String.fromEnvironment(ConfigKey.apiBaseUrl),
+    ConfigKey.buildName: String.fromEnvironment(ConfigKey.buildName),
+    ConfigKey.buildNumber: String.fromEnvironment(ConfigKey.buildNumber),
   }, isRelease: kReleaseMode);
 
   /// Checks [values], keyed by [ConfigKey]. A release build talks to the backend
@@ -27,14 +34,28 @@ final class AppConfig {
       values[ConfigKey.apiBaseUrl],
       isRelease: isRelease,
     );
-    if (apiBaseUrl == null) {
-      throw const ConfigException([ConfigKey.apiBaseUrl]);
+    final buildName = values[ConfigKey.buildName] ?? '';
+    final buildNumber = values[ConfigKey.buildNumber] ?? '';
+    final missing = [
+      if (apiBaseUrl == null) ConfigKey.apiBaseUrl,
+      if (buildName.isEmpty) ConfigKey.buildName,
+      if (buildNumber.isEmpty) ConfigKey.buildNumber,
+    ];
+    if (apiBaseUrl == null || missing.isNotEmpty) {
+      throw ConfigException(missing);
     }
-    return AppConfig(apiBaseUrl: apiBaseUrl);
+    return AppConfig(
+      apiBaseUrl: apiBaseUrl,
+      appVersion: '$buildName+$buildNumber',
+    );
   }
 
   /// The backend's REST API, ending in `/api/v1` (SRS 5.3).
   final Uri apiBaseUrl;
+
+  /// The app's version, such as `0.1.0+1`, which the backend keeps for the
+  /// user's phone (API-03).
+  final String appVersion;
 }
 
 /// A build setting is missing or invalid; the app can't start without it.

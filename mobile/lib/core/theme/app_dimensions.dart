@@ -13,6 +13,15 @@ abstract final class AppSpacing {
   /// Between a screen's edges and its content.
   static const screen = xl;
 
+  /// Between stacked text fields, and between stacked buttons.
+  static const stack = 14.0;
+
+  /// On SCR-01 Welcome: above and below the logo and the system's name.
+  static const brand = 90.0;
+
+  /// On SCR-01 Welcome: above the introduction and under the buttons.
+  static const section = 36.0;
+
   /// Inside a status chip, before its icon and after its label.
   static const chipInset = 10.0;
 
@@ -34,6 +43,9 @@ abstract final class AppRadii {
   static const compactIconTile = 10.0;
   static const dialogIconTile = 24.0;
   static const dialog = 26.0;
+
+  /// The logo on SCR-01 Welcome.
+  static const brandLogo = 28.0;
 }
 
 abstract final class AppSizes {
@@ -65,10 +77,20 @@ abstract final class AppSizes {
   static const mediumAvatar = 42.0;
   static const largeAvatar = 48.0;
 
+  /// The user's own avatar on SCR-06 Profile.
+  static const profileAvatar = 72.0;
+
+  /// The logo on SCR-01 Welcome, and its shield.
+  static const brandLogo = 96.0;
+  static const brandLogoIcon = 52.0;
+
   static const headerIcon = 24.0;
   static const navigationIcon = 22.0;
   static const tileIcon = 22.0;
   static const dialogIcon = 40.0;
+
+  /// The icon at the top of a screen, such as SCR-03 Verify your email.
+  static const heroIcon = 44.0;
   static const buttonIcon = 20.0;
   static const smallButtonIcon = 16.0;
   static const fieldIcon = 20.0;

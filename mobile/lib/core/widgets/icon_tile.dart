@@ -22,6 +22,13 @@ enum IconTileSize {
     side: AppSizes.dialogIconTile,
     radius: AppRadii.dialogIconTile,
     iconSize: AppSizes.dialogIcon,
+  ),
+
+  /// At the top of a screen, such as SCR-03 Verify your email.
+  hero(
+    side: AppSizes.dialogIconTile,
+    radius: AppRadii.dialogIconTile,
+    iconSize: AppSizes.heroIcon,
   );
 
   const IconTileSize({

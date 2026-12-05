@@ -115,5 +115,48 @@ void main() {
       final message = tester.widget<Text>(find.text('Enter an email address.'));
       expect(message.style?.color, AppColors.ink);
     });
+
+    testWidgets('SCR-06 a read-only field shows its value but cannot be '
+        'changed', (tester) async {
+      final email = TextEditingController(text: 'ayesha@example.com');
+      addTearDown(email.dispose);
+      await pumpThemed(
+        tester,
+        AppTextField(
+          label: 'Email',
+          icon: TablerIcons.mail,
+          controller: email,
+          readOnly: true,
+        ),
+      );
+
+      expect(find.text('ayesha@example.com'), findsOneWidget);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).readOnly,
+        isTrue,
+      );
+      await tester.enterText(find.byType(TextField), 'someone@example.com');
+      expect(email.text, 'ayesha@example.com');
+    });
+
+    testWidgets("UI-7 the keyboard's action key sends the form", (
+      tester,
+    ) async {
+      final submitted = <String>[];
+      await pumpThemed(
+        tester,
+        AppTextField(
+          label: 'Password',
+          icon: TablerIcons.lock,
+          textInputAction: TextInputAction.done,
+          onSubmitted: submitted.add,
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), 'safe-journey-26');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+
+      expect(submitted, ['safe-journey-26']);
+    });
   });
 }

@@ -33,6 +33,31 @@ abstract final class AppTextStyles {
     color: AppColors.textSecondary,
   );
 
+  /// A word picked out in an [intro], such as the email address on SCR-03
+  /// Verify your email.
+  static const introEmphasis = TextStyle(
+    fontSize: 15,
+    fontWeight: _bold,
+    height: 21.8 / 15,
+    color: AppColors.ink,
+  );
+
+  /// The system's name on SCR-01 Welcome, on black.
+  static const brandTitle = TextStyle(
+    fontSize: 21,
+    fontWeight: _bold,
+    height: 27.3 / 21,
+    color: AppColors.onInk,
+  );
+
+  /// The introduction on SCR-01 Welcome.
+  static const brandIntro = TextStyle(
+    fontSize: 16,
+    fontWeight: _regular,
+    height: 23.2 / 16,
+    color: AppColors.ink,
+  );
+
   /// A row's or a card's title.
   static const rowTitle = TextStyle(
     fontSize: 15,
@@ -105,6 +130,13 @@ abstract final class AppTextStyles {
     color: AppColors.ink,
   );
 
+  /// The question before a link, such as "New here?".
+  static const linkPrompt = TextStyle(
+    fontSize: 14,
+    fontWeight: _regular,
+    color: AppColors.textSecondary,
+  );
+
   /// A status chip's label; its colour comes from the chip.
   static const chip = TextStyle(fontSize: 12, fontWeight: _medium);
 
@@ -139,6 +171,13 @@ abstract final class AppTextStyles {
   );
   static const largeAvatar = TextStyle(
     fontSize: 18,
+    fontWeight: _medium,
+    color: AppColors.onInk,
+  );
+
+  /// The initials in the user's own avatar on SCR-06 Profile.
+  static const profileAvatar = TextStyle(
+    fontSize: 27,
     fontWeight: _medium,
     color: AppColors.onInk,
   );

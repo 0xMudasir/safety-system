@@ -14,8 +14,12 @@ import 'package:safetysystem/core/widgets/app_radio.dart';
 import 'package:safetysystem/core/widgets/app_switch.dart';
 import 'package:safetysystem/core/widgets/app_text_field.dart';
 import 'package:safetysystem/core/widgets/banners.dart';
+import 'package:safetysystem/core/widgets/emphasis_text.dart';
 import 'package:safetysystem/core/widgets/icon_tile.dart';
 import 'package:safetysystem/core/widgets/initials_avatar.dart';
+import 'package:safetysystem/core/widgets/inline_error.dart';
+import 'package:safetysystem/core/widgets/prompt_link.dart';
+import 'package:safetysystem/core/widgets/screen_heading.dart';
 import 'package:safetysystem/core/widgets/status_chip.dart';
 import 'package:safetysystem/dev/gallery_samples.dart';
 
@@ -73,6 +77,10 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
             child: _AvatarsAndTiles(),
           ),
           const _Section(label: GallerySamples.banners, child: _Banners()),
+          const _Section(
+            label: GallerySamples.accountParts,
+            child: _AccountParts(),
+          ),
           _Section(
             label: GallerySamples.dialog,
             child: AppButton(
@@ -452,6 +460,8 @@ class _AvatarsAndTiles extends StatelessWidget {
       InitialsAvatar(name: GallerySamples.contactName, size: AvatarSize.small),
       InitialsAvatar(name: GallerySamples.otherContactName),
       InitialsAvatar(name: GallerySamples.userName, size: AvatarSize.large),
+      InitialsAvatar(name: GallerySamples.userName, size: AvatarSize.profile),
+      InitialsAvatar(name: GallerySamples.noName, size: AvatarSize.profile),
       IconTile(icon: TablerIcons.map_pin, size: IconTileSize.compact),
       IconTile(icon: TablerIcons.shield),
       IconTile(
@@ -459,6 +469,7 @@ class _AvatarsAndTiles extends StatelessWidget {
         size: IconTileSize.large,
         color: AppColors.safe,
       ),
+      IconTile(icon: TablerIcons.mail_check, size: IconTileSize.hero),
     ],
   );
 }
@@ -473,6 +484,33 @@ class _Banners extends StatelessWidget {
       NoteBanner(icon: TablerIcons.alert_circle, message: GallerySamples.note),
       SizedBox(height: AppSpacing.md),
       OfflineBanner(message: GallerySamples.offline),
+    ],
+  );
+}
+
+class _AccountParts extends StatelessWidget {
+  const _AccountParts();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ScreenHeading(GallerySamples.heading),
+      SizedBox(height: AppSpacing.stack),
+      EmphasisText(
+        text: GallerySamples.verificationSent,
+        emphasis: GallerySamples.emailValue,
+        style: AppTextStyles.intro,
+        emphasisStyle: AppTextStyles.introEmphasis,
+      ),
+      SizedBox(height: AppSpacing.stack),
+      InlineError(message: GallerySamples.signInFailed),
+      SizedBox(height: AppSpacing.stack),
+      PromptLink(
+        prompt: GallerySamples.newHere,
+        link: GallerySamples.createAccount,
+        onPressed: _WidgetGalleryScreenState._none,
+      ),
     ],
   );
 }

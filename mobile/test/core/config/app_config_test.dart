@@ -4,8 +4,19 @@ import 'package:safetysystem/core/config/app_config.dart';
 const _secureAddress = 'https://api.example.org/api/v1';
 const _localAddress = 'http://10.0.2.2:3000/api/v1';
 
-AppConfig _parse(String? apiBaseUrl, {bool isRelease = false}) =>
-    AppConfig.parse({ConfigKey.apiBaseUrl: ?apiBaseUrl}, isRelease: isRelease);
+const _buildName = '0.1.0';
+const _buildNumber = '7';
+
+AppConfig _parse(
+  String? apiBaseUrl, {
+  bool isRelease = false,
+  String? buildName = _buildName,
+  String? buildNumber = _buildNumber,
+}) => AppConfig.parse({
+  ConfigKey.apiBaseUrl: ?apiBaseUrl,
+  ConfigKey.buildName: ?buildName,
+  ConfigKey.buildNumber: ?buildNumber,
+}, isRelease: isRelease);
 
 final Matcher _refusesBackendAddress = throwsA(
   isA<ConfigException>().having((error) => error.keys, 'keys', [
@@ -47,6 +58,23 @@ void main() {
         expect(() => _parse(invalid), _refusesBackendAddress);
       });
     }
+
+    test('API-03 reads the app version that the Flutter tool sets from '
+        'pubspec.yaml', () {
+      expect(_parse(_secureAddress).appVersion, '$_buildName+$_buildNumber');
+    });
+
+    test('stops the app when the version or build number is missing', () {
+      expect(
+        () => _parse(_secureAddress, buildName: null, buildNumber: ''),
+        throwsA(
+          isA<ConfigException>().having((error) => error.keys, 'keys', [
+            ConfigKey.buildName,
+            ConfigKey.buildNumber,
+          ]),
+        ),
+      );
+    });
 
     test('names the setting and the file to pass it in', () {
       const error = ConfigException([ConfigKey.apiBaseUrl]);

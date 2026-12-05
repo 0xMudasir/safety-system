@@ -508,6 +508,63 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - 4.4: the `failed_sync_requests` table.
   - 5.2: `cors` 2.8.6.
 
+### D-021 · Scheduled jobs, API documentation and security review (step B12)
+- Date: 2026-12-05 · Step: B12 · Decided by: developer
+- Decision:
+  - **Scheduler (A2.6, `node-cron` 4.6.0):** runs inside the backend, in UTC, behind a `JobScheduler` interface (`src/integrations/scheduler/`).
+    - A run that is still going when the next one is due makes the next one skip.
+    - A failed run is logged at ERROR and the job runs again at its next time; it never stops the server.
+    - The jobs start once the server is listening and are the first thing stopped on SIGTERM.
+  - **Health check (AVL-1):** every 5 minutes (`*/5 * * * *`), reusing `HealthService.checkComponents` (the API-30 checks).
+    - Each run writes one INFO line, `Health check finished`, with every component's status. A component's uptime is the checks with it `up` divided by all checks, as AVL-1 measures it.
+    - A component that is down is now logged at **ERROR** (SED-17), not WARN as D-020 said. API-30 logs it the same way.
+  - **Log retention (SRS 4.4, SED-18):** daily at 03:00 UTC (`0 3 * * *`).
+    - Deletes the security log, admin activity log and `failed_sync_requests` rows older than 90 days.
+    - Writes one INFO line with how many of each it deleted.
+    - It is not an admin action, so it writes no activity log row.
+  - **API documentation (A2.3, MNT-3, `@asteasolutions/zod-to-openapi` 9.1.0, which supports zod 4):**
+    - Each module has a `<name>.openapi.ts` file describing its endpoints: the API ID, method and path, the request (the same zod schemas `validateRequest` uses), the success status and body, and the error statuses from SRS 5.3. `src/api-operations.ts` lists all 35.
+    - Every endpoint documents 400 when it takes input, 401 and 403 when it needs a token, its own errors from 5.3, and 500.
+    - The OpenAPI 3.1 document is built at start-up and served at `GET /api/v1/docs` **in development only**. In test and production the path doesn't exist; like any unknown path behind `requireUser`, it answers 401 without a token.
+  - **Contract check in the tests (MNT-3):** every JSON answer in the API tests is checked against the document. Errors must have the 5.3 body, the status must be documented, and a success body must match its schema with no extra fields. A test whose answer differs fails. Another test checks that the routes the app serves and the documented ones are the same.
+  - **Coverage (MNT-2):** `npm run test:coverage`, which CI now runs, uses `@vitest/coverage-v8` 5.1.2. That is Vitest's own coverage plugin at Vitest's version, so it is treated as part of A2.7. The run fails below 70 % of lines in the services (`src/modules/**/*.service.ts`). At B12: 99 % of service lines, 94 % of the whole backend.
+  - **Security review** (`security-reviewer` agent; no critical or high findings):
+    - Fixed:
+      - **#1 (medium-high).** A user deleted by an admin could re-create their profile with `PUT /me` while their old token was still valid (up to 1 hour).
+        - `PUT /me` now updates an existing profile directly.
+        - Only when there is none does it ask Firebase whether the account still exists. If it doesn't, the answer is 401 `UNAUTHENTICATED` "This account no longer exists.", the signal for the app to clear its local data (CLAUDE.md §4.11).
+        - A first registration works as before, two at once included.
+      - **#5 (low-medium).** Signaling checked a peer's rights only when it joined.
+        - Every offer, answer and ICE candidate now repeats the join check (owner or voice-authorized contact, emergency not ended).
+        - A sender that fails it gets the error (403 or 400) and is taken out of the session. The others are told it left (FR-28, FR-30).
+      - **#8 (low).** `requireAdmin` now also needs a verified email address (401 `UNAUTHENTICATED`), as `requireUser` does.
+    - Left for D1 (production server):
+      - **#2 (medium).** There is no rate limiting: an anonymous flood of PUTs with a bad token writes one security log row and one failed-sync row each.
+        - D1 adds Nginx `limit_req` per IP in front of the API and Socket.IO.
+        - The stored endpoint is already cut to 200 characters, and the retention job now keeps both tables to 90 days.
+      - **#4 (medium).** coturn could relay to internal addresses. The production coturn gets:
+        - `--denied-peer-ip` for the private, loopback and link-local ranges (IPv4 and IPv6);
+        - `--no-multicast-peers`, `--no-cli`, `--user-quota` and `--total-quota`;
+        - the shared secret from an env file, not a command argument.
+      - **#6 (low), many sockets or joins from one account, and #7 (low), guessing invite codes:** both are covered by the same rate limiting. Invite codes have 32⁸ ≈ 1.1 × 10¹² values and never expire (A5.10).
+    - Not changed:
+      - **#3 (medium).** There is no limit on how many records a user can sync, and a user's own lists are not paged. The SRS sets no such limits, so adding them would be a new rule. Left for the team to decide.
+      - **#9 (low).** An admin can suspend or delete their own or another admin's account. Accepted: every such action is logged first, and only the `admin:grant` command makes an admin.
+      - **#10 (info).** Error details go only to the server log, never into answers. Sound as it is.
+    - The reviewer found the SQL, routing, validation, CORS, admin masking, secrets and Docker image sound.
+- Reason:
+  - Jobs inside the backend need no extra container (A2.6).
+  - The document is generated from the same schemas that validate requests, and every test answer is checked against it, so the documentation and the code can't drift apart (MNT-3).
+  - Rate limiting and TURN hardening belong in the production Nginx and coturn settings (D1), not in the application code.
+- SRS impact:
+  - 5.2: `node-cron` 4.6.0, `@asteasolutions/zod-to-openapi` 9.1.0, `@vitest/coverage-v8` 5.1.2.
+  - 5.3 API-03: 401 when the account was deleted.
+  - 5.3 API-27 to API-35: 401 for an admin whose email address is not verified.
+  - AVL-1 and SED-17: uptime from the 5-minute INFO lines; a component down at ERROR.
+  - 4.4 and SED-18: the daily deletion at 03:00 UTC, `failed_sync_requests` included.
+  - 5.3: the OpenAPI document at `/api/v1/docs` (development only).
+  - M5 signaling: signals from a peer who may no longer take part are refused, and the peer is removed from the session.
+
 ---
 
 ## D. SRS sections to complete or correct after development

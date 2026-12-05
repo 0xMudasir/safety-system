@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Generated from lib/core/l10n/arb by `flutter pub get` (l10n.yaml); never edited by hand
+/lib/core/l10n/generated/

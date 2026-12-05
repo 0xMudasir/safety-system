@@ -1,0 +1,7 @@
+{
+  "@@locale": "en",
+  "appTitle": "PINGO",
+  "@appTitle": {
+    "description": "The app's name, shown in the phone's list of open apps. A brand name: the same in every language."
+  }
+}

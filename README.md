@@ -220,6 +220,7 @@ One Flutter app for Android (API 29 to 36) and iOS 15+, shown on the phone as **
 - Every text the user sees comes from `lib/core/l10n/arb` (`app_en.arb` and `app_ur.arb`, with the same messages); widget code holds no text of its own, and a test checks it. `flutter pub get` regenerates the Dart code from these files.
 - The look comes from the team's Figma file: colours, text styles, spacing and sizes are tokens in `lib/core/theme`, and screens are built from the shared widgets in `lib/core/widgets` (buttons, text fields, status chips, header, navigation bar, cards and rows, switch, radio, banners, dialog). Widget code names no colour or font size of its own, and a test checks it. Icons are Tabler icons (`flutter_tabler_icons`); the font is the phone's own.
 - In debug builds, a widget gallery at `/dev/widgets` shows every token and shared widget; it is not in release builds.
+- Accounts (`lib/features/account`) use Firebase Authentication with email and password. The user is at one account stage: signed out, email not verified, profile missing or signed in. The router shows only that stage's screens. The stage is restored from the phone at start-up, so a signed-in user stays signed in without internet. Calls to the backend carry the user's Firebase ID token.
 
 ### Commands (in `mobile/`)
 

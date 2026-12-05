@@ -21,4 +21,9 @@ export class FailedSyncRequestsService implements FailedSyncRecorder {
   count(period: TimePeriod): Promise<number> {
     return this.repository.count(period);
   }
+
+  /** The daily retention job: deletes failures older than `days`, like the logs (D-020). */
+  deleteExpired(days: number): Promise<number> {
+    return this.repository.deleteExpired(days);
+  }
 }

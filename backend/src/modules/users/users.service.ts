@@ -3,6 +3,7 @@ import type { SignedInUser } from '../../core/auth/signed-in-user.ts';
 import { AppError } from '../../core/errors/app-error.ts';
 import { ErrorCode } from '../../core/errors/error-code.ts';
 import { ErrorMessage } from '../../core/errors/error-message.ts';
+import type { SignInAccounts } from '../../integrations/auth/sign-in-accounts.ts';
 import type { SafetyPreferences } from '../system-defaults/system-defaults.model.ts';
 import type { SystemDefaultsService } from '../system-defaults/system-defaults.service.ts';
 import {
@@ -47,10 +48,16 @@ function profileRequired(): AppError {
 export class UsersService implements AccountStanding {
   private readonly repository: UsersRepository;
   private readonly systemDefaults: SystemDefaultsService;
+  private readonly signInAccounts: SignInAccounts;
 
-  constructor(repository: UsersRepository, systemDefaults: SystemDefaultsService) {
+  constructor(
+    repository: UsersRepository,
+    systemDefaults: SystemDefaultsService,
+    signInAccounts: SignInAccounts,
+  ) {
     this.repository = repository;
     this.systemDefaults = systemDefaults;
+    this.signInAccounts = signInAccounts;
   }
 
   /**
@@ -122,9 +129,20 @@ export class UsersService implements AccountStanding {
     };
   }
 
-  /** API-03: registers the user, or updates the profile and current device (FR-53). */
-  saveProfile(user: SignedInUser, input: ProfileInput): Promise<Profile> {
-    return this.repository.saveProfile(user, input);
+  /**
+   * API-03: updates the profile and current device, or registers the user (FR-53). A token
+   * outlives its account by up to an hour, so a user is registered only while their sign-in
+   * account exists: a deleted account (API-29) is never re-created (401).
+   */
+  async saveProfile(user: SignedInUser, input: ProfileInput): Promise<Profile> {
+    const updated = await this.repository.updateProfile(user, input);
+    if (updated !== undefined) {
+      return updated;
+    }
+    if (!(await this.signInAccounts.exists(user.id))) {
+      throw new AppError(ErrorCode.UNAUTHENTICATED, ErrorMessage.ACCOUNT_DELETED);
+    }
+    return this.repository.registerProfile(user, input);
   }
 
   /** API-04: the four values become the user's own (FR-51). */

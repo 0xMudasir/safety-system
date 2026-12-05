@@ -61,16 +61,28 @@ export function registerVoiceSignaling(
       dependencies,
     );
 
-    /** offer, answer, ice-candidate: passed only to a participant of the same session. */
-    const relay = (
+    /**
+     * offer, answer, ice-candidate: passed only to a participant of the same session. The
+     * sender must still be allowed to join: a contact whose SOS voice was turned off, or
+     * anyone once the emergency has ended, is taken out of the session and refused.
+     */
+    const relay = async (
       event: SignalingEvent,
       incidentId: string,
       to: string,
       signal: object,
-    ): object => {
+    ): Promise<object> => {
       const room = roomOf(incidentId);
       if (!socket.rooms.has(room)) {
         throw new AppError(ErrorCode.FORBIDDEN, ErrorMessage.JOIN_VOICE_SESSION_FIRST);
+      }
+      try {
+        await dependencies.voiceService.authorizeJoin(userId, incidentId);
+      } catch (error) {
+        if (error instanceof AppError) {
+          await leave(socket, incidentId);
+        }
+        throw error;
       }
       if (server.sockets.adapter.rooms.get(room)?.has(to) !== true) {
         throw new AppError(ErrorCode.NOT_FOUND, ErrorMessage.PEER_NOT_IN_VOICE_SESSION);

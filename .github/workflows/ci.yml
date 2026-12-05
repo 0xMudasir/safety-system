@@ -94,7 +94,8 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      # Unit and database tests, failing below 70 % line coverage of the services (MNT-2).
+      - run: npm run test:coverage
 
   mobile:
     name: Mobile analyze and tests

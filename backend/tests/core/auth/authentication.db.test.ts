@@ -11,6 +11,7 @@ import { TEST_USER, TestToken } from '../../support/auth/fake-token-verifier.ts'
 import { buildTestApp, type TestApp } from '../../support/build-test-app.ts';
 import { insertUser } from '../../support/database/fixtures.ts';
 import { readSecurityLogs } from '../../support/database/security-log-rows.ts';
+import { RecordingSignInAccounts } from '../../support/recording-sign-in-accounts.ts';
 import { useTestDatabase } from '../../support/database/use-test-database.ts';
 
 const database = useTestDatabase();
@@ -32,6 +33,7 @@ function buildDatabaseTestApp(): TestApp {
     accountStanding: new UsersService(
       new UsersRepository(database),
       new SystemDefaultsService(new SystemDefaultsRepository(database)),
+      new RecordingSignInAccounts(),
     ),
     securityEventRecorder: new SecurityLogsService(new SecurityLogsRepository(database)),
   });

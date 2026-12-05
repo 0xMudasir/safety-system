@@ -55,4 +55,11 @@ export class SecurityLogsRepository {
       occurredAt: row.occurred_at,
     }));
   }
+
+  /** Deletes the entries older than `days` (SRS 4.4 deleteExpired); returns how many. */
+  deleteExpired(days: number): Promise<number> {
+    return this.database.execute(
+      sql`DELETE FROM security_logs WHERE occurred_at < now() - make_interval(days => ${days})`,
+    );
+  }
 }

@@ -590,7 +590,7 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
     - `features/home/presentation`: the Home screen, empty until F10.
     - The theme (F2) and texts (F3) are not there yet, so the app shows no text.
   - **Lint:** `flutter_lints` plus strict casts, inference and raw types, and 27 more rules in `analysis_options.yaml`; package imports only. CI runs `dart format --set-exit-if-changed`, `flutter analyze --fatal-infos` and `flutter test`.
-  - **Firebase later (team):** F1 goes on without Firebase core until the team adds the Firebase app files registered for `com.fyp.safetysystem`. F1 stays in progress until then.
+  - **Firebase later (team):** F1 goes on without Firebase core until the team adds the Firebase app files registered for `com.fyp.safetysystem`. F1 stays in progress until then. *Done in D-026.*
 - Reason:
   - One ID on both platforms keeps the Firebase registration simple.
   - Pinning Flutter in CI means CI checks the same SDK the team builds with.
@@ -740,6 +740,26 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - 5.2: dio 5.11.1, connectivity_plus 7.3.2, uuid 4.6.0.
   - FR-45: an operation the backend refuses is set aside and retried when the connection comes back or the app restarts.
   - FR-42: the cellular service check comes with the SMS fallback (C3).
+
+### D-026 · Firebase core (step F1, completed)
+- Date: 2026-12-05 · Step: F1 · Decided by: team (app files, iOS build deferred), developer (the rest)
+- Decision:
+  - **Package:** firebase_core **5.0.0**, pinned exactly (A1.1).
+  - **Firebase app files:** the team registered `com.fyp.safetysystem` on both platforms in the Firebase project and provides the two files.
+    - `mobile/android/app/google-services.json` and `mobile/ios/Runner/GoogleService-Info.plist` are **git-ignored and never committed**. Each teammate gets them from the team.
+    - CI does not need them: it checks format, lint, generated code and tests, and builds no app.
+  - **Android:** the Google services Gradle plugin **4.6.0** (`com.google.gms.google-services`), declared in `settings.gradle.kts` and applied in `app/build.gradle.kts`. It turns `google-services.json` into the settings Firebase reads; it ships no code in the app. Treated as part of the Firebase setup that A1.1 confirms.
+  - **iOS:** `GoogleService-Info.plist` is referenced in the Runner target's resources (`project.pbxproj`), so Xcode copies it into the app.
+  - **Start-up:** `bootstrap.dart` calls `Firebase.initializeApp()` after reading the build settings and before opening the database. The settings come from the native files, so no Firebase value sits in Dart code or `env/*.json`.
+  - **iOS build deferred (team):** the first iOS build on Codemagic is made at the end of **F10**, as the plan allows.
+  - **Build note:** Gradle warns that some plugins don't yet support Android's built-in Kotlin. It is informational: D-024 keeps `android.builtInKotlin=false`, and the APK builds.
+- Checked: the debug APK builds; on the Android 16 emulator Firebase reports "initialization successful" and the first screen shows in 5.4 s, with no errors.
+- Reason:
+  - The native files are how Firebase expects each app to be configured, and they keep project IDs and API keys out of the code.
+  - Keeping them out of git follows CLAUDE.md §5 (they come from the team).
+- SRS impact:
+  - 5.2: firebase_core 5.0.0 (unchanged from SRS 5.2).
+  - None otherwise; the iOS deferral is a development note (CLAUDE.md §7).
 
 ---
 

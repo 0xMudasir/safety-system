@@ -161,6 +161,8 @@ cd backend && cp .env.example .env        # fill in local values, incl. the Fire
 npm install && npm run migrate && npm run dev   # http://localhost:3000/api/v1/health
 
 # mobile (after step F1)
+# first put the team's Firebase app files in place (never commit them):
+#   mobile/android/app/google-services.json and mobile/ios/Runner/GoogleService-Info.plist
 cd mobile && cp env/dev.example.json env/dev.json   # 10.0.2.2 is this computer, seen from the emulator
 flutter pub get
 flutter run --dart-define-from-file=env/dev.json
@@ -209,7 +211,7 @@ One Flutter app for Android (API 29 to 36) and iOS 15+, shown on the phone as **
 
 ### How the code is organized
 
-- `lib/main.dart` → `bootstrap.dart` (reads the build settings, then starts the app) → `app.dart` (the app and its navigation).
+- `lib/main.dart` → `bootstrap.dart` (reads the build settings, starts Firebase from the team's app files, opens the local database and the offline queue, then starts the app) → `app.dart` (the app and its navigation).
 - `lib/core/`: code shared by every feature: `config` (build settings, checked at start-up), `database` (the encrypted local database), `domain` (the shared enumerations), `network` (the backend API client), `platform` (phone services such as connectivity), `sync` (the offline queue), `di` (Riverpod providers), `routing` (go_router; every route is an `AppRoute`), and more as the steps add them.
 - The local database is drift on SQLCipher: the file is encrypted with a random key made on the first run and kept in the Android Keystore or iOS Keychain. Its tables are in `lib/core/database/tables`; after changing one, run `dart run build_runner build` and commit the regenerated `app_database.g.dart` (CI checks it is up to date).
 - `lib/features/<name>/`: one folder per feature, split into `data`, `domain` and `presentation`.

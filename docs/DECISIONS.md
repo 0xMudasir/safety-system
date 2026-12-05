@@ -599,6 +599,32 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - The app name shown on the phone is PINGO.
   - 5.2: Flutter 3.41.9, `flutter_riverpod` 3.3.2, `go_router` 17.5.0.
 
+### D-023 · Localization scaffold (step F3)
+- Date: 2026-12-05 · Step: F3 · Decided by: developer
+- Decision:
+  - **Where the texts live:** every text the user sees is a message in `lib/core/l10n/arb`. `app_en.arb` is the template and `app_ur.arb` is Urdu.
+    - Libraries (A3.12): `flutter_localizations` from the Flutter SDK, and `intl` 0.20.2, the version `flutter_localizations` needs.
+    - `flutter pub get` generates `AppLocalizations` into `lib/core/l10n/generated/`. That folder is git-ignored and never edited by hand.
+    - Every message needs a description (`required-resource-attributes`), for whoever translates it.
+    - Screens use `context.l10n.<message>`.
+  - **Both files always have the same messages.** A test fails when the Urdu file lacks one. Until P3 finishes the translations, an Urdu entry may hold a draft.
+  - **No text in widget code.** A test reads `lib/app.dart`, every `presentation/` folder and `lib/core/widgets/`, and fails on any string literal there; comments and imports don't count.
+    - A text that includes values uses ARB placeholders, never string interpolation, because word order differs in Urdu.
+    - The test also checks itself on a sample, so it can't pass by finding nothing.
+  - **Which language:** `AppLanguage` holds `en` and `ur`, the codes the backend stores (API-03).
+    - Until the user chooses on SCR-30 (P2), the app follows the phone's language when it is English or Urdu, and uses English otherwise.
+    - `LanguageController.choose` switches every screen at once.
+    - Keeping the choice, and sending it to the backend, come with SCR-30 in P2.
+  - **Right to left:** Urdu lays out every screen right to left, through Flutter's own Urdu localizations.
+  - **App title:** `appTitle` is "PINGO" in both languages, because it is a brand name.
+  - **iOS:** `CFBundleLocalizations` lists `en` and `ur`, so iOS offers Urdu to the app.
+  - **Left for F2:** the Urdu font. Phones show Urdu in their default Arabic-script font (Naskh style). A Nastaliq font, if the Figma uses one, comes with the typography in F2.
+- Reason:
+  - Generating the texts from ARB files is Flutter's standard way (A3.12).
+  - Checking both files and the widget code with tests keeps UI-6 true as screens are added, without a custom lint plugin, which would be a new dependency.
+  - Following the phone's language is what a new user expects before they choose one.
+- SRS impact: UI-6: until the user chooses a language, the app follows the phone's language (English or Urdu), and uses English otherwise.
+
 ---
 
 ## D. SRS sections to complete or correct after development

@@ -213,6 +213,7 @@ One Flutter app for Android (API 29 to 36) and iOS 15+, shown on the phone as **
 - `lib/core/`: code shared by every feature: `config` (build settings, checked at start-up), `di` (Riverpod providers), `routing` (go_router; every route is an `AppRoute`), and more as the steps add them.
 - `lib/features/<name>/`: one folder per feature, split into `data`, `domain` and `presentation`.
 - Build settings come from `env/<name>.json` through `--dart-define-from-file`; copy `env/dev.example.json` to start.
+- Every text the user sees comes from `lib/core/l10n/arb` (`app_en.arb` and `app_ur.arb`, with the same messages); widget code holds no text of its own, and a test checks it. `flutter pub get` regenerates the Dart code from these files.
 
 ### Commands (in `mobile/`)
 

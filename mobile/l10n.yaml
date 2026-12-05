@@ -1,0 +1,10 @@
+# Generates AppLocalizations from the ARB files (UI-6, DECISIONS A3.12, D-023).
+# Every text the user sees is a message in lib/core/l10n/arb: English (the template) and Urdu.
+arb-dir: lib/core/l10n/arb
+template-arb-file: app_en.arb
+output-dir: lib/core/l10n/generated
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false
+# Every message carries a description, for whoever translates it.
+required-resource-attributes: true

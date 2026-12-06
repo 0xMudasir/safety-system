@@ -336,7 +336,7 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - **Push format** (input for F8 and C2):
     - Pushes are FCM **data messages**: `event` (`user_safe`) plus data (`incidentId`, `ownerName`). The app shows the notification itself, in the receiver's language (A3.10, §4 item 16); the server sends no notification text.
     - Android: high priority. iOS: a background push (`apns-push-type: background`, priority 5), which iOS delivers when the system allows; to revisit at D4 when iOS push is set up.
-    - **FCM targeting:** firebase-admin 14.5 marks token-addressed messages as deprecated in favour of Firebase Installation IDs. They still work, and API-03 stores the app's FCM registration token (`fcmToken`), so the server sends to that token; F8 confirms what the app sends.
+    - **FCM targeting:** firebase-admin 14.5 marks token-addressed messages as deprecated in favour of Firebase Installation IDs. They still work, and API-03 stores the app's FCM registration token (`fcmToken`), so the server sends to that token; F8 confirms what the app sends. *(F8: the app sends its Firebase installation ID and the server sends with `fid:`, D-030.)*
   - **`PUT /incidents/{id}/evidence/{evidenceId}` (API-13).** Evidence never changes; a resend returns the stored evidence.
     - A **location** has `locationAvailable`, and `latitude`, `longitude` and `accuracyMeters` (≥ 0) are all set when it is true and all null when it is false (FR-36: location unavailable).
     - A **text detail** is 1–2000 characters, stored trimmed. Only `location` and `text_detail` exist; photos are refused (FR-38, B-2 still open).
@@ -907,6 +907,65 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - 5.2: permission_handler 13.0.2.
   - D-section: SCR-07 per platform (iPhone four items, Android 10 six); onboarding repeated on a new phone.
   - D-section: Android words the switch the SRS calls "Pause app activity if unused" differently by version ("Manage app if unused" on Android 16, seen on the emulator); the app keeps the SRS name, and the SRS could say "or the phone's equivalent".
+
+### D-030 · Push notifications (step F8)
+- Date: 2026-12-06 · Step: F8 · Decided by: developer; the team chose to build and check on the emulator now and on two real phones later
+- Decision:
+  - **Packages:** firebase_messaging **17.0.0** (A1.1) and flutter_local_notifications **23.0.4** (A3.10), pinned exactly. flutter_local_notifications needs Android core-library desugaring, so the Android build adds `desugar_jdk_libs` **2.1.4**, as the plugin's setup guide requires. It is a build library, not a Dart dependency.
+  - **The push ID is the Firebase installation ID (FID):**
+    - firebase_messaging 17 deprecates `getToken` and `onTokenRefresh` in favour of `register()` and `onRegistered`, which gives the FID. firebase-admin 14.5 deprecates token messages in favour of `fid:`.
+    - The app sends the FID in API-03's `fcmToken` field. The field name and the API contract are unchanged. The backend sends with `fid:`. This settles the D-016 note on FCM targeting.
+    - Firebase refuses `register()` unless the app turns it on: `firebase_messaging_installation_id_enabled` in the Android manifest, and `FirebaseMessagingInstallationIdEnabled` in the iOS `Info.plist`. The emulator check found this, and a test now guards both.
+    - With Google Play services older than 26.12, Firebase registers through its older path and still gives the FID. The emulator (26.05) took that path and received pushes sent to the FID. Phones with 26.12 or newer take the new path, which the real-phone check covers.
+  - **When the phone registers (SI-2):**
+    - at start-up when a user is signed in;
+    - at each sign-in;
+    - each time Firebase gives a new ID while the user is signed in.
+    - Each ID goes through the queue (FR-44) as `PUT /me`, with the profile kept on the phone and the phone's details. There is one operation per user (`profile:<uid>`), so a newer one replaces one still waiting.
+    - The profile screen (SCR-06) sends no ID; the registration that follows sends it.
+    - Signing out unregisters the phone, so a phone that no one is signed in on gets no alerts.
+  - **One phone, one user (backend):**
+    - When a user registers or updates with a push ID saved for another user, it is cleared from that user in the same SQL statement. After a second person signs in on a phone, alerts for the first no longer reach it.
+    - A deleted account takes nothing. Sending the same ID again keeps it (BR-13).
+  - **Showing pushes (FR-22, CI-4):**
+    - Pushes are data messages (D-016), so the app shows each notification itself, in all three states. On screen it uses `onMessage`. In the background and when closed it uses the background handler, which builds what it needs without the app's screens.
+    - Texts are in the phone's language (UI-6); following the language chosen in the app comes in P2.
+    - There is one Android channel, "Emergency alerts", at the highest importance. Its icon is a white shield (Tabler shield-check, MIT) in `res/drawable`, kept in release builds by `res/raw/keep.xml`.
+    - There is one notification per emergency: its ID comes from the incident ID (FNV-1a, 31 bits), so "is safe" replaces "needs help". A push the app doesn't understand is logged and not shown.
+  - **Left for later steps:**
+    - Tapping a notification opens the app. Opening the contact's emergency screen (SCR-20) comes with that screen in C2 (`TODO(C2)`).
+    - The R8 rules for release builds come at D4 (`TODO(D4)`).
+    - iOS has the `UNUserNotificationCenter` delegate, the `remote-notification` background mode and the FID setting. iOS pushes still need the APNs key (D4).
+  - **Texts:** 6 new messages in both ARB files. The Urdu wording is reviewed in P3.
+  - **Backend tidy-up:** removed a stray doc comment above `updateProfile` and merged its useful line into that method's comment.
+- Checked:
+  - Tests and analysis:
+    - 308 mobile tests pass, and `flutter analyze` reports no issues.
+    - 668 backend tests pass; lint is clean.
+    - Mutations:
+      - Mobile: 12 of 12 caught, plus the manifest flag.
+      - Backend: 3 of 5 caught. The other 2 are equivalent: PostgreSQL runs a data-changing `WITH` step that nothing reads after the main statement, so the user's own row is already updated. The `id <>` guard stays, because the PostgreSQL documentation doesn't promise that order.
+  - On the Android 16 emulator (Google Play services 26.05), with two test accounts, deleted afterwards from Firebase and the database. The contact signed in on the emulator. The other account was driven through the backend API: invite, accept, incident, API-18 alerts, end.
+    - The backend stored the phone's installation ID at sign-in. After it was cleared in the database, the app stored it again at the next start.
+    - Each alert answered `successful` and showed "Test Owner needs help" on the emulator:
+      - on screen;
+      - in the background (after Home);
+      - after the app's process was killed; the background handler started its own engine.
+    - Ending the third emergency replaced its notification with "Test Owner is safe". Each emergency had its own notification, and the IDs matched an independent FNV-1a calculation.
+  - **Not yet checked:**
+    - The step's done condition: a real Android phone in all three states (the team chose to check later).
+    - Unregistering on sign-out on a phone. It is unit-tested, but there is no sign-out button after Home until P2.
+    - The new FID path on Google Play services 26.12+.
+- Reason:
+  - Following the libraries' current API on both ends avoids building on deprecated calls, and the API contract stays as it is.
+  - Registering at start-up and sign-in, through the queue, keeps the backend pointing at the right phone even after an offline sign-in, and re-sending is harmless (BR-13).
+  - Moving the ID to the latest user stops alerts meant for one person from reaching another person's phone.
+  - One notification per emergency keeps the contact's list short and always shows the latest state.
+- SRS impact:
+  - 5.2: firebase_messaging 17.0.0 (as in SRS 5.2) and flutter_local_notifications 23.0.4 (add).
+  - SI-2: "registers its device token after sign-in" becomes "registers the phone's Firebase installation ID at sign-in and at each start".
+  - 5.3 API-03: `fcmToken` holds the Firebase installation ID (name unchanged).
+  - D-section: a push ID belongs to the last user who signed in on that phone; one notification per emergency, replaced when the person is safe.
 
 ---
 

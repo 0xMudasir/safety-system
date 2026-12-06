@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/database/app_database.dart';
@@ -83,7 +84,7 @@ void main() {
     );
 
     test(
-      'API-02 a later answer replaces the account and keeps the consent',
+      'API-02 a later answer replaces the account and keeps the backup choice',
       () async {
         await store.save(
           _profile,
@@ -124,9 +125,36 @@ void main() {
         expect(user.lastActiveAt, testTime.add(const Duration(days: 1)));
         final consent = await database.select(database.consents).getSingle();
         expect(consent.userId, 'uid-1');
-        expect(consent.onboardingConfirmedAt, testTime);
         expect(consent.profileBackupEnabled, isTrue);
       },
     );
+
+    test('FR-50 D-029 signing in on a new phone leaves onboarding to do there, '
+        'and on this phone keeps it done', () async {
+      final confirmedElsewhere = AccountSnapshot(
+        profile: _profile,
+        preferences: testPreferences,
+        consent: AccountConsent(
+          onboardingConfirmedAt: testTime,
+          profileBackupEnabled: false,
+        ),
+      );
+
+      await store.save(_profile, confirmedElsewhere);
+      final onNewPhone = await database.select(database.consents).getSingle();
+      expect(onNewPhone.onboardingConfirmedAt, isNull);
+
+      final confirmedHere = testTime.add(const Duration(hours: 1));
+      await database
+          .update(database.consents)
+          .write(
+            ConsentsCompanion(onboardingConfirmedAt: Value(confirmedHere)),
+          );
+      await store.save(_profile, confirmedElsewhere);
+      final signedInAgain = await database
+          .select(database.consents)
+          .getSingle();
+      expect(signedInAgain.onboardingConfirmedAt, confirmedHere);
+    });
   });
 }

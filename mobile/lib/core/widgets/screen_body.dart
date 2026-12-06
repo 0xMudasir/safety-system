@@ -9,6 +9,7 @@ class ScreenBody extends StatelessWidget {
   const ScreenBody({
     required this.content,
     required this.actions,
+    this.contentTopPadding = AppSpacing.screen,
     this.actionsBottomPadding = AppSpacing.screen,
     super.key,
   });
@@ -18,6 +19,10 @@ class ScreenBody extends StatelessWidget {
 
   /// The buttons, from the top, kept at the bottom of the screen.
   final List<Widget> actions;
+
+  /// Above the content. A screen that starts with its explanation, such as
+  /// SCR-07 Before you start, starts closer to the header.
+  final double contentTopPadding;
 
   /// Under the last action. A `PromptLink` already has room under its text,
   /// so a screen ending with one needs less.
@@ -29,10 +34,10 @@ class ScreenBody extends StatelessWidget {
     child: CustomScrollView(
       slivers: [
         SliverPadding(
-          padding: const EdgeInsetsDirectional.only(
+          padding: EdgeInsetsDirectional.only(
             start: AppSpacing.screen,
             end: AppSpacing.screen,
-            top: AppSpacing.screen,
+            top: contentTopPadding,
           ),
           sliver: SliverList.list(children: content),
         ),

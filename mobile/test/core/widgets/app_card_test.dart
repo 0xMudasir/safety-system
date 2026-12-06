@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/theme/app_colors.dart';
+import 'package:safetysystem/core/theme/app_dimensions.dart';
 import 'package:safetysystem/core/widgets/app_card.dart';
 import 'package:safetysystem/core/widgets/app_radio.dart';
 import 'package:safetysystem/core/widgets/app_switch.dart';
@@ -39,6 +40,26 @@ void main() {
       expect(
         (card.shape! as RoundedRectangleBorder).side.color,
         AppColors.border,
+      );
+    });
+
+    testWidgets('UI-1 a card can have the smaller corners of SCR-07', (
+      tester,
+    ) async {
+      await pumpThemed(
+        tester,
+        const AppCard(radius: AppRadii.accessCard, child: Text('Contacts')),
+      );
+
+      final card = tester.widget<Material>(
+        find.descendant(
+          of: find.byType(AppCard),
+          matching: find.byType(Material),
+        ),
+      );
+      expect(
+        (card.shape! as RoundedRectangleBorder).borderRadius,
+        const BorderRadius.all(Radius.circular(AppRadii.accessCard)),
       );
     });
 

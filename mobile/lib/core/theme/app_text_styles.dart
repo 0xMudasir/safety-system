@@ -74,6 +74,27 @@ abstract final class AppTextStyles {
     color: AppColors.textSecondary,
   );
 
+  /// The title and the line under it in a card of SCR-07 Before you start.
+  static const compactRowTitle = TextStyle(
+    fontSize: 14,
+    fontWeight: _medium,
+    height: 18.2 / 14,
+    color: AppColors.ink,
+  );
+  static const compactRowSubtitle = TextStyle(
+    fontSize: 12,
+    fontWeight: _regular,
+    height: 16.2 / 12,
+    color: AppColors.textSecondary,
+  );
+
+  /// How far the user has got, such as "5 of 7 done".
+  static const progress = TextStyle(
+    fontSize: 13,
+    fontWeight: _regular,
+    color: AppColors.textSecondary,
+  );
+
   /// A value at the end of a row, such as "30 sec".
   static const rowValue = TextStyle(
     fontSize: 15,

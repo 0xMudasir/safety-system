@@ -11,6 +11,7 @@ import 'package:safetysystem/features/account/presentation/sign_up_screen.dart';
 import 'package:safetysystem/features/account/presentation/verify_email_screen.dart';
 import 'package:safetysystem/features/account/presentation/welcome_screen.dart';
 import 'package:safetysystem/features/home/presentation/home_screen.dart';
+import 'package:safetysystem/features/onboarding/presentation/before_you_start_screen.dart';
 
 import '../../../support/account_app.dart';
 import '../../../support/account_harness.dart';
@@ -31,8 +32,10 @@ void main() {
   tearDown(() => harness.close());
 
   group('Account screens SCR-01 to SCR-06 (FR-53, UC-01)', () {
-    testWidgets('UC-01 1a a new user signs up, verifies the email, saves the '
-        'profile and reaches Home (API-03)', (tester) async {
+    testWidgets('UC-01 1a 5a a new user signs up, verifies the email, saves '
+        'the profile, goes through onboarding and reaches Home (API-03)', (
+      tester,
+    ) async {
       _usePhoneScreen(tester);
       final app = AccountApp(tester, harness);
       final l10n = app.l10n;
@@ -62,6 +65,8 @@ void main() {
       await app.enter(l10n.phoneNumberLabel, '+92 300 1234567');
       await app.tapButton(l10n.saveAndContinue);
 
+      expect(find.byType(BeforeYouStartScreen), findsOneWidget);
+      await app.tapButton(l10n.continueLabel);
       expect(find.byType(HomeScreen), findsOneWidget);
       final saved = harness.backend.saved.single;
       expect(saved.details.name, 'Ayesha Khan');
@@ -74,14 +79,14 @@ void main() {
       );
     });
 
-    testWidgets('FR-53 a returning user signs in and reaches Home', (
-      tester,
-    ) async {
+    testWidgets('FR-53 a returning user signs in on their phone and reaches '
+        'Home', (tester) async {
       final user = harness.auth.addAccount(
         email: testEmail,
         password: testPassword,
       );
       harness.backend.addProfile(user);
+      await harness.confirmOnboardingHere(user.id);
       final app = AccountApp(tester, harness);
       final l10n = app.l10n;
       await app.start();
@@ -102,6 +107,7 @@ void main() {
         password: testPassword,
       );
       harness.backend.addProfile(user);
+      await harness.confirmOnboardingHere(user.id);
       await harness.service.signIn(email: testEmail, password: testPassword);
       harness.backend.failure = AccountFailure.noConnection;
       final app = AccountApp(tester, harness);
@@ -335,9 +341,9 @@ void main() {
     });
   });
 
-  group('Account screens accessibility (UI-3, UI-6, UI-7)', () {
-    testWidgets('UI-7 every account screen meets the tap target, label and '
-        'contrast guidelines', (tester) async {
+  group('Account and onboarding screens accessibility (UI-3, UI-6, UI-7)', () {
+    testWidgets('UI-7 every screen from SCR-01 to SCR-08 meets the tap target, '
+        'label and contrast guidelines', (tester) async {
       _usePhoneScreen(tester);
       final semantics = tester.ensureSemantics();
       final app = AccountApp(tester, harness);
@@ -353,8 +359,8 @@ void main() {
     });
 
     testWidgets(
-      'UI-3 UI-7 every account screen fits a small phone at twice the '
-      'text size',
+      'UI-3 UI-7 every screen from SCR-01 to SCR-08 fits a small phone at '
+      'twice the text size',
       (tester) async {
         tester.view
           ..physicalSize = const Size(720, 1280)
@@ -370,9 +376,8 @@ void main() {
       },
     );
 
-    testWidgets('UI-6 every account screen works in Urdu, right to left', (
-      tester,
-    ) async {
+    testWidgets('UI-6 every screen from SCR-01 to SCR-08 works in Urdu, right '
+        'to left', (tester) async {
       _usePhoneScreen(tester);
       final app = AccountApp(tester, harness, language: AppLanguage.urdu);
       var screens = 0;
@@ -384,7 +389,7 @@ void main() {
         screens++;
       });
 
-      expect(screens, 6);
+      expect(screens, 8);
     });
   });
 }

@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:safetysystem/core/config/app_config.dart';
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/ids/id_generator.dart';
 import 'package:safetysystem/core/logging/app_logger.dart';
+import 'package:safetysystem/core/platform/app_foreground.dart';
 import 'package:safetysystem/core/platform/device_details.dart';
+import 'package:safetysystem/core/platform/phone_access.dart';
+import 'package:safetysystem/core/platform/plugin_phone_access.dart';
 import 'package:safetysystem/core/time/clock.dart';
 
 /// The build settings. The app's start-up (bootstrap.dart) overrides this with
@@ -40,3 +44,15 @@ final deviceDetailsProvider = Provider<DeviceDetails>(
     appVersion: ref.watch(appConfigProvider).appVersion,
   ),
 );
+
+/// The phone's permissions and settings the app needs (FR-50, SEC-5).
+final phoneAccessProvider = Provider<PhoneAccess>(
+  (ref) => PluginPhoneAccess(platform: defaultTargetPlatform),
+);
+
+/// Tells when the user comes back to the app (FR-55).
+final appForegroundProvider = Provider<AppForeground>((ref) {
+  final foreground = LifecycleAppForeground();
+  ref.onDispose(foreground.dispose);
+  return foreground;
+});

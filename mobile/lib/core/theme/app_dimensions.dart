@@ -44,6 +44,9 @@ abstract final class AppRadii {
   static const dialogIconTile = 24.0;
   static const dialog = 26.0;
 
+  /// The permission and setting cards of SCR-07 Before you start.
+  static const accessCard = 16.0;
+
   /// The logo on SCR-01 Welcome.
   static const brandLogo = 28.0;
 }
@@ -61,6 +64,13 @@ abstract final class AppSizes {
   static const fieldHeight = 52.0;
   static const chipHeight = 26.0;
   static const offlineStripHeight = 36.0;
+
+  /// A permission or setting card of SCR-07 Before you start; one with a
+  /// longer text grows.
+  static const accessCardHeight = 54.0;
+
+  /// The round mark at the end of an item: done or off.
+  static const statusMark = 26.0;
 
   static const switchWidth = 46.0;
   static const switchHeight = 26.0;
@@ -98,6 +108,10 @@ abstract final class AppSizes {
   static const rowIcon = 20.0;
   static const noteIcon = 18.0;
   static const chipIcon = 14.0;
+
+  /// The check in a done mark, and the cross in an off mark.
+  static const doneMarkIcon = 16.0;
+  static const offMarkIcon = 14.0;
 }
 
 abstract final class AppMotion {

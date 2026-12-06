@@ -47,6 +47,8 @@ final class AccountStore implements LocalAccount {
                 lastActiveAt: _clock.now(),
               ),
             );
+        // Only the backup choice: onboarding is confirmed on each phone, so a
+        // new phone goes through it again (FR-50, D-029).
         final consent = account.consent;
         if (consent != null) {
           await _database
@@ -54,7 +56,6 @@ final class AccountStore implements LocalAccount {
               .insertOnConflictUpdate(
                 ConsentsCompanion.insert(
                   userId: profile.id,
-                  onboardingConfirmedAt: Value(consent.onboardingConfirmedAt),
                   profileBackupEnabled: Value(consent.profileBackupEnabled),
                 ),
               );

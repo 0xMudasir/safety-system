@@ -21,6 +21,7 @@ import 'package:safetysystem/core/widgets/inline_error.dart';
 import 'package:safetysystem/core/widgets/prompt_link.dart';
 import 'package:safetysystem/core/widgets/screen_heading.dart';
 import 'package:safetysystem/core/widgets/status_chip.dart';
+import 'package:safetysystem/core/widgets/status_mark.dart';
 import 'package:safetysystem/dev/gallery_samples.dart';
 
 /// Every design token and shared widget on one screen, to compare with the
@@ -470,6 +471,8 @@ class _AvatarsAndTiles extends StatelessWidget {
         color: AppColors.safe,
       ),
       IconTile(icon: TablerIcons.mail_check, size: IconTileSize.hero),
+      StatusMark(done: true, label: GallerySamples.done),
+      StatusMark(done: false, label: GallerySamples.off),
     ],
   );
 }

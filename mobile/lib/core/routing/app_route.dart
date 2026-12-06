@@ -1,29 +1,34 @@
-import 'package:safetysystem/features/account/domain/account_stage.dart';
+import 'package:safetysystem/core/routing/app_stage.dart';
 
-/// Every screen's route, and the account stage at which the user can reach it
-/// (UC-01). Screens are added step by step, following the SRS 4.5 navigation
+/// Every screen's route, and the stage at which the user can reach it (UC-01). Screens are added step by step, following the SRS 4.5 navigation
 /// flow.
 enum AppRoute {
   /// SCR-09 Home.
-  home('/', AccountStage.signedIn),
+  home('/', AppStage.ready),
 
   /// SCR-01 Welcome.
-  welcome('/welcome', AccountStage.signedOut),
+  welcome('/welcome', AppStage.signedOut),
 
   /// SCR-02 Sign up.
-  signUp('/sign-up', AccountStage.signedOut),
+  signUp('/sign-up', AppStage.signedOut),
 
   /// SCR-03 Verify your email.
-  verifyEmail('/verify-email', AccountStage.emailNotVerified),
+  verifyEmail('/verify-email', AppStage.emailNotVerified),
 
   /// SCR-04 Sign in.
-  signIn('/sign-in', AccountStage.signedOut),
+  signIn('/sign-in', AppStage.signedOut),
 
   /// SCR-05 Reset password.
-  resetPassword('/reset-password', AccountStage.signedOut),
+  resetPassword('/reset-password', AppStage.signedOut),
 
   /// SCR-06 Profile, after the first sign-in. Settings opens it too (P2).
-  profile('/profile', AccountStage.profileMissing),
+  profile('/profile', AppStage.profileMissing),
+
+  /// SCR-07 Before you start: the mandatory onboarding (FR-50).
+  beforeYouStart('/before-you-start', AppStage.onboarding),
+
+  /// SCR-08 App blocked (FR-55).
+  appBlocked('/app-blocked', AppStage.blocked),
 
   /// The widget gallery, in debug builds only (F2, DECISIONS D-027), at any
   /// stage.
@@ -34,7 +39,7 @@ enum AppRoute {
   final String path;
 
   /// The only stage at which the screen can be reached; null for any stage.
-  final AccountStage? stage;
+  final AppStage? stage;
 
   /// The route at [path], or null when there is none.
   static AppRoute? at(String path) {
@@ -46,22 +51,25 @@ enum AppRoute {
     return null;
   }
 
-  /// Where the user lands at [stage].
-  static AppRoute startOf(AccountStage stage) => switch (stage) {
-    AccountStage.signedOut => welcome,
-    AccountStage.emailNotVerified => verifyEmail,
-    AccountStage.profileMissing => profile,
-    // TODO(F7): mandatory onboarding comes first after the first sign-in.
-    AccountStage.signedIn => home,
+  /// Where the user lands at [stage]; null while the phone is being checked,
+  /// so the user stays where they are.
+  static AppRoute? startOf(AppStage stage) => switch (stage) {
+    AppStage.signedOut => welcome,
+    AppStage.emailNotVerified => verifyEmail,
+    AppStage.profileMissing => profile,
+    AppStage.checking => null,
+    AppStage.onboarding => beforeYouStart,
+    AppStage.blocked => appBlocked,
+    AppStage.ready => home,
   };
 }
 
 /// Where to go instead of [path] at [stage], or null to stay: a screen of
-/// another stage is never shown (FR-53, SEC-1).
-String? redirectFor(AccountStage stage, String path) {
+/// another stage is never shown (FR-53, FR-55, SEC-1).
+String? redirectFor(AppStage stage, String path) {
   final route = AppRoute.at(path);
   if (route == null || route.stage == null || route.stage == stage) {
     return null;
   }
-  return AppRoute.startOf(stage).path;
+  return AppRoute.startOf(stage)?.path;
 }

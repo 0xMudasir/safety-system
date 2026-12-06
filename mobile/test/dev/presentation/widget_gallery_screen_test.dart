@@ -21,6 +21,7 @@ import 'package:safetysystem/core/widgets/inline_error.dart';
 import 'package:safetysystem/core/widgets/prompt_link.dart';
 import 'package:safetysystem/core/widgets/screen_heading.dart';
 import 'package:safetysystem/core/widgets/status_chip.dart';
+import 'package:safetysystem/core/widgets/status_mark.dart';
 import 'package:safetysystem/dev/gallery_samples.dart';
 import 'package:safetysystem/dev/presentation/widget_gallery_screen.dart';
 
@@ -69,6 +70,7 @@ void main() {
         AppRadio,
         InitialsAvatar,
         IconTile,
+        StatusMark,
         NoteBanner,
         OfflineBanner,
         ScreenHeading,

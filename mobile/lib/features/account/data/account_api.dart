@@ -25,20 +25,13 @@ final class AccountApi implements AccountBackend {
     return accountSnapshotOf(answer);
   });
 
+  /// The phone registers for pushes once the user is signed in, and then
+  /// sends its push ID with the profile (D-030), so here it has none yet.
+  // TODO(P2): a profile edited on SCR-26 keeps the phone's push ID.
   @override
   Future<void> saveProfile(ProfileDetails details, DeviceDetails device) =>
       _attempt(
-        () => _client.send(
-          ApiRequest.put(ApiPath.me, {
-            _Field.name: details.name,
-            _Field.phoneNumber: details.phoneNumber,
-            _Field.language: details.language.code,
-            // TODO(F8): send the phone's FCM token once push is set up.
-            _Field.fcmToken: null,
-            _Field.platform: device.platform.name,
-            _Field.appVersion: device.appVersion,
-          }),
-        ),
+        () => _client.send(profileRequest(details, device, pushId: null)),
       );
 
   Future<T> _attempt<T>(Future<T> Function() request) async {
@@ -59,6 +52,21 @@ final class AccountApi implements AccountBackend {
     }
   }
 }
+
+/// API-03 `PUT /me`: the profile, and this phone as the user's current
+/// device, reached through [pushId] (SI-2, D-030).
+ApiRequest profileRequest(
+  ProfileDetails details,
+  DeviceDetails device, {
+  required String? pushId,
+}) => ApiRequest.put(ApiPath.me, {
+  _Field.name: details.name,
+  _Field.phoneNumber: details.phoneNumber,
+  _Field.language: details.language.code,
+  _Field.fcmToken: pushId,
+  _Field.platform: device.platform.name,
+  _Field.appVersion: device.appVersion,
+});
 
 /// Reads the API-02 answer. Throws a [FormatException] for anything else.
 AccountSnapshot accountSnapshotOf(Object? json) {

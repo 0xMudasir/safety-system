@@ -99,5 +99,11 @@
   "appBlockedPermissionDetail": "فون کی سیٹنگز میں بند کی گئی",
   "appBlockedSettingDetail": "فون کی سیٹنگز میں آن کی گئی",
   "openPhoneSettings": "فون کی سیٹنگز کھولیں",
-  "twoSentences": "{first} {second}"
+  "twoSentences": "{first} {second}",
+  "pushChannelName": "ہنگامی الرٹس",
+  "pushChannelDescription": "جب کوئی جس نے آپ کو قابلِ اعتماد رابطہ چنا ہو مدد مانگے، اور جب وہ دوبارہ محفوظ ہو۔",
+  "pushEmergencyTitle": "{name} کو مدد کی ضرورت ہے",
+  "pushEmergencyBody": "انہوں نے ایمرجنسی شروع کی ہے اور اپنا مقام آپ کے ساتھ شیئر کر رہے ہیں۔",
+  "pushSafeTitle": "{name} محفوظ ہیں",
+  "pushSafeBody": "انہوں نے اپنی ایمرجنسی ختم کر دی ہے۔"
 }

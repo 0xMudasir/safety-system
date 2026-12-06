@@ -275,6 +275,82 @@ describe('API-03 PUT /me', () => {
     expect(response.body).toMatchObject({ appVersion: '1.1.0' });
   });
 
+  describe('when another user signed in on the same phone before (SI-2, D-030)', () => {
+    async function storedTokens(): Promise<Record<string, string | null>> {
+      const rows = await database.many(
+        sql`SELECT id, fcm_token FROM users`,
+        z.object({ id: z.string(), fcm_token: z.string().nullable() }),
+      );
+      return Object.fromEntries(rows.map((row) => [row.id, row.fcm_token]));
+    }
+
+    it('SI-2 API-03 the push token moves to the user who registers with it', async () => {
+      const { app } = buildUsersTestApp();
+      const earlier = await insertUser(database, { fcm_token: VALID_PROFILE.fcmToken });
+
+      await registerProfile(app);
+
+      expect(await storedTokens()).toEqual({
+        [earlier.id]: null,
+        [TEST_USER.userId]: VALID_PROFILE.fcmToken,
+      });
+    });
+
+    it('SI-2 API-03 the push token moves to the user who updates their device with it', async () => {
+      const { app } = buildUsersTestApp();
+      await request(app)
+        .put(ME)
+        .set('Authorization', AUTHORIZATION)
+        .send({ ...VALID_PROFILE, fcmToken: 'token-of-another-phone' });
+      const earlier = await insertUser(database, { fcm_token: VALID_PROFILE.fcmToken });
+
+      await registerProfile(app);
+
+      expect(await storedTokens()).toEqual({
+        [earlier.id]: null,
+        [TEST_USER.userId]: VALID_PROFILE.fcmToken,
+      });
+    });
+
+    it('SI-2 BR-13 the same user sending their push token again keeps it', async () => {
+      const { app } = buildUsersTestApp();
+      await registerProfile(app);
+
+      await registerProfile(app);
+
+      expect(await storedTokens()).toEqual({ [TEST_USER.userId]: VALID_PROFILE.fcmToken });
+    });
+
+    it('SI-2 API-03 a phone without a push token takes no token from anyone', async () => {
+      const { app } = buildUsersTestApp();
+      const earlier = await insertUser(database, { fcm_token: VALID_PROFILE.fcmToken });
+
+      await request(app)
+        .put(ME)
+        .set('Authorization', AUTHORIZATION)
+        .send({ ...VALID_PROFILE, fcmToken: null });
+
+      expect(await storedTokens()).toEqual({
+        [earlier.id]: VALID_PROFILE.fcmToken,
+        [TEST_USER.userId]: null,
+      });
+    });
+
+    it('SED-1 API-29 a deleted account takes no token from anyone (401)', async () => {
+      const { app } = buildUsersTestApp();
+      const earlier = await insertUser(database, { fcm_token: VALID_PROFILE.fcmToken });
+      await signInAccounts.delete(TEST_USER.userId);
+
+      const response = await request(app)
+        .put(ME)
+        .set('Authorization', AUTHORIZATION)
+        .send(VALID_PROFILE);
+
+      expect(response.status).toBe(401);
+      expect(await storedTokens()).toEqual({ [earlier.id]: VALID_PROFILE.fcmToken });
+    });
+  });
+
   it('API-03 accepts a phone that has no push token yet', async () => {
     const { app } = buildUsersTestApp();
 

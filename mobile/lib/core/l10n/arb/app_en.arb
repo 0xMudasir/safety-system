@@ -448,5 +448,41 @@
         "type": "String"
       }
     }
+  },
+  "pushChannelName": "Emergency alerts",
+  "@pushChannelName": {
+    "description": "Name of the Android notification channel for pushes about a person's emergency, shown in the phone's notification settings."
+  },
+  "pushChannelDescription": "When someone who chose you as a trusted contact needs help, and when they are safe again.",
+  "@pushChannelDescription": {
+    "description": "Description of the emergency alerts notification channel, shown in the phone's notification settings."
+  },
+  "pushEmergencyTitle": "{name} needs help",
+  "@pushEmergencyTitle": {
+    "description": "Title of the notification a trusted contact gets when a person starts an emergency.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ayesha Khan"
+      }
+    }
+  },
+  "pushEmergencyBody": "They started an emergency and are sharing their location with you.",
+  "@pushEmergencyBody": {
+    "description": "Text of the notification a trusted contact gets when a person starts an emergency."
+  },
+  "pushSafeTitle": "{name} is safe",
+  "@pushSafeTitle": {
+    "description": "Title of the notification a trusted contact gets when the person ends their emergency with I'm safe.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ayesha Khan"
+      }
+    }
+  },
+  "pushSafeBody": "They ended their emergency.",
+  "@pushSafeBody": {
+    "description": "Text of the notification a trusted contact gets when the person ends their emergency."
   }
 }

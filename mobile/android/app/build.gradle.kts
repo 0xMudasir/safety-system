@@ -12,6 +12,8 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications needs the newer Java APIs on older Android (D-030).
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -29,6 +31,7 @@ android {
     buildTypes {
         release {
             // TODO(D4): sign release builds with the team's upload key.
+            // TODO(D4): add the R8 rules flutter_local_notifications documents (GSON).
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -42,4 +45,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // The version flutter_local_notifications 23.0.4 documents (D-030).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

@@ -6,8 +6,10 @@ import 'package:safetysystem/core/ids/id_generator.dart';
 import 'package:safetysystem/core/logging/app_logger.dart';
 import 'package:safetysystem/core/platform/app_foreground.dart';
 import 'package:safetysystem/core/platform/device_details.dart';
+import 'package:safetysystem/core/platform/local_notifications.dart';
 import 'package:safetysystem/core/platform/phone_access.dart';
 import 'package:safetysystem/core/platform/plugin_phone_access.dart';
+import 'package:safetysystem/core/platform/push_messaging.dart';
 import 'package:safetysystem/core/time/clock.dart';
 
 /// The build settings. The app's start-up (bootstrap.dart) overrides this with
@@ -56,3 +58,13 @@ final appForegroundProvider = Provider<AppForeground>((ref) {
   ref.onDispose(foreground.dispose);
   return foreground;
 });
+
+/// The phone's push service (SI-2).
+final pushMessagingProvider = Provider<PushMessaging>(
+  (ref) => FirebasePushMessaging(logger: ref.watch(appLoggerProvider)),
+);
+
+/// Shows notifications on the phone (DECISIONS A3.10).
+final localNotificationsProvider = Provider<LocalNotifications>(
+  (ref) => PluginLocalNotifications(),
+);

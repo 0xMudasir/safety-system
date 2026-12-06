@@ -37,6 +37,12 @@
 	<string>PINGO watches your journey and shares your location with your trusted contacts in an emergency.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>PINGO lets you talk to your trusted contacts in SOS voice.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+	<key>FirebaseMessagingInstallationIdEnabled</key>
+	<true/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

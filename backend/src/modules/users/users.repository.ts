@@ -148,13 +148,18 @@ export class UsersRepository {
   }
 
   /**
-   * Creates the profile, or updates it and the device details. Registration time and
-   * preferences are kept; the email is always the one from the sign-in token.
+   * Updates a registered profile and its device; undefined when there is none yet. Registration
+   * time and preferences are kept; the email is always the one from the sign-in token. A push
+   * token belongs to one phone, so it leaves any other user it was saved for (D-030).
    */
-  /** Updates a registered profile and its device; undefined when there is none yet. */
   async updateProfile(user: SignedInUser, input: ProfileInput): Promise<Profile | undefined> {
     const row = await this.database.one(
       sql`
+        WITH moved_token AS (
+          UPDATE users SET fcm_token = NULL
+           WHERE fcm_token = ${input.fcmToken} AND id <> ${user.id}
+             AND EXISTS (SELECT 1 FROM users WHERE id = ${user.id})
+        )
         UPDATE users SET
           name = ${input.name},
           email = ${user.email},
@@ -172,10 +177,17 @@ export class UsersRepository {
     return row && toProfile(row);
   }
 
-  /** Registers the user; a second registration at the same moment updates the first. */
+  /**
+   * Registers the user; a second registration at the same moment updates the first. The push
+   * token leaves any other user it was saved for, as in `updateProfile`.
+   */
   async registerProfile(user: SignedInUser, input: ProfileInput): Promise<Profile> {
     const row = await this.database.one(
       sql`
+        WITH moved_token AS (
+          UPDATE users SET fcm_token = NULL
+           WHERE fcm_token = ${input.fcmToken} AND id <> ${user.id}
+        )
         INSERT INTO users (id, name, email, phone_number, language, fcm_token, platform, app_version)
         VALUES (${user.id}, ${input.name}, ${user.email}, ${input.phoneNumber}, ${input.language},
                 ${input.fcmToken}, ${input.platform}, ${input.appVersion})

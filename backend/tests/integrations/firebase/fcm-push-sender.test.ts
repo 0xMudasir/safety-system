@@ -21,20 +21,20 @@ class FakeMessaging implements PushMessaging {
 }
 
 const USER_SAFE_PUSH = {
-  deviceToken: 'device-token-of-the-contact',
+  deviceToken: 'installation-id-of-the-contact',
   event: PushEvent.USER_SAFE,
   data: { incidentId: 'incident-1', ownerName: 'Ayesha Khan' },
 };
 
 describe('FcmPushSender', () => {
-  it('FR-1 sends a data push to the phone, naming the event, so the app shows its own text (A3.10)', async () => {
+  it('FR-1 SI-2 sends a data push to the installation ID of the phone, naming the event, so the app shows its own text (A3.10)', async () => {
     const messaging = new FakeMessaging();
 
     await new FcmPushSender(messaging).send(USER_SAFE_PUSH);
 
     expect(messaging.sent).toEqual([
       {
-        token: 'device-token-of-the-contact',
+        fid: 'installation-id-of-the-contact',
         data: { event: 'user_safe', incidentId: 'incident-1', ownerName: 'Ayesha Khan' },
         android: { priority: 'high' },
         apns: {

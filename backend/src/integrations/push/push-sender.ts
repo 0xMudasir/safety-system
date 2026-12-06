@@ -9,7 +9,7 @@ export type PushEvent = (typeof PushEvent)[keyof typeof PushEvent];
 
 /** One push to one phone. The data never holds incident text (SEC-8). */
 export interface PushMessage {
-  /** The receiving phone's push token (users.fcm_token). */
+  /** The receiving phone's push ID, its Firebase installation ID (users.fcm_token, D-030). */
   readonly deviceToken: string;
   readonly event: PushEvent;
   readonly data: Readonly<Record<string, string>>;

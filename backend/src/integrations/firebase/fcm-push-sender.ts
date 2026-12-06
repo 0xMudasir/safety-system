@@ -19,7 +19,10 @@ const DELIVERY = {
   },
 } as const;
 
-/** Sends pushes through Firebase Cloud Messaging (SRS 5.2, ADR-6). */
+/**
+ * Sends pushes through Firebase Cloud Messaging (SRS 5.2, ADR-6), addressed to the phone's
+ * Firebase installation ID, which the app registers as its `fcmToken` (API-03, D-030).
+ */
 export class FcmPushSender implements PushSender {
   private readonly messaging: PushMessaging;
 
@@ -29,7 +32,7 @@ export class FcmPushSender implements PushSender {
 
   async send(message: PushMessage): Promise<void> {
     await this.messaging.send({
-      token: message.deviceToken,
+      fid: message.deviceToken,
       data: { [PUSH_EVENT_DATA_KEY]: message.event, ...message.data },
       ...DELIVERY,
     });

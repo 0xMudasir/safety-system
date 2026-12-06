@@ -5,11 +5,14 @@ import 'package:safetysystem/app.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/l10n/generated/app_localizations.dart';
 import 'package:safetysystem/core/l10n/language_controller.dart';
+import 'package:safetysystem/core/platform/phone_access.dart';
 import 'package:safetysystem/core/widgets/app_button.dart';
 import 'package:safetysystem/core/widgets/app_header.dart';
 import 'package:safetysystem/core/widgets/app_text_field.dart';
 import 'package:safetysystem/core/widgets/prompt_link.dart';
 import 'package:safetysystem/features/account/presentation/account_controller.dart';
+import 'package:safetysystem/features/onboarding/presentation/access_controller.dart';
+import 'package:safetysystem/features/onboarding/presentation/access_row.dart';
 
 import 'account_harness.dart';
 
@@ -40,9 +43,16 @@ final class AccountApp {
   }
 
   /// What `bootstrap.dart` does at start-up: the stage from the sign-in kept
-  /// on the phone.
+  /// on the phone, then the check of the phone's permissions and settings.
   Future<void> restore() async {
     await _container.read(accountProvider.notifier).restore();
+    await _container.read(accessProvider.notifier).refresh();
+    await tester.pumpAndSettle();
+  }
+
+  /// The user comes back to the app, for example from the phone's settings.
+  Future<void> resume() async {
+    harness.foreground.resume();
     await tester.pumpAndSettle();
   }
 
@@ -60,6 +70,14 @@ final class AccountApp {
   /// Taps the button labelled [label].
   Future<void> tapButton(String label) =>
       _tap(find.widgetWithText(AppButton, label));
+
+  /// Taps "Allow" or "Turn off" in the SCR-07 card titled [title].
+  Future<void> tapAccessButton(String title) => _tap(
+    find.descendant(
+      of: find.widgetWithText(AccessRow, title),
+      matching: find.byType(AppButton),
+    ),
+  );
 
   /// Taps the "prompt link" line at the bottom of the screen.
   Future<void> tapPromptLink() => _tap(find.byType(PromptLink));
@@ -99,14 +117,16 @@ final class AccountApp {
     await tester.pumpAndSettle();
   }
 
-  /// Goes through SCR-01 to SCR-06 as a new user, calling [check] on each
-  /// screen once it shows.
+  /// Goes through SCR-01 to SCR-08 as a new user, calling [check] on each
+  /// screen once it shows: SCR-07 with one item still to allow, and SCR-08
+  /// after location is turned off in the phone's settings.
   Future<void> visitEveryScreen(Future<void> Function() check) async {
     harness.auth.addAccount(
       email: testEmail,
       password: testPassword,
       verified: false,
     );
+    harness.phone.set(RequiredAccess.microphone, AccessStatus.denied);
     await start();
     await check();
 
@@ -130,6 +150,17 @@ final class AccountApp {
 
     harness.auth.openVerificationLink(testEmail);
     await tapButton(l10n.emailVerified);
+    await check();
+
+    await enter(l10n.fullNameLabel, 'Ayesha Khan');
+    await enter(l10n.phoneNumberLabel, '+923001234567');
+    await tapButton(l10n.saveAndContinue);
+    await check();
+
+    await tapAccessButton(l10n.accessMicrophone);
+    await tapButton(l10n.continueLabel);
+    harness.phone.set(RequiredAccess.location, AccessStatus.denied);
+    await resume();
     await check();
   }
 }

@@ -60,6 +60,23 @@ void main() {
       );
     });
 
+    testWidgets('UI-1 a screen that starts with its explanation starts '
+        'closer to the header, as SCR-07 does', (tester) async {
+      await _pumpScreen(
+        tester,
+        const ScreenBody(
+          contentTopPadding: AppSpacing.lg,
+          content: [ScreenHeading('Before you start')],
+          actions: [],
+        ),
+      );
+
+      expect(
+        tester.getTopLeft(find.byType(ScreenHeading)).dy,
+        kToolbarHeight + AppSpacing.lg,
+      );
+    });
+
     testWidgets('UI-7 at a large text size the content and buttons scroll '
         'together instead of clipping', (tester) async {
       await _pumpScreen(

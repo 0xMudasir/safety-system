@@ -50,6 +50,9 @@ abstract final class AppColors {
   /// SOS, Hold to talk and I need help only (SRS 4.5).
   static const emergency = Color(0xFFDC2626);
 
+  /// The mark of a permission or setting that is off, on SCR-08 App blocked.
+  static const offMark = Color(0xFF6B6B6B);
+
   /// A button that can't be used yet, and its label.
   static const disabled = Color(0xFFD4D4D4);
   static const onDisabled = Color(0xFF6B6B6B);

@@ -72,6 +72,8 @@ abstract final class GallerySamples {
 
   /// A profile before the user has typed a name.
   static const noName = '';
+  static const done = 'Done';
+  static const off = 'Off';
 
   static const note =
       "If you forget the passphrase, the backup can't be restored. "

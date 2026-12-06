@@ -247,5 +247,206 @@
   "errorUnexpected": "Something went wrong. Try again.",
   "@errorUnexpected": {
     "description": "Any other failure on an account screen."
+  },
+  "continueLabel": "Continue",
+  "@continueLabel": {
+    "description": "The button that goes on to the next step."
+  },
+  "beforeYouStartTitle": "Before you start",
+  "@beforeYouStartTitle": {
+    "description": "SCR-07 header: the mandatory onboarding after the first sign-in on a phone."
+  },
+  "beforeYouStartIntro": "Turn on everything below. The app stays locked until all of them are on.",
+  "@beforeYouStartIntro": {
+    "description": "SCR-07 explanation above the permissions and settings."
+  },
+  "onboardingProgress": "{done} of {total} done",
+  "@onboardingProgress": {
+    "description": "SCR-07 counter above Continue: how many items are done.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "allowAccess": "Allow",
+  "@allowAccess": {
+    "description": "SCR-07 button that asks the phone for a permission."
+  },
+  "turnOffSetting": "Turn off",
+  "@turnOffSetting": {
+    "description": "SCR-07 button for a phone setting the app needs off."
+  },
+  "accessDone": "Done",
+  "@accessDone": {
+    "description": "Screen readers: the item is done (the green check)."
+  },
+  "accessOff": "Off",
+  "@accessOff": {
+    "description": "Screen readers: the item is off (the grey cross)."
+  },
+  "accessRetry": "Tap {action} again to open phone settings.",
+  "@accessRetry": {
+    "description": "SCR-07, after an item was refused: what to do next. action is the button's label, Allow or Turn off.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "errorStorageFull": "The app couldn't save this. Free up space on your phone and try again.",
+  "@errorStorageFull": {
+    "description": "The phone has no room to keep a change for the backend (FR-44)."
+  },
+  "accessLocation": "Location: Allow all the time",
+  "@accessLocation": {
+    "description": "The location permission, which must allow all the time."
+  },
+  "accessLocationPurpose": "Watches your journey and shares your location in an emergency.",
+  "@accessLocationPurpose": {
+    "description": "Why the app needs location."
+  },
+  "accessLocationNeeded": "Without location, the app can't watch your journey or share your location in an emergency.",
+  "@accessLocationNeeded": {
+    "description": "SCR-07: location was refused; what stops working."
+  },
+  "accessLocationOff": "Location access is off",
+  "@accessLocationOff": {
+    "description": "SCR-08 heading: location was turned off in phone settings."
+  },
+  "accessContacts": "Contacts",
+  "@accessContacts": {
+    "description": "The contacts permission."
+  },
+  "accessContactsPurpose": "Lets you pick your trusted contacts.",
+  "@accessContactsPurpose": {
+    "description": "Why the app needs contacts."
+  },
+  "accessContactsNeeded": "Without contacts, you can't pick your trusted contacts.",
+  "@accessContactsNeeded": {
+    "description": "SCR-07: contacts was refused; what stops working."
+  },
+  "accessContactsOff": "Contacts access is off",
+  "@accessContactsOff": {
+    "description": "SCR-08 heading: contacts was turned off in phone settings."
+  },
+  "accessSms": "SMS",
+  "@accessSms": {
+    "description": "The SMS permission."
+  },
+  "accessSmsPurpose": "Sends alerts when you have no internet.",
+  "@accessSmsPurpose": {
+    "description": "Why the app needs SMS."
+  },
+  "accessSmsNeeded": "Without SMS, alerts can't reach your contacts when you have no internet.",
+  "@accessSmsNeeded": {
+    "description": "SCR-07: SMS was refused; what stops working."
+  },
+  "accessSmsOff": "SMS access is off",
+  "@accessSmsOff": {
+    "description": "SCR-08 heading: SMS was turned off in phone settings."
+  },
+  "accessNotifications": "Notifications",
+  "@accessNotifications": {
+    "description": "The notifications permission."
+  },
+  "accessNotificationsPurpose": "Shows alerts and safety checks.",
+  "@accessNotificationsPurpose": {
+    "description": "Why the app needs notifications."
+  },
+  "accessNotificationsNeeded": "Without notifications, you won't see alerts or safety checks.",
+  "@accessNotificationsNeeded": {
+    "description": "SCR-07: notifications were refused; what stops working."
+  },
+  "accessNotificationsOff": "Notifications are off",
+  "@accessNotificationsOff": {
+    "description": "SCR-08 heading: notifications were turned off in phone settings."
+  },
+  "accessMicrophone": "Microphone",
+  "@accessMicrophone": {
+    "description": "The microphone permission."
+  },
+  "accessMicrophonePurpose": "Lets you talk in SOS voice.",
+  "@accessMicrophonePurpose": {
+    "description": "Why the app needs the microphone."
+  },
+  "accessMicrophoneNeeded": "Without the microphone, you can't talk in SOS voice.",
+  "@accessMicrophoneNeeded": {
+    "description": "SCR-07: the microphone was refused; what stops working."
+  },
+  "accessMicrophoneOff": "Microphone access is off",
+  "@accessMicrophoneOff": {
+    "description": "SCR-08 heading: the microphone was turned off in phone settings."
+  },
+  "accessBatteryOptimization": "Battery optimization: Off",
+  "@accessBatteryOptimization": {
+    "description": "The phone's battery optimization, which must be off for the app."
+  },
+  "accessBatteryOptimizationPurpose": "Stops the phone from pausing the app.",
+  "@accessBatteryOptimizationPurpose": {
+    "description": "Why battery optimization must be off."
+  },
+  "accessBatteryOptimizationNeeded": "While battery optimization is on, the phone can pause the app and stop it keeping you safe.",
+  "@accessBatteryOptimizationNeeded": {
+    "description": "SCR-07: battery optimization was left on; what goes wrong."
+  },
+  "accessBatteryOptimizationOn": "Battery optimization is on",
+  "@accessBatteryOptimizationOn": {
+    "description": "SCR-08 heading: battery optimization was turned back on in phone settings."
+  },
+  "accessPauseAppActivity": "\"Pause app activity if unused\": Off",
+  "@accessPauseAppActivity": {
+    "description": "Android's setting of that name, which must be off for the app. Use the phone's own name for it."
+  },
+  "accessPauseAppActivityPurpose": "Keeps your permissions from being removed.",
+  "@accessPauseAppActivityPurpose": {
+    "description": "Why \"Pause app activity if unused\" must be off."
+  },
+  "accessPauseAppActivityNeeded": "While this is on, the phone can remove the app's permissions when you don't open it for a while.",
+  "@accessPauseAppActivityNeeded": {
+    "description": "SCR-07: \"Pause app activity if unused\" was left on; what goes wrong."
+  },
+  "accessPauseAppActivityOn": "\"Pause app activity if unused\" is on",
+  "@accessPauseAppActivityOn": {
+    "description": "SCR-08 heading: the setting was turned back on in phone settings."
+  },
+  "appBlockedTitle": "Action needed",
+  "@appBlockedTitle": {
+    "description": "SCR-08 header: the app is blocked until an item is fixed."
+  },
+  "appBlockedPermissionIntro": "The app can't keep you safe without it. Turn it back on to keep using the app.",
+  "@appBlockedPermissionIntro": {
+    "description": "SCR-08 explanation when a permission is off."
+  },
+  "appBlockedSettingIntro": "The app can't keep you safe while it's on. Turn it back off to keep using the app.",
+  "@appBlockedSettingIntro": {
+    "description": "SCR-08 explanation when a phone setting the app needs off is on."
+  },
+  "appBlockedPermissionDetail": "Turned off in phone settings",
+  "@appBlockedPermissionDetail": {
+    "description": "SCR-08 card: where the permission was turned off."
+  },
+  "appBlockedSettingDetail": "Turned on in phone settings",
+  "@appBlockedSettingDetail": {
+    "description": "SCR-08 card: where the setting was turned on."
+  },
+  "openPhoneSettings": "Open phone settings",
+  "@openPhoneSettings": {
+    "description": "SCR-08 button that opens the phone's settings for the item."
+  },
+  "twoSentences": "{first} {second}",
+  "@twoSentences": {
+    "description": "Two sentences shown one after the other, such as what stops working and what to do.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
   }
 }

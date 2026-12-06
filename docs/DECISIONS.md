@@ -577,7 +577,7 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
     - These are the latest releases for Dart 3.11. Riverpod 3.5 and go_router 18 need a newer Flutter.
     - The template's `cupertino_icons` was removed, because it is not in A3.
   - **Platforms:**
-    - Android: `minSdk` 29, `targetSdk` and `compileSdk` 36 (OE-1, CMP-1).
+    - Android: `minSdk` 29, `targetSdk` and `compileSdk` 36 (OE-1, CMP-1). *`compileSdk` 37 from D-029; `minSdk` and `targetSdk` unchanged.*
     - iOS: deployment target 15.0, in the Xcode project and the Podfile (OE-2).
   - **Build settings:** passed with `--dart-define-from-file=env/<name>.json`.
     - `env/dev.example.json` is committed; every other `env/*.json` is git-ignored.
@@ -863,6 +863,50 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - SRS impact:
   - 5.2: firebase_auth 7.0.0 (unchanged from SRS 5.2).
   - None otherwise.
+
+### D-029 · Mandatory onboarding and App blocked (step F7)
+- Date: 2026-12-06 · Step: F7 · Decided by: team (onboarding per phone, items per phone) and developer
+- Decision:
+  - **Package:** permission_handler **13.0.2**, pinned exactly (A3.7). Its Android part (14.1.1) compiles against Android API 37, and Gradle refuses an app compiled against less, so the app's `compileSdk` is now **37** (D-022). `targetSdk` stays 36 and `minSdk` 29, so the phones supported (Android 10–16) and the app's behaviour on them are unchanged; only the API list the code is checked against is newer.
+  - **The items (FR-50, BR-16):** location "Allow all the time", contacts, SMS, notifications, microphone, battery optimization off, and "Pause app activity if unused" off, in that order.
+    - **Only the items the phone has (team):** an iPhone shows four (no SMS, battery optimization or "Pause app activity if unused", CLAUDE.md §7), and Android 10 shows six (the setting came with Android 11). The counter counts the items shown.
+    - **Location** is one item: the app asks for "while in use" first, then "all the time"; from Android 11 the phone answers the second by opening its settings, and the app checks again on return (FR-50 error condition).
+    - **Battery optimization** is covered by permission_handler (`ignoreBatteryOptimizations`), so the Kotlin code is needed for one setting only, not the two A3.7 allowed: "Pause app activity if unused", read with `PackageManager.isAutoRevokeWhitelisted` and opened with `ACTION_AUTO_REVOKE_PERMISSIONS` (on Android 16 this opens the app's page, with the switch under "Unused app settings") (`UnusedAppSettingChannel.kt`, no new Android library). The Dart side reaches it only through `PhoneAccess` in `lib/core/platform/`.
+    - iOS limited contacts access counts as allowed: the user can still pick trusted contacts from it.
+  - **Onboarding is per phone (team):** the Consent row on the phone records that onboarding was finished on this phone. Signing in copies only the backup choice from the backend, so a new phone goes through "Before you start" again, and the same phone does not.
+  - **Continue (SCR-07):** enabled only when every item shown is done; it checks the phone again first. It queues `PUT /me/consent` (API-05) with the time and the backup choice already held, then records the confirmation on the phone. Queued first, so if the app stops in between the user only confirms again (BR-13). A phone with no room left says so (FR-44).
+  - **Refusals (FR-55, UC-14 E2, USE-6):**
+    - A refused item shows, under its card, what stops working without it and that tapping its button again opens the phone's settings.
+    - The second tap opens the settings, as does the first when the phone no longer shows its prompt (permission_handler reports this only on a request; Android 10–12 also show no prompt for notifications that were turned off).
+    - The message goes once the item is done.
+  - **App blocked (SCR-08, FR-55, UC-14 E1):** after onboarding, any item that is off blocks the app. The screen names the first missing item with its own heading, says why the app needs it, and "Open phone settings" opens the app's page there, which also holds the "Pause app activity if unused" switch (reached through the Kotlin code). Turning a permission off in Android's settings restarts the app, so the check at start-up catches it; a setting does not, so the check on return catches it.
+  - **When the app checks:** at start-up (`bootstrap.dart` waits for it), at sign-in, each time the user comes back to the app, and after any change to the emergencies or journeys on the phone. An emergency not ended yet, or an active journey, puts the block off until it ends (FR-55); onboarding is not put off.
+  - **Routing:** one `AppStage` joins the account stage (D-028) with the check: signed out, email not verified, profile missing, checking, onboarding, blocked, ready. While the first check runs (`checking`), the user stays on the screen they are on.
+  - **Manifest and iOS:**
+    - Android declares the location (fine, coarse, background), contacts, SMS, notification, microphone and battery-optimization permissions.
+    - iOS has the location, contacts and microphone usage texts in `Info.plist` (English; Urdu with the rest in P3), and the Podfile compiles in permission_handler's location, contacts, notifications and microphone parts only.
+  - **Shared widgets and tokens:**
+    - `StatusMark` (a white check on green when done, a white cross on grey when off).
+    - `AppCard(radius:)` and `ScreenBody(contentTopPadding:)`.
+    - Tokens from the Figma: the 16 px card corners, the 54 px card height, the mark's sizes and grey, and the card and counter text styles.
+    - The gallery shows the mark.
+  - **Texts:** 45 new messages in both ARB files. The Urdu wording is the developer's and is reviewed in **P3**.
+- Checked:
+  - 273 tests pass (onboarding service, store, consent sync, access check and controller, the plugin over its channels, routing, both screens, the full account-to-onboarding flow); `flutter analyze` has no issues. 17 of 17 mutations caught.
+  - On the Android 16 emulator, with a test account (deleted afterwards from Firebase and the database):
+    - After the profile, SCR-07 showed the seven items as in the Figma. Location asked "while in use", then opened the phone's location page for "Allow all the time". Contacts refused once showed its message, and the second Allow opened the app's settings. The battery prompt and the "Pause app activity if unused" switch (named "Manage app if unused" on Android 16) both worked; 7 of 7 enabled Continue, which led to Home.
+    - The backend's consent row had the confirmation time, with backup off.
+    - Microphone turned off in settings: Android restarted the app, which opened on SCR-08 "Microphone access is off"; turned back on from "Open phone settings", the app went to Home on return without a restart.
+    - Battery optimization turned back on, and later "Manage app if unused": SCR-08 on return, Home once fixed. On Android 16 only "Unrestricted" turns battery optimization off; "Optimized" keeps the block.
+    - A cold start after onboarding went straight to Home.
+- Reason:
+  - Asking only for what the phone has keeps the counter honest and never blocks an iPhone on a setting it doesn't have.
+  - Opening the phone's settings on the second tap always gives the user a way forward, even where the phone shows no prompt.
+  - Checking at start-up and on every return catches each way an item can be turned off, without a background service.
+- SRS impact:
+  - 5.2: permission_handler 13.0.2.
+  - D-section: SCR-07 per platform (iPhone four items, Android 10 six); onboarding repeated on a new phone.
+  - D-section: Android words the switch the SRS calls "Pause app activity if unused" differently by version ("Manage app if unused" on Android 16, seen on the emulator); the app keeps the SRS name, and the SRS could say "or the phone's equivalent".
 
 ---
 

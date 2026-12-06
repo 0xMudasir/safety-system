@@ -1,21 +1,23 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/routing/app_route.dart';
-import 'package:safetysystem/features/account/domain/account_stage.dart';
+import 'package:safetysystem/core/routing/app_stage.dart';
 
 void main() {
-  group('redirectFor (FR-53, UC-01, SEC-1)', () {
-    test('UC-01 each stage starts on its own screen', () {
-      expect(AppRoute.startOf(AccountStage.signedOut), AppRoute.welcome);
-      expect(
-        AppRoute.startOf(AccountStage.emailNotVerified),
-        AppRoute.verifyEmail,
-      );
-      expect(AppRoute.startOf(AccountStage.profileMissing), AppRoute.profile);
-      expect(AppRoute.startOf(AccountStage.signedIn), AppRoute.home);
+  group('redirectFor (FR-53, FR-55, UC-01, SEC-1)', () {
+    test('UC-01 FR-50 FR-55 each stage starts on its own screen', () {
+      expect(AppRoute.startOf(AppStage.signedOut), AppRoute.welcome);
+      expect(AppRoute.startOf(AppStage.emailNotVerified), AppRoute.verifyEmail);
+      expect(AppRoute.startOf(AppStage.profileMissing), AppRoute.profile);
+      expect(AppRoute.startOf(AppStage.onboarding), AppRoute.beforeYouStart);
+      expect(AppRoute.startOf(AppStage.blocked), AppRoute.appBlocked);
+      expect(AppRoute.startOf(AppStage.ready), AppRoute.home);
     });
 
     test('SEC-1 a screen of another stage is never shown', () {
-      for (final stage in AccountStage.values) {
+      for (final stage in AppStage.values) {
+        if (stage == AppStage.checking) {
+          continue;
+        }
         for (final route in AppRoute.values) {
           final redirect = redirectFor(stage, route.path);
           if (route.stage == null || route.stage == stage) {
@@ -23,11 +25,19 @@ void main() {
           } else {
             expect(
               redirect,
-              AppRoute.startOf(stage).path,
+              AppRoute.startOf(stage)!.path,
               reason: '${route.name} at ${stage.name}',
             );
           }
         }
+      }
+    });
+
+    test('FR-55 while the phone is being checked, the user stays where they '
+        'are', () {
+      expect(AppRoute.startOf(AppStage.checking), isNull);
+      for (final route in AppRoute.values) {
+        expect(redirectFor(AppStage.checking, route.path), isNull);
       }
     });
 
@@ -40,17 +50,19 @@ void main() {
           AppRoute.signIn,
           AppRoute.resetPassword,
         ]) {
-          expect(route.stage, AccountStage.signedOut, reason: route.name);
+          expect(route.stage, AppStage.signedOut, reason: route.name);
         }
-        expect(AppRoute.verifyEmail.stage, AccountStage.emailNotVerified);
-        expect(AppRoute.profile.stage, AccountStage.profileMissing);
-        expect(AppRoute.home.stage, AccountStage.signedIn);
+        expect(AppRoute.verifyEmail.stage, AppStage.emailNotVerified);
+        expect(AppRoute.profile.stage, AppStage.profileMissing);
+        expect(AppRoute.beforeYouStart.stage, AppStage.onboarding);
+        expect(AppRoute.appBlocked.stage, AppStage.blocked);
+        expect(AppRoute.home.stage, AppStage.ready);
       },
     );
 
     test('SRS 4.5 an unknown path is left to the router', () {
       expect(AppRoute.at('/nowhere'), isNull);
-      expect(redirectFor(AccountStage.signedOut, '/nowhere'), isNull);
+      expect(redirectFor(AppStage.signedOut, '/nowhere'), isNull);
     });
   });
 }

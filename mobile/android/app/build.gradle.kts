@@ -7,7 +7,8 @@ plugins {
 
 android {
     namespace = "com.fyp.safetysystem"
-    compileSdk = 36
+    // permission_handler compiles against API 37 (D-029); targetSdk stays 36.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

@@ -32,14 +32,22 @@ export const deleteContactRequest = z.object({
 export type DeleteContactRequest = z.output<typeof deleteContactRequest>;
 
 /**
- * API-09 POST /invites/accept. The code is read without surrounding spaces and in capital
- * letters, since people type it from an SMS (DECISIONS A5.10).
+ * An invite code in the body. It is read without surrounding spaces and in capital letters,
+ * since people type it from an SMS (DECISIONS A5.10). It never goes in the URL, which logs
+ * may keep (D-031).
  */
-export const acceptInviteRequest = z.object({
+const inviteCodeRequest = z.object({
   params: noParams,
   query: noQuery,
   body: z.object({
     inviteCode: z.string().trim().toUpperCase().regex(INVITE_CODE_PATTERN),
   }),
 });
+
+/** API-09 POST /invites/accept. */
+export const acceptInviteRequest = inviteCodeRequest;
 export type AcceptInviteRequest = z.output<typeof acceptInviteRequest>;
+
+/** API-36 POST /invites/preview: whose invite a code is, before accepting it (D-031). */
+export const previewInviteRequest = inviteCodeRequest;
+export type PreviewInviteRequest = z.output<typeof previewInviteRequest>;

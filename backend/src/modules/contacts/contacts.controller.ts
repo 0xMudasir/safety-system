@@ -5,6 +5,7 @@ import type { ValidatedHandler } from '../../core/http/validate-request.ts';
 import type {
   AcceptInviteRequest,
   DeleteContactRequest,
+  PreviewInviteRequest,
   PutContactRequest,
 } from './contacts.schemas.ts';
 import type { ContactsService } from './contacts.service.ts';
@@ -45,5 +46,14 @@ export class ContactsController {
       body.inviteCode,
     );
     response.status(HttpStatus.OK).json(link);
+  };
+
+  /** API-36 POST /invites/preview → 200 whose invite it is */
+  previewInvite: ValidatedHandler<PreviewInviteRequest> = async ({ body }, request, response) => {
+    const invite = await this.contactsService.previewInvite(
+      getSignedInUser(request).id,
+      body.inviteCode,
+    );
+    response.status(HttpStatus.OK).json(invite);
   };
 }

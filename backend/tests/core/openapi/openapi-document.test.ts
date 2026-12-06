@@ -55,11 +55,11 @@ function documentedOperations(): DocumentedOperation[] {
 }
 
 describe('API documentation (MNT-3, DECISIONS A2.3)', () => {
-  it('MNT-3 documents API-01 to API-35, each once', () => {
+  it('MNT-3 documents API-01 to API-36, each once', () => {
     const ids = documentedOperations().map((operation) => operation.operationId);
 
     expect(ids.sort()).toEqual(
-      Array.from({ length: 35 }, (_, index) => `API-${String(index + 1).padStart(2, '0')}`),
+      Array.from({ length: 36 }, (_, index) => `API-${String(index + 1).padStart(2, '0')}`),
     );
   });
 

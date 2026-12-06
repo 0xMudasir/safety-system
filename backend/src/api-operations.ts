@@ -10,7 +10,7 @@ import { riskEventsOperations } from './modules/risk-events/risk-events.openapi.
 import { usersOperations } from './modules/users/users.openapi.ts';
 import { voiceOperations } from './modules/voice/voice.openapi.ts';
 
-/** Every endpoint of SRS 5.3, API-01 to API-35, in order (MNT-3). */
+/** Every endpoint: SRS 5.3's API-01 to API-35, and API-36 added in F9 (D-031), by module (MNT-3). */
 export const API_OPERATIONS: readonly ApiOperation[] = [
   ...healthOperations,
   ...usersOperations,

@@ -44,6 +44,12 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- The phone registers for pushes by its Firebase installation ID
+             (FirebaseMessaging.register, D-030); without this, Firebase
+             refuses the call. -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

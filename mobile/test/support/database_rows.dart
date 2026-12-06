@@ -1,11 +1,32 @@
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/core/l10n/app_language.dart';
 
 /// Rows for database tests, with the fields a test doesn't care about filled in.
 const testUserId = 'user-1';
 const testPhoneNumber = '+923001234567';
 final testTime = DateTime.utc(2026, 12, 5, 9, 30);
+
+UsersCompanion aUser({
+  String id = testUserId,
+  AppLanguage language = AppLanguage.english,
+}) => UsersCompanion.insert(
+  id: id,
+  name: 'Ayesha Khan',
+  email: 'ayesha.khan@example.com',
+  phoneNumber: testPhoneNumber,
+  accountStatus: AccountStatus.active,
+  language: language,
+  safetyCheckTimeoutSeconds: 60,
+  routeDeviationMeters: 100,
+  delayThresholdMinutes: 10,
+  lowBatteryPercent: 15,
+  platform: DevicePlatform.android,
+  appVersion: '0.1.0+1',
+  registeredAt: testTime,
+  lastActiveAt: testTime,
+);
 
 TrustedContactsCompanion aContact({
   String id = 'contact-1',

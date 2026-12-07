@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:safetysystem/core/routing/app_route.dart';
 import 'package:safetysystem/core/routing/app_stage.dart';
+import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
 import 'package:safetysystem/dev/presentation/widget_gallery_screen.dart';
 import 'package:safetysystem/features/account/presentation/profile_screen.dart';
 import 'package:safetysystem/features/account/presentation/reset_password_screen.dart';
@@ -15,13 +16,16 @@ import 'package:safetysystem/features/contacts/presentation/add_contact_screen.d
 import 'package:safetysystem/features/contacts/presentation/contact_details_screen.dart';
 import 'package:safetysystem/features/contacts/presentation/invitations_screen.dart';
 import 'package:safetysystem/features/contacts/presentation/trusted_contacts_screen.dart';
+import 'package:safetysystem/features/home/presentation/empty_tab_screen.dart';
 import 'package:safetysystem/features/home/presentation/home_screen.dart';
+import 'package:safetysystem/features/home/presentation/main_shell.dart';
 import 'package:safetysystem/features/onboarding/presentation/app_blocked_screen.dart';
 import 'package:safetysystem/features/onboarding/presentation/before_you_start_screen.dart';
 
 /// The app's navigation (DECISIONS A3.2). Each screen belongs to a stage, and
 /// whenever the stage changes the user is moved to the screens of the new one
-/// (UC-01, FR-50, FR-55).
+/// (UC-01, FR-50, FR-55). The five main screens share the bottom navigation;
+/// the screens opened from them sit above it (SRS 4.5).
 final routerProvider = Provider<GoRouter>((ref) {
   final stage = ValueNotifier(ref.read(appStageProvider));
   ref.listen(appStageProvider, (_, next) => stage.value = next);
@@ -30,7 +34,20 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: stage,
     redirect: (context, state) => redirectFor(stage.value, state.uri.path),
     routes: [
-      _route(AppRoute.home, const HomeScreen()),
+      ShellRoute(
+        builder: (context, state, child) =>
+            MainShell(location: state.uri.path, child: child),
+        routes: [
+          _tab(AppRoute.home, const HomeScreen()),
+          // TODO(J1): SCR-10 Start journey.
+          _tab(AppRoute.journey, const EmptyTabScreen(tab: AppTab.journey)),
+          _tab(AppRoute.trustedContacts, const TrustedContactsScreen()),
+          // TODO(I1): SCR-22 Incidents.
+          _tab(AppRoute.incidents, const EmptyTabScreen(tab: AppTab.incidents)),
+          // TODO(P2): SCR-26 Settings.
+          _tab(AppRoute.settings, const EmptyTabScreen(tab: AppTab.settings)),
+        ],
+      ),
       _route(AppRoute.welcome, const WelcomeScreen()),
       _route(AppRoute.signUp, const SignUpScreen()),
       _route(AppRoute.verifyEmail, const VerifyEmailScreen()),
@@ -39,7 +56,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       _route(AppRoute.profile, const ProfileScreen()),
       _route(AppRoute.beforeYouStart, const BeforeYouStartScreen()),
       _route(AppRoute.appBlocked, const AppBlockedScreen()),
-      _route(AppRoute.trustedContacts, const TrustedContactsScreen()),
       _route(AppRoute.addContact, const AddContactScreen()),
       GoRoute(
         path: AppRoute.contactDetails.path,
@@ -66,4 +82,11 @@ GoRoute _route(AppRoute route, Widget screen) => GoRoute(
   path: route.path,
   name: route.name,
   builder: (context, state) => screen,
+);
+
+/// A main screen: switching tabs shows it at once, without a slide.
+GoRoute _tab(AppRoute route, Widget screen) => GoRoute(
+  path: route.path,
+  name: route.name,
+  pageBuilder: (context, state) => NoTransitionPage(child: screen),
 );

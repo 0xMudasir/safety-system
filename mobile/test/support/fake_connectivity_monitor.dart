@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:safetysystem/core/platform/connectivity_monitor.dart';
 
-/// A connection the test switches on and off.
+/// A connection the test switches on and off, or makes unreadable.
 final class FakeConnectivityMonitor implements ConnectivityMonitor {
   FakeConnectivityMonitor({required this._connected});
 
@@ -18,6 +18,9 @@ final class FakeConnectivityMonitor implements ConnectivityMonitor {
   void connect() => _set(true);
 
   void disconnect() => _set(false);
+
+  /// The phone can no longer tell whether it is online.
+  void fail() => _changes.addError(StateError('No connection state.'));
 
   void _set(bool connected) {
     _connected = connected;

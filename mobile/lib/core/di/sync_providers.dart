@@ -25,6 +25,14 @@ final connectivityMonitorProvider = Provider<ConnectivityMonitor>(
   (ref) => PluginConnectivityMonitor(),
 );
 
+/// Whether the phone has a network connection, updated each time it changes
+/// (FR-49). An error means the phone can't tell.
+final connectionProvider = StreamProvider.autoDispose<bool>((ref) async* {
+  final monitor = ref.watch(connectivityMonitorProvider);
+  yield await monitor.isConnected();
+  yield* monitor.changes;
+});
+
 /// The queue of operations for the backend. The app's start-up starts it.
 final syncQueueProvider = Provider<SyncQueue>((ref) {
   final store = QueuedOperationStore(ref.watch(appDatabaseProvider));

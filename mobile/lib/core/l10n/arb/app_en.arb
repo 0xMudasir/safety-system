@@ -734,5 +734,61 @@
         "example": "K7MP2XQ9"
       }
     }
+  },
+  "greetingMorning": "Good morning",
+  "@greetingMorning": {
+    "description": "Greeting above the user's name on SCR-09 Home, from 05:00 to 12:00 on the phone's clock."
+  },
+  "greetingAfternoon": "Good afternoon",
+  "@greetingAfternoon": {
+    "description": "Greeting above the user's name on SCR-09 Home, from 12:00 to 17:00 on the phone's clock."
+  },
+  "greetingEvening": "Good evening",
+  "@greetingEvening": {
+    "description": "Greeting above the user's name on SCR-09 Home, from 17:00 to 05:00 on the phone's clock."
+  },
+  "connectionOnline": "Online",
+  "@connectionOnline": {
+    "description": "Status chip on SCR-09 Home: the phone has an internet connection (FR-49)."
+  },
+  "connectionOffline": "Offline",
+  "@connectionOffline": {
+    "description": "Status chip on SCR-09 Home: the phone has no internet connection (FR-49)."
+  },
+  "connectionUnknown": "Unknown",
+  "@connectionUnknown": {
+    "description": "Status chip on SCR-09 Home when the phone can't tell whether it has a connection (FR-49)."
+  },
+  "sosButton": "SOS",
+  "@sosButton": {
+    "description": "The large label on the SOS button on SCR-09 Home."
+  },
+  "sosHold": "Hold 2 sec",
+  "@sosHold": {
+    "description": "Under SOS on the SOS button: it must be held for 2 seconds."
+  },
+  "sosHint": "Press and hold for 2 seconds to alert your trusted contacts.",
+  "@sosHint": {
+    "description": "Line under the SOS button on SCR-09 Home."
+  },
+  "journeyNone": "No active journey",
+  "@journeyNone": {
+    "description": "Title of the journey card on SCR-09 Home while no journey is being monitored."
+  },
+  "journeyNoneHint": "Start one when you travel.",
+  "@journeyNoneHint": {
+    "description": "Under the journey card's title on SCR-09 Home."
+  },
+  "startJourney": "Start journey",
+  "@startJourney": {
+    "description": "Button on the journey card of SCR-09 Home that opens the Journey tab."
+  },
+  "emptyTabTitle": "Coming soon",
+  "@emptyTabTitle": {
+    "description": "Heading of a main screen whose part of the app isn't built yet."
+  },
+  "emptyTabMessage": "This part of the app isn't ready yet.",
+  "@emptyTabMessage": {
+    "description": "Under the heading of a main screen whose part of the app isn't built yet."
   }
 }

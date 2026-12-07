@@ -1,6 +1,8 @@
 import 'package:safetysystem/core/routing/app_stage.dart';
+import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
 
-/// Every screen's route, and the stage at which the user can reach it (UC-01). Screens are added step by step, following the SRS 4.5 navigation
+/// Every screen's route, and the stage at which the user can reach it
+/// (UC-01). Screens are added step by step, following the SRS 4.5 navigation
 /// flow.
 enum AppRoute {
   /// SCR-09 Home.
@@ -30,9 +32,17 @@ enum AppRoute {
   /// SCR-08 App blocked (FR-55).
   appBlocked('/app-blocked', AppStage.blocked),
 
-  /// SCR-16 Trusted contacts (FR-52).
-  // TODO(F10): open it from the Contacts tab.
+  /// SCR-10 Start journey, the main screen of the Journey tab (J1).
+  journey('/journey', AppStage.ready),
+
+  /// SCR-16 Trusted contacts (FR-52), the main screen of the Contacts tab.
   trustedContacts('/contacts', AppStage.ready),
+
+  /// SCR-22 Incidents, the main screen of the Incidents tab (I1).
+  incidents('/incidents', AppStage.ready),
+
+  /// SCR-26 Settings, the main screen of the Settings tab (P2).
+  settings('/settings', AppStage.ready),
 
   /// SCR-17 Add contact.
   addContact('/contacts/add', AppStage.ready),
@@ -95,4 +105,25 @@ String? redirectFor(AppStage stage, String path) {
     return null;
   }
   return AppRoute.startOf(stage)?.path;
+}
+
+/// The main screen of each tab of the bottom navigation (SRS 4.5).
+extension AppTabRoute on AppTab {
+  AppRoute get route => switch (this) {
+    AppTab.home => AppRoute.home,
+    AppTab.journey => AppRoute.journey,
+    AppTab.contacts => AppRoute.trustedContacts,
+    AppTab.incidents => AppRoute.incidents,
+    AppTab.settings => AppRoute.settings,
+  };
+
+  /// The tab whose main screen is at [path], or null for any other screen.
+  static AppTab? at(String path) {
+    for (final tab in AppTab.values) {
+      if (tab.route.path == path) {
+        return tab;
+      }
+    }
+    return null;
+  }
 }

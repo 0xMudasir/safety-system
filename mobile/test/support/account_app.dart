@@ -7,9 +7,9 @@ import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/l10n/generated/app_localizations.dart';
 import 'package:safetysystem/core/l10n/language_controller.dart';
 import 'package:safetysystem/core/platform/phone_access.dart';
-import 'package:safetysystem/core/routing/app_router.dart';
 import 'package:safetysystem/core/widgets/app_button.dart';
 import 'package:safetysystem/core/widgets/app_header.dart';
+import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
 import 'package:safetysystem/core/widgets/app_text_field.dart';
 import 'package:safetysystem/core/widgets/prompt_link.dart';
 import 'package:safetysystem/features/account/presentation/account_controller.dart';
@@ -79,12 +79,13 @@ final class AccountApp {
     await tester.pump();
   }
 
-  /// Goes to [location], as a link would.
-  // TODO(F10): open the contact screens from the Contacts tab instead.
-  Future<void> open(String location) async {
-    _container.read(routerProvider).go(location);
-    await tester.pumpAndSettle();
-  }
+  /// Taps [tab] in the bottom navigation.
+  Future<void> openTab(AppTab tab) => _tap(
+    find.descendant(
+      of: find.byType(AppNavigationBar),
+      matching: find.text(tab.label(l10n)),
+    ),
+  );
 
   /// Taps what [finder] finds, scrolling to it first.
   Future<void> tap(Finder finder) => _tap(finder);

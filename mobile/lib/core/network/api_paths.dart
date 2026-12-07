@@ -18,6 +18,9 @@ abstract final class ApiPath {
   /// API-09 (POST): accepting an invite.
   static const invitesAccept = '/invites/accept';
 
+  /// API-11 (PUT): one risk event and its safety-check outcome.
+  static String riskEvent(String riskEventId) => '/risk-events/$riskEventId';
+
   /// API-12 (PUT): one incident.
   static String incident(String incidentId) => '/incidents/$incidentId';
 

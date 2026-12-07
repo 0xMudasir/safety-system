@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:safetysystem/core/routing/app_route.dart';
 import 'package:safetysystem/core/routing/app_stage.dart';
 import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
+import 'package:safetysystem/dev/presentation/dev_safety_check_screen.dart';
 import 'package:safetysystem/dev/presentation/widget_gallery_screen.dart';
 import 'package:safetysystem/features/account/presentation/profile_screen.dart';
 import 'package:safetysystem/features/account/presentation/reset_password_screen.dart';
@@ -17,6 +18,7 @@ import 'package:safetysystem/features/contacts/presentation/contact_details_scre
 import 'package:safetysystem/features/contacts/presentation/invitations_screen.dart';
 import 'package:safetysystem/features/contacts/presentation/trusted_contacts_screen.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_active_screen.dart';
+import 'package:safetysystem/features/emergency/presentation/safety_check_screen.dart';
 import 'package:safetysystem/features/home/presentation/empty_tab_screen.dart';
 import 'package:safetysystem/features/home/presentation/home_screen.dart';
 import 'package:safetysystem/features/home/presentation/main_shell.dart';
@@ -67,10 +69,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       _route(AppRoute.invitations, const InvitationsScreen()),
+      _route(AppRoute.safetyCheck, const SafetyCheckScreen()),
       _route(AppRoute.emergencyActive, const EmergencyActiveScreen()),
-      // Left out of release builds, so the gallery is never shipped.
-      if (kDebugMode)
+      // Left out of release builds, so the debug screens are never shipped.
+      if (kDebugMode) ...[
         _route(AppRoute.widgetGallery, const WidgetGalleryScreen()),
+        _route(AppRoute.devSafetyCheck, const DevSafetyCheckScreen()),
+      ],
     ],
   );
   ref.onDispose(() {

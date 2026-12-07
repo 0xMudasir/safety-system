@@ -3,16 +3,21 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/di/sync_providers.dart';
+import 'package:safetysystem/core/l10n/app_language.dart';
+import 'package:safetysystem/core/l10n/generated/app_localizations.dart';
 import 'package:safetysystem/features/account/account_providers.dart';
 import 'package:safetysystem/features/account/auth_providers.dart';
 import 'package:safetysystem/features/account/data/account_store.dart';
 import 'package:safetysystem/features/account/domain/account_service.dart';
 import 'package:safetysystem/features/emergency/data/incident_store.dart';
 import 'package:safetysystem/features/emergency/data/safe_audience_store.dart';
+import 'package:safetysystem/features/emergency/data/safety_check_store.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_service.dart';
 import 'package:safetysystem/features/emergency/domain/safe_notice.dart';
+import 'package:safetysystem/features/emergency/domain/safety_check_service.dart';
 import 'package:safetysystem/features/emergency/emergency_providers.dart';
 import 'package:safetysystem/features/emergency/presentation/localized_safe_texts.dart';
+import 'package:safetysystem/features/emergency/presentation/safety_check_notification.dart';
 import 'package:safetysystem/features/onboarding/data/onboarding_store.dart';
 import 'package:safetysystem/features/onboarding/domain/onboarding_service.dart';
 import 'package:safetysystem/features/onboarding/onboarding_providers.dart';
@@ -31,14 +36,16 @@ import 'recording_communicator.dart';
 import 'recording_consent_backend.dart';
 import 'recording_incident_sync.dart';
 import 'recording_logger.dart';
+import 'recording_notifications.dart';
+import 'recording_safety_check_sync.dart';
 
 const testEmail = 'ayesha.khan@example.com';
 const testPassword = 'safe-journey-26';
 
 /// The account, onboarding and emergency features over fakes: Firebase
 /// Authentication, the backend, the queue, the alerts, the phone's
-/// permissions, connection, location and SMS, and an in-memory database. The phone
-/// starts online, with every item allowed.
+/// permissions, connection, location, SMS and notifications, and an
+/// in-memory database. The phone starts online, with every item allowed.
 final class AccountHarness {
   AccountHarness({FakePhoneAccess? phone})
     : phone = phone ?? FakePhoneAccess() {
@@ -74,6 +81,19 @@ final class AccountHarness {
       clock: clock,
       logger: logger,
     );
+    safetyChecks = SafetyCheckService(
+      auth: auth,
+      local: SafetyCheckStore(database),
+      sync: safetyCheckSync,
+      notice: SafetyCheckNotification(
+        notifications,
+        lookupAppLocalizations(AppLanguage.english.locale),
+      ),
+      emergencies: emergency,
+      ids: CountingIds('check'),
+      clock: clock,
+      logger: logger,
+    );
   }
 
   final auth = FakeAuthService();
@@ -98,6 +118,11 @@ final class AccountHarness {
   final logger = RecordingLogger();
   late final EmergencyService emergency;
 
+  /// Safety checks over the same phone, emergency service and clock.
+  final safetyCheckSync = RecordingSafetyCheckSync();
+  final notifications = RecordingNotifications();
+  late final SafetyCheckService safetyChecks;
+
   /// The user with Firebase UID [userId] finished onboarding on this phone
   /// before.
   Future<void> confirmOnboardingHere(String userId) =>
@@ -113,6 +138,7 @@ final class AccountHarness {
     onboardingServiceProvider.overrideWithValue(onboarding),
     connectivityMonitorProvider.overrideWithValue(connectivity),
     emergencyServiceProvider.overrideWithValue(emergency),
+    safetyCheckServiceProvider.overrideWithValue(safetyChecks),
   ];
 
   Future<void> close() async {

@@ -197,5 +197,15 @@
   "endEmergencyMessage": "آپ کے رابطوں کو بتایا جائے گا کہ آپ محفوظ ہیں۔",
   "endEmergencyNoContacts": "کسی رابطے کو آپ کے الرٹس نہیں ملتے، اس لیے کسی کو نہیں بتایا جائے گا۔",
   "endEmergencyConfirm": "ہاں، میں محفوظ ہوں",
-  "userSafeSms": "{name} محفوظ ہیں۔ انہوں نے PINGO پر اپنی ایمرجنسی ختم کر دی ہے۔"
+  "userSafeSms": "{name} محفوظ ہیں۔ انہوں نے PINGO پر اپنی ایمرجنسی ختم کر دی ہے۔",
+  "safetyCheckTitle": "کیا آپ محفوظ ہیں؟",
+  "safetyCheckRiskThreshold": "کچھ آپ کے معمول سے مختلف لگ رہا ہے۔",
+  "safetyCheckRouteDeviation": "آپ اپنے طے شدہ راستے سے ہٹ گئے ہیں۔",
+  "safetyCheckJourneyDelay": "آپ کا سفر توقع سے زیادہ وقت لے رہا ہے۔",
+  "safetyCheckNeedHelp": "مجھے مدد چاہیے",
+  "safetyCheckAutoHelp": "اگر آپ نے ٹائمر ختم ہونے سے پہلے جواب نہ دیا تو مدد خود بخود بھیج دی جائے گی۔",
+  "safetyCheckTimeLeft": "{seconds, plural, =1{1 سیکنڈ باقی} other{{seconds} سیکنڈ باقی}}",
+  "safetyCheckChannelName": "حفاظتی جانچ",
+  "safetyCheckChannelDescription": "کچھ غلط لگنے پر پوچھتا ہے کہ کیا آپ محفوظ ہیں۔",
+  "safetyCheckNotificationBody": "{reason} جواب دینے کے لیے PINGO کھولیں، ورنہ مدد خود بخود بھیج دی جائے گی۔"
 }

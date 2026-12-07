@@ -5,6 +5,7 @@ import 'package:safetysystem/core/routing/app_stage.dart';
 import 'package:safetysystem/features/account/domain/account_stage.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
+import 'package:safetysystem/features/emergency/domain/safety_check.dart';
 
 import '../../support/account_stage.dart';
 
@@ -18,8 +19,19 @@ final _active = EmergencyActive(
   ),
 );
 
+final _checkStartedAt = DateTime.utc(2026, 12, 7, 22, 31);
+
+final _pending = SafetyCheckPending(
+  check: SafetyCheck(
+    id: 'check-1',
+    reason: RiskEventReason.riskThreshold,
+    occurredAt: _checkStartedAt,
+  ),
+  deadline: _checkStartedAt.add(const Duration(seconds: 60)),
+);
+
 void main() {
-  group('AppStage (UC-01, UC-02, FR-50, FR-55)', () {
+  group('AppStage (UC-01, UC-02, UC-07, FR-50, FR-55)', () {
     final missingMicrophone = {
       RequiredAccess.location: AccessStatus.granted,
       RequiredAccess.microphone: AccessStatus.denied,
@@ -110,11 +122,36 @@ void main() {
       }
     });
 
+    test('UC-07 FR-5 a safety check waiting for an answer comes before every '
+        'check of the phone', () {
+      for (final check in [
+        null,
+        accessCheck(),
+        accessCheck(onboardingConfirmed: false),
+        accessCheck(statuses: missingMicrophone),
+      ]) {
+        expect(
+          AppStage.of(AccountStage.signedIn, check, _pending),
+          AppStage.safetyCheck,
+        );
+      }
+    });
+
     test('SEC-1 an emergency kept on the phone shows only once signed in', () {
       expect(
         AppStage.of(AccountStage.signedOut, null, _active),
         AppStage.signedOut,
       );
     });
+
+    test(
+      'SEC-1 a safety check kept on the phone shows only once signed in',
+      () {
+        expect(
+          AppStage.of(AccountStage.signedOut, null, _pending),
+          AppStage.signedOut,
+        );
+      },
+    );
   });
 }

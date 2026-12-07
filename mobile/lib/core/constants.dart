@@ -66,4 +66,12 @@ abstract final class AppConstants {
   /// emergency starts; after that the location is recorded as unavailable and
   /// the emergency goes on (FR-36).
   static const startLocationTimeLimit = Duration(seconds: 10);
+
+  /// How long the user has to answer a safety check when the phone can't
+  /// read their own preference, which always comes first (BR-2): the default
+  /// of DECISIONS A5.1. The check still escalates when it runs out (FR-6).
+  static const safetyCheckFallbackTime = Duration(seconds: 60);
+
+  /// SCR-12's countdown shows the time left to the second (FR-5).
+  static const safetyCheckTick = Duration(seconds: 1);
 }

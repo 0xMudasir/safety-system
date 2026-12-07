@@ -35,7 +35,7 @@ class EmergencyActiveScreen extends ConsumerWidget {
       ),
       body: switch (emergency) {
         EmergencyActive() => _ActiveEmergency(emergency: emergency),
-        NoEmergency() => const SizedBox.shrink(),
+        NoEmergency() || SafetyCheckPending() => const SizedBox.shrink(),
       },
     );
   }

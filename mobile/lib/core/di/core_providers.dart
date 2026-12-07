@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:safetysystem/core/config/app_config.dart';
@@ -14,6 +16,7 @@ import 'package:safetysystem/core/platform/plugin_phone_access.dart';
 import 'package:safetysystem/core/platform/push_messaging.dart';
 import 'package:safetysystem/core/platform/sms_sender.dart';
 import 'package:safetysystem/core/time/clock.dart';
+import 'package:safetysystem/core/time/timer_starter.dart';
 
 /// The build settings. The app's start-up (bootstrap.dart) overrides this with
 /// the values it read; tests override it with their own.
@@ -32,6 +35,9 @@ final appDatabaseProvider = Provider<AppDatabase>(
 );
 
 final clockProvider = Provider<Clock>((ref) => const SystemClock());
+
+/// Timers that wait in real time; tests override it to control time.
+final timerStarterProvider = Provider<TimerStarter>((ref) => Timer.new);
 
 final appLoggerProvider = Provider<AppLogger>(
   (ref) => const DeveloperAppLogger(),

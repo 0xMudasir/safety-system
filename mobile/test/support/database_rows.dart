@@ -11,6 +11,7 @@ final testTime = DateTime.utc(2026, 12, 5, 9, 30);
 UsersCompanion aUser({
   String id = testUserId,
   AppLanguage language = AppLanguage.english,
+  int safetyCheckTimeoutSeconds = 60,
 }) => UsersCompanion.insert(
   id: id,
   name: 'Ayesha Khan',
@@ -18,7 +19,7 @@ UsersCompanion aUser({
   phoneNumber: testPhoneNumber,
   accountStatus: AccountStatus.active,
   language: language,
-  safetyCheckTimeoutSeconds: 60,
+  safetyCheckTimeoutSeconds: safetyCheckTimeoutSeconds,
   routeDeviationMeters: 100,
   delayThresholdMinutes: 10,
   lowBatteryPercent: 15,

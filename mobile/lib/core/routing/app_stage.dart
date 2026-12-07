@@ -7,9 +7,9 @@ import 'package:safetysystem/features/onboarding/domain/access_check.dart';
 import 'package:safetysystem/features/onboarding/presentation/access_controller.dart';
 
 /// Where the user is in the app: the [AccountStage], then, once signed in, an
-/// emergency, the mandatory onboarding and the permission checks (UC-01,
-/// UC-02, FR-50, FR-55). Each stage has its own screens, and the router shows
-/// no others.
+/// emergency or a safety check, the mandatory onboarding and the permission
+/// checks (UC-01, UC-02, UC-07, FR-50, FR-55). Each stage has its own
+/// screens, and the router shows no others.
 enum AppStage {
   signedOut,
   emailNotVerified,
@@ -29,6 +29,10 @@ enum AppStage {
   /// The app itself.
   ready,
 
+  /// SCR-12 Safety check, while a check waits for the user's answer (UC-07).
+  /// Like an emergency, it comes before every check of the phone.
+  safetyCheck,
+
   /// SCR-13 Emergency active, while an emergency is going on (UC-02). It
   /// comes before every check, so nothing hides an emergency.
   emergency;
@@ -43,6 +47,7 @@ enum AppStage {
     AccountStage.profileMissing => profileMissing,
     AccountStage.signedIn => switch ((emergency, access)) {
       (EmergencyActive(), _) => AppStage.emergency,
+      (SafetyCheckPending(), _) => AppStage.safetyCheck,
       (_, null) => checking,
       (_, AccessCheck(onboardingConfirmed: false)) => onboarding,
       (_, AccessCheck(isBlocked: true)) => blocked,

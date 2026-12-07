@@ -4,12 +4,16 @@ import 'package:safetysystem/core/di/sync_providers.dart';
 import 'package:safetysystem/features/account/auth_providers.dart';
 import 'package:safetysystem/features/emergency/data/incident_store.dart';
 import 'package:safetysystem/features/emergency/data/queued_incident_sync.dart';
+import 'package:safetysystem/features/emergency/data/queued_safety_check_sync.dart';
 import 'package:safetysystem/features/emergency/data/safe_audience_store.dart';
+import 'package:safetysystem/features/emergency/data/safety_check_store.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_service.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_sources.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
 import 'package:safetysystem/features/emergency/domain/safe_notice.dart';
+import 'package:safetysystem/features/emergency/domain/safety_check_service.dart';
 import 'package:safetysystem/features/emergency/presentation/localized_safe_texts.dart';
+import 'package:safetysystem/features/emergency/presentation/safety_check_notification.dart';
 
 /// The hand-over from M1 to M4 (FR-22, FR-23).
 final emergencyCommunicatorProvider = Provider<EmergencyCommunicator>(
@@ -31,6 +35,19 @@ final emergencyServiceProvider = Provider<EmergencyService>(
       logger: ref.watch(appLoggerProvider),
     ),
     location: ref.watch(locationSourceProvider),
+    ids: ref.watch(idGeneratorProvider),
+    clock: ref.watch(clockProvider),
+    logger: ref.watch(appLoggerProvider),
+  ),
+);
+
+final safetyCheckServiceProvider = Provider<SafetyCheckService>(
+  (ref) => SafetyCheckService(
+    auth: ref.watch(authServiceProvider),
+    local: SafetyCheckStore(ref.watch(appDatabaseProvider)),
+    sync: QueuedSafetyCheckSync(ref.watch(syncQueueProvider)),
+    notice: SafetyCheckNotification(ref.watch(localNotificationsProvider)),
+    emergencies: ref.watch(emergencyServiceProvider),
     ids: ref.watch(idGeneratorProvider),
     clock: ref.watch(clockProvider),
     logger: ref.watch(appLoggerProvider),

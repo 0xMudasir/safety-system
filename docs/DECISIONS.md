@@ -1127,6 +1127,24 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - 5.2: geolocator 14.0.1.
   - FR-1: with a screen reader, the SOS button's action starts the emergency without the 2-second hold.
 
+### D-034 · iOS paused; Android only for now
+- Date: 2026-12-07 · Step: after E1 · Decided by: the user
+- Decision:
+  - **Android only, until the user says to resume iOS.** Every step is built and tested on Android. A step counts as done when its Android part is done.
+  - **iOS stays in scope.**
+    - The `ios/` folder, the iOS files already written (for example `SmsChannel.swift`) and every mention of iOS in the documents and the SRS stay as they are.
+  - **Skipped while paused:**
+    - Firebase iOS app setup, `GoogleService-Info.plist` and the APNs key.
+    - Codemagic builds, including the plan's iOS build checks at F10, J6, V4 and D4.
+    - New iOS platform code, for example the Swift message composer for alert SMS in C3.
+    - Each skipped item is listed in `CLAUDE.md` §9 under "Paused: iOS (resume when told)", so nothing is forgotten.
+  - **The code stays cross-platform:**
+    - Shared Dart code never depends on Android-only code.
+    - Platform code stays behind the interfaces in `lib/core/platform/`, so iOS can be added later without rewriting anything.
+  - **F10:** its Android part (the Home shell, D-032) is done, so F10 is done. Its first iOS build on Codemagic (D-026) moves to the paused list.
+- Reason: the team develops and tests on Android, and the 60 % checkpoint is shown on Android phones. The iOS work needs accounts (Apple Developer Program, Codemagic) that aren't ready, and it shouldn't hold up the steps.
+- SRS impact: none, iOS remains in scope.
+
 ---
 
 ## D. SRS sections to complete or correct after development

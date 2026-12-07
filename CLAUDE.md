@@ -18,7 +18,17 @@ You are building the **AI-Enabled Intelligent Personal Safety & Threat Detection
    - update the progress %;
    - add a 2–3 line entry to §10 (keep only the latest 5; move older ones to `docs/SESSION_LOG.md`).
 8. Commit with a Conventional Commit message ending in the step ID, e.g. `feat(backend): add contacts module [B5]`.
-9. Tell the user: the step finished, the progress %, the next step, and anything they must provide.
+9. End the reply with this report, after updating this file so the two match. Use it after every finished step, and also when a step is blocked (`STEP BLOCKED: <step ID and name>`):
+   ```
+   ---
+   STEP DONE: <step ID and name>
+   PROGRESS: <overall %> overall · <% left> left to the 60% checkpoint
+   NEXT STEP: <step ID and name>
+   NEEDS FROM ME: <each account, file, link or decision needed before the next step, and where to get it> or "Nothing"
+   PAUSED: iOS (Android only for now)
+   ---
+   ```
+   The % comes from the phase weights in `docs/DEVELOPMENT_PLAN.md`. Anything needed from the user is asked **before** a step starts, never halfway through it.
 
 If a session ends halfway through a step, write **"IN PROGRESS: <what is done> / <what is left>"** under the step in §9, so the next session continues from there.
 
@@ -128,7 +138,7 @@ Stop and ask before continuing when:
   - **Figma file link (F2)**
   - test phones (F8)
   - Mapbox token (J1)
-  - Apple Developer membership and APNs key, Codemagic (iOS checks, D4)
+  - Apple Developer membership and APNs key, Codemagic (iOS checks, D4): **paused** until iOS resumes (D-034)
   - cloud VM, domain and certificate (D1)
 - **A decision is Proposed or Open** in DECISIONS Sections A/B. In particular:
   - FR-3 discreet action (E5)
@@ -154,7 +164,13 @@ iOS limitations agreed with the team. Apply them in code, but the SRS doesn't me
 - **iOS push and TestFlight** need the paid Apple Developer Program and an APNs key in Firebase.
 
 Other notes:
-- The team mainly develops and tests on **Android**. Keep the iOS build passing on Codemagic at the end of F10, J6, V4 and D4.
+- The team mainly develops and tests on **Android**.
+- **iOS is paused (D-034): Android only until the user says to resume iOS.**
+  - iOS stays in scope. Never delete `ios/`, and never remove iOS from a document or the SRS.
+  - Skip iOS-only work: Firebase iOS setup, `GoogleService-Info.plist`, the APNs key, Codemagic builds (the plan's iOS checks at F10, J6, V4, D4) and new iOS platform code (for example the Swift composer in C3).
+  - A step is done when its Android part is done. Add each skipped iOS item to **"Paused: iOS (resume when told)"** in §9.
+  - Keep the code cross-platform. Shared Dart code never depends on Android-only code, and platform code stays behind `lib/core/platform/` interfaces, so iOS can be added later without rewriting anything.
+  - When iOS resumes, keep the iOS build passing on Codemagic at the end of J6, V4 and D4.
 
 ---
 
@@ -205,13 +221,21 @@ Other notes:
 
 ## 9. Progress
 
-**Overall: 42 %** · **Checkpoint target: 60 %**
+**Overall: 43 %** · **Checkpoint target: 60 %**
 
-**▶ NEXT STEP: E2 · Emergency active screen and "I'm safe".** Make sure the E1 pull request is merged, then `git switch main && git pull`. E1 (D-033) left `TODO(E2)`s in `emergency_state.dart` and `emergency_active_screen.dart`. **Still open from F10:** the first iOS build on Codemagic (D-026) waits for the team's Codemagic account and `GoogleService-Info.plist`; when the team is ready, run it (it builds `SmsChannel.swift` for the first time), then tick F10 and add 1 %.
+**▶ NEXT STEP: E2 · Emergency active screen and "I'm safe".** Start from an up-to-date `main` (`git switch main && git pull`). E1 (D-033) left `TODO(E2)`s in `emergency_state.dart` and `emergency_active_screen.dart`. Android only (D-034).
 
 **Still to do on real phones (team, two Android phones with SIM cards):**
 - F8 (D-030): signed in as a contact, a push from the backend shows in the foreground, in the background and after the app is closed, and "is safe" replaces "needs help"; also sign out (once P2 adds the button) and confirm alerts stop.
 - F9 (D-031): user A invites B by SMS, the SMS really arrives on B's phone, B accepts with the code, and A sees B as Active. (On the emulators the SMS left A but had to be delivered to B through the emulator console.)
+
+**Paused: iOS (resume when told)** (D-034; Android only until the user says to resume iOS):
+- F1/F10 (D-026): the first iOS build on Codemagic. It needs the team's Codemagic account, with the team's `GoogleService-Info.plist` given to Codemagic. It compiles `SmsChannel.swift` (F9) for the first time.
+- F8 (D-030): iOS push. It needs the Apple Developer Program and an APNs key uploaded to Firebase; then check a push on an iPhone in all three app states.
+- F9 (D-031): check the SMS invite on an iPhone (the pre-filled composer from `SmsChannel.swift`).
+- C3: the alert SMS through the iOS composer (Swift side).
+- J6, V4: the iOS build check on Codemagic.
+- D4: the iOS release build through Codemagic and TestFlight.
 
 ### Phase 0 · Setup (2 %)
 - [x] S1 Repository and tooling: https://github.com/0xMudasir/safety-system (private); CI passed on test PR #1
@@ -233,7 +257,7 @@ Other notes:
 - [x] B12 Jobs, OpenAPI docs, security review → **backend complete** *(tag `v0.3.0-backend` once merged)*
 
 ### Phase 2 · Mobile foundation (10 % → 42 %)
-- [x] F1 Flutter setup, Android + iOS *(first iOS build deferred to the end of F10, D-026)*
+- [x] F1 Flutter setup, Android + iOS *(first iOS build paused, D-034)*
 - [x] F2 Design system from Figma
 - [x] F3 Localization scaffold (EN/UR, RTL)
 - [x] F4 Encrypted local database
@@ -242,8 +266,7 @@ Other notes:
 - [x] F7 Mandatory onboarding + App blocked (SCR-07–08)
 - [x] F8 Push notifications *(checked on the emulator in all three app states; the real-phone check is still to do, see above)*
 - [x] F9 Trusted contacts (SCR-16–19) *(checked on two emulators; the real-phone check is still to do, see above)*
-- [ ] F10 Home shell + first iOS build
-  - IN PROGRESS: Home shell, tabs and navigation done and checked on the Android emulator (D-032) / first iOS build on Codemagic waits for the team's account and `GoogleService-Info.plist`
+- [x] F10 Home shell *(Android, D-032; the first iOS build is paused, D-034)*
 
 ### Phase 3 · M1 Emergency Activation (6 % → 48 %)
 - [x] E1 Manual SOS (hold 2 s) + emergency state
@@ -294,8 +317,8 @@ Other notes:
 
 ## 10. Session log (latest 5; older ones in `docs/SESSION_LOG.md`)
 
-- **2026-12-06 · F7:** Merged PR #22 (F6). Mandatory onboarding SCR-07 and App blocked SCR-08 with permission_handler 13.0.2 (A3.7); the app now compiles against API 37 for it (target stays 36). Seven items in order, only those the phone has (team: an iPhone shows four, Android 10 six); location asks while in use, then all the time; a refused item says what stops working, and its second tap opens the phone's settings. Battery optimization is covered by the plugin, so Kotlin is needed for "Pause app activity if unused" only. Continue queues API-05 and marks this phone (team: a new phone onboards again). The app checks at start-up, sign-in, every return and each emergency or journey change; an item off blocks it, put off while an emergency or journey is going on. One `AppStage` drives the routes. 45 texts in both ARB files (Urdu reviewed in P3). 273 tests; 17 of 17 mutations caught. On the Android 16 emulator a test account went through SCR-07 to Home (consent row checked); microphone, battery optimization and the unused-app switch each turned off in settings blocked the app on return, and restoring them unblocked it; then the account was deleted. D-029. Next: F8 (needs two Android phones).
 - **2026-12-06 · F8:** Merged PR #23 (F7). Push notifications with firebase_messaging 17.0.0 (A1.1) and flutter_local_notifications 23.0.4 (A3.10; Android desugaring with `desugar_jdk_libs` 2.1.4). The push ID is the Firebase installation ID from `register()` / `onRegistered` (the token calls are deprecated); it goes in API-03 `fcmToken`, and the backend sends with `fid:`. Firebase refuses `register()` unless a manifest and `Info.plist` flag turns it on, which only the emulator check showed; a test now guards both. The phone registers at start-up and sign-in and sends each ID through the queue as `PUT /me`; sign-out unregisters. On the backend, a push ID leaves any other user it was saved for. The app shows each data push itself, in the phone's language, on one "Emergency alerts" channel, with one notification per emergency ("is safe" replaces "needs help"). Tapping it opens the app; SCR-20 comes in C2. 308 mobile and 668 backend tests pass; mobile mutations 12 of 12 caught, backend 3 of 5 (the other 2 are equivalent). On the Android 16 emulator, alerts from the backend API reached a contact on screen, in the background and after the process was killed, and "is safe" replaced its alert; the test accounts were then deleted. The real-phone check is still to do (team). D-030. Next: F9 (needs two phones; ask how to send the SMS invite).
 - **2026-12-07 · F9:** Merged PR #24 (F8). Trusted contacts SCR-16–19 with flutter_contacts 2.6.4 (A3.9) and phone_numbers_parser 9.2.4 (A3.15). The user picks a phone contact; the number becomes E.164 with the country of the user's own number (team). API-07 answers the code, then the phone sends the SMS invite in the user's language: Kotlin `SmsManager` on Android, the pre-filled composer on iOS, behind `SmsSender` (A3.16, team). The contact shows Pending only once the phone reports the SMS sent; offline it is queued as not sent, and Resend reuses the kept code. The invited person types the code, sees whose invite it is through the new API-36 `POST /invites/preview` (POST so the code never sits in a URL), then accepts. Switches and Remove go through the queue; opening SCR-16 takes Active from the backend. New contacts: alerts on, voice off (team). 404 mobile and 678 backend tests pass; 15 of 15 mutations caught. On two Android 16 emulators A invited B, B accepted and A saw B as Active; the emulators didn't pass the SMS between them, so it was delivered to B through B's emulator console. Voice on and Remove reached the backend; the test accounts were then deleted. The real-phone check is still to do (team). D-031. Next: F10.
 - **2026-12-07 · F10 (part 1):** Merged PR #25 (F9). Home shell: SCR-09 Home from the Figma greets the user by the name kept on the phone (morning, afternoon or evening by the phone's clock), with the connection chip (Online, Offline, or Unknown when it can't be read; FR-49), the SOS button as a placeholder until E1, its hint, and the journey card, whose Start journey opens the Journey tab. The five main screens share the bottom navigation in one `ShellRoute`; opened screens cover it with a back arrow; Journey, Incidents and Settings say "Coming soon"; the Contacts tab opens SCR-16, resolving the three `TODO(F10)`s. The phone's back button on another tab returns to Home, so a back press never closes the app from a tab. Home shows the full name, not the Figma's first name. 14 texts in both ARB files (Urdu reviewed in P3). 431 tests; 14 of 14 mutations caught. On the Android 16 emulator a test account reached Home, matching the Figma; each tab opened, back went Home, and airplane mode turned the chip Offline and back; then it was deleted. The first iOS build waits for the team's Codemagic account, so F10 stays open. D-032. Next: F10 iOS build.
 - **2026-12-07 · E1:** Merged PR #26 (F10 part 1). Manual SOS with geolocator 14.0.1 (A3.6; later 14.x need a newer `dbus` than connectivity_plus 7.3.2). Holding SOS fills a red ring and starts the emergency after 2 s; letting go or sliding off starts nothing; a screen reader's action starts it at once. Starting saves the incident on the phone, queues API-12 first in the queue, then shows SCR-13 (start time, connection chip); the alerts (`EmergencyCommunicator`, C1) and the start location (10 s, else unavailable, FR-36) follow without delaying it, and their failures are only logged. A failed save still starts the emergency, with a note (FR-37). A new `emergency` router stage comes first, so SCR-13 can't be left and is the first screen after a restart. 4 texts in both ARB files. 475 tests (PER-1 ×20 under 2 s, REL-1 ×100); 18 of 18 mutations caught. On the Android 16 emulator a held SOS opened SCR-13 and reached the backend; Google's Location Accuracy dialog opened over it (that emulator setting was off), so the start location was unavailable after 10 s; restart reopened SCR-13; offline SOS synced with its location on reconnect; then the test account was deleted. D-033. Next: E2 (F10's iOS build still waits for the team).
+- **2026-12-07 · iOS paused:** Merged PR #27 (E1). The user paused iOS: Android only until they say to resume it (D-034; SRS impact: none, iOS remains in scope). A step is done when its Android part is done, so F10 is done; its first iOS build and the other iOS-only items are listed under "Paused: iOS (resume when told)" in §9. The code stays cross-platform behind `lib/core/platform/`. Every reply after a step (or a blocked step) now ends with the §1 report. Progress 43 %. Next: E2.

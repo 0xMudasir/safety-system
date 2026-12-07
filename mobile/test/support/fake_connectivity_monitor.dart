@@ -8,9 +8,11 @@ final class FakeConnectivityMonitor implements ConnectivityMonitor {
 
   final _changes = StreamController<bool>.broadcast(sync: true);
   bool _connected;
+  bool _unreadable = false;
 
   @override
-  Future<bool> isConnected() async => _connected;
+  Future<bool> isConnected() async =>
+      _unreadable ? throw Exception('No connection state.') : _connected;
 
   @override
   Stream<bool> get changes => _changes.stream;
@@ -21,6 +23,9 @@ final class FakeConnectivityMonitor implements ConnectivityMonitor {
 
   /// The phone can no longer tell whether it is online.
   void fail() => _changes.addError(StateError('No connection state.'));
+
+  /// Asking whether the phone is online fails.
+  void failReads() => _unreadable = true;
 
   void _set(bool connected) {
     _connected = connected;

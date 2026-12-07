@@ -11,10 +11,14 @@ import '../../support/themed_app.dart';
 
 /// A screen with a button that opens the "End the emergency?" dialog and
 /// records the choice made.
-Future<List<String?>> _pumpDialogOpener(WidgetTester tester) async {
+Future<List<String?>> _pumpDialogOpener(
+  WidgetTester tester, {
+  double textScale = 1,
+}) async {
   final choices = <String?>[];
   await pumpThemed(
     tester,
+    textScale: textScale,
     Builder(
       builder: (context) => AppButton(
         label: 'Open',
@@ -97,6 +101,26 @@ void main() {
         ),
       );
       semantics.dispose();
+    });
+
+    testWidgets('UI-3 on a small phone at twice the text size the dialog '
+        'scrolls to its choices instead of overflowing', (tester) async {
+      tester.view
+        ..physicalSize = const Size(640, 960)
+        ..devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await _pumpDialogOpener(tester, textScale: 2);
+
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.text("Yes, I'm safe"),
+        100,
+        scrollable: find.descendant(
+          of: find.byType(AppDialog),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(find.text("Yes, I'm safe").hitTestable(), findsOneWidget);
     });
   });
 }

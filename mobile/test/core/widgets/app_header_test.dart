@@ -67,5 +67,64 @@ void main() {
       );
       semantics.dispose();
     });
+
+    testWidgets('SRS 4.5 while an emergency is going on, a red dot comes '
+        'before the title, and screen readers hear only the title', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpThemed(
+        tester,
+        const AppHeader(title: 'Emergency active', emergencyDot: true),
+      );
+
+      final dot = find.descendant(
+        of: find.byType(AppHeader),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration ==
+                  const ShapeDecoration(
+                    shape: CircleBorder(),
+                    color: AppColors.emergency,
+                  ),
+        ),
+      );
+      expect(dot, findsOneWidget);
+      expect(tester.getSize(dot), const Size.square(AppSizes.headerDot));
+      expect(
+        tester.getTopLeft(find.text('Emergency active')).dx,
+        greaterThan(tester.getTopRight(dot).dx),
+      );
+      expect(
+        find.ancestor(
+          of: dot,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is ExcludeSemantics && widget.excluding,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(find.text('Emergency active')),
+        isSemantics(label: 'Emergency active', isHeader: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('SRS 4.5 other screens have no dot', (tester) async {
+      await pumpThemed(tester, const AppHeader(title: 'Settings'));
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is ShapeDecoration &&
+              (widget.decoration as ShapeDecoration).color ==
+                  AppColors.emergency,
+        ),
+        findsNothing,
+      );
+    });
   });
 }

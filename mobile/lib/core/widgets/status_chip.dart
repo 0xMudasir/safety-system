@@ -19,7 +19,8 @@ enum StatusTone {
 }
 
 /// A status shown as an icon, a word and a colour together, so it never
-/// depends on colour alone (SRS 4.5).
+/// depends on colour alone (SRS 4.5). Given less room than its word needs,
+/// as at a large text size, the word wraps instead of overflowing (UI-3).
 class StatusChip extends StatelessWidget {
   const StatusChip({
     required this.icon,
@@ -45,7 +46,12 @@ class StatusChip extends StatelessWidget {
       children: [
         Icon(icon, size: AppSizes.chipIcon, color: tone.content),
         const SizedBox(width: AppSpacing.xxs),
-        Text(label, style: AppTextStyles.chip.copyWith(color: tone.content)),
+        Flexible(
+          child: Text(
+            label,
+            style: AppTextStyles.chip.copyWith(color: tone.content),
+          ),
+        ),
       ],
     ),
   );

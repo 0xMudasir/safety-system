@@ -16,7 +16,8 @@ Future<T?> showAppDialog<T>({
 
 /// A dialog that asks the user to confirm: an icon, a title, a message and the
 /// choices side by side, such as "End the emergency?" with Cancel and Yes, I'm
-/// safe (SRS 4.5). Open it with [showAppDialog].
+/// safe (SRS 4.5). Taller than the screen, as at a large text size, it
+/// scrolls (UI-3). Open it with [showAppDialog].
 class AppDialog extends StatelessWidget {
   const AppDialog({
     required this.icon,
@@ -40,7 +41,7 @@ class AppDialog extends StatelessWidget {
     child: Semantics(
       scopesRoute: true,
       explicitChildNodes: true,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.dialog,
           AppSpacing.xxl,

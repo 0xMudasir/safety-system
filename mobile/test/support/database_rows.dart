@@ -30,17 +30,21 @@ UsersCompanion aUser({
 
 TrustedContactsCompanion aContact({
   String id = 'contact-1',
+  String ownerUserId = testUserId,
+  String name = 'Sara',
   String phoneNumber = testPhoneNumber,
   ContactStatus status = ContactStatus.active,
+  bool sosSharing = true,
+  DateTime? invitedAt,
 }) => TrustedContactsCompanion.insert(
   id: id,
-  ownerUserId: testUserId,
-  contactName: 'Sara',
+  ownerUserId: ownerUserId,
+  contactName: name,
   phoneNumber: phoneNumber,
   status: status,
-  sosSharing: true,
+  sosSharing: sosSharing,
   voiceAuthorized: false,
-  invitedAt: testTime,
+  invitedAt: invitedAt ?? testTime,
 );
 
 JourneysCompanion aJourney({String id = 'journey-1', DateTime? endedAt}) =>
@@ -100,11 +104,13 @@ EmergencyAlertsCompanion anAlert({
   String id = 'alert-1',
   String incidentId = 'incident-1',
   String trustedContactId = 'contact-1',
+  AlertChannel channel = AlertChannel.push,
+  AlertStatus status = AlertStatus.pending,
 }) => EmergencyAlertsCompanion.insert(
   id: id,
   incidentId: incidentId,
   trustedContactId: trustedContactId,
-  channel: AlertChannel.push,
-  status: AlertStatus.pending,
+  channel: channel,
+  status: status,
   createdAt: testTime,
 );

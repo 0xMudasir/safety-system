@@ -5,6 +5,7 @@ import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/features/emergency/data/incident_store.dart';
+import 'package:safetysystem/features/emergency/domain/emergency_overview.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
 
 import '../../../support/database_rows.dart';
@@ -109,5 +110,168 @@ void main() {
         expect(row.accuracyMeters, isNull);
       },
     );
+  });
+
+  group('Ending (FR-1, CLAUDE.md §4.4)', () {
+    test('FR-1 the end time is recorded on the incident, which is no longer '
+        'active', () async {
+      await store.save(testUserId, _incident('i-1', startedAt: testTime));
+      final endedAt = testTime.add(const Duration(minutes: 12));
+
+      await store.end('i-1', endedAt);
+
+      expect(await store.active(testUserId), isNull);
+      final row = await database.select(database.incidents).getSingle();
+      expect(row.endedAt?.toUtc(), endedAt);
+    });
+
+    test('FR-1 the end time is set once: a later end changes nothing, and '
+        'other incidents are left as they are', () async {
+      await store.save(testUserId, _incident('i-1', startedAt: testTime));
+      await store.save(testUserId, _incident('i-2', startedAt: testTime));
+      final endedAt = testTime.add(const Duration(minutes: 12));
+      await store.end('i-1', endedAt);
+
+      await store.end('i-1', endedAt.add(const Duration(minutes: 5)));
+
+      final rows = await database.select(database.incidents).get();
+      final endOf = {for (final row in rows) row.id: row.endedAt?.toUtc()};
+      expect(endOf, {'i-1': endedAt, 'i-2': null});
+    });
+  });
+
+  group('Overview for SCR-13 (FR-27, BR-6, BR-18, FR-36)', () {
+    Future<void> addContact(TrustedContactsCompanion contact) =>
+        database.into(database.trustedContacts).insert(contact);
+
+    Future<EmergencyOverview> overview() =>
+        store.watchOverview(testUserId, 'i-1').first;
+
+    setUp(() => store.save(testUserId, _incident('i-1', startedAt: testTime)));
+
+    test(
+      'BR-6 BR-18 only active contacts selected for SOS sharing are '
+      'listed, in the order they were added, each pending until alerted',
+      () async {
+        await addContact(
+          aContact(
+            id: 'c-2',
+            name: 'Hina',
+            phoneNumber: '+923002222222',
+            invitedAt: testTime.add(const Duration(minutes: 1)),
+          ),
+        );
+        await addContact(aContact(id: 'c-1', name: 'Ali'));
+        await addContact(
+          aContact(
+            id: 'c-3',
+            name: 'Sara',
+            phoneNumber: '+923003333333',
+            status: ContactStatus.invitePending,
+          ),
+        );
+        await addContact(
+          aContact(
+            id: 'c-4',
+            name: 'Zara',
+            phoneNumber: '+923004444444',
+            sosSharing: false,
+          ),
+        );
+        await addContact(
+          aContact(id: 'c-5', name: 'Omar', ownerUserId: 'user-2'),
+        );
+
+        expect((await overview()).alerts, const [
+          ContactAlert(contactName: 'Ali'),
+          ContactAlert(contactName: 'Hina'),
+        ]);
+      },
+    );
+
+    test("FR-27 each contact shows their alert's channel and status for this "
+        'emergency only', () async {
+      await store.save(testUserId, _incident('i-0', startedAt: testTime));
+      await addContact(aContact(id: 'c-1', name: 'Ali'));
+      await addContact(
+        aContact(id: 'c-2', name: 'Hina', phoneNumber: '+923002222222'),
+      );
+      await database
+          .into(database.emergencyAlerts)
+          .insert(
+            anAlert(
+              id: 'a-1',
+              incidentId: 'i-1',
+              trustedContactId: 'c-2',
+              channel: AlertChannel.sms,
+              status: AlertStatus.retrying,
+            ),
+          );
+      await database
+          .into(database.emergencyAlerts)
+          .insert(
+            anAlert(
+              id: 'a-0',
+              incidentId: 'i-0',
+              trustedContactId: 'c-1',
+              status: AlertStatus.failed,
+            ),
+          );
+
+      expect((await overview()).alerts, const [
+        ContactAlert(contactName: 'Ali'),
+        ContactAlert(
+          contactName: 'Hina',
+          channel: AlertChannel.sms,
+          status: AlertStatus.retrying,
+        ),
+      ]);
+    });
+
+    test('FR-36 the latest location of this emergency is shown, available or '
+        'not', () async {
+      expect((await overview()).location, isNull);
+
+      final first = LocationEvidence(
+        id: 'e-1',
+        incidentId: 'i-1',
+        fix: _fix,
+        recordedAt: _fix.recordedAt,
+      );
+      await store.saveLocation(first);
+      expect((await overview()).location, first);
+
+      final unavailable = LocationEvidence(
+        id: 'e-2',
+        incidentId: 'i-1',
+        fix: null,
+        recordedAt: _fix.recordedAt.add(const Duration(minutes: 1)),
+      );
+      await store.saveLocation(unavailable);
+      expect((await overview()).location, unavailable);
+    });
+
+    test('FR-27 the overview is read again when an alert changes', () async {
+      await addContact(aContact(id: 'c-1', name: 'Ali'));
+      final statuses = store
+          .watchOverview(testUserId, 'i-1')
+          .map((overview) => overview.alerts.single.status);
+
+      final seen = expectLater(
+        statuses,
+        emitsInOrder([AlertStatus.pending, AlertStatus.successful]),
+      );
+      await pumpEventQueue();
+      await database
+          .into(database.emergencyAlerts)
+          .insert(
+            anAlert(
+              incidentId: 'i-1',
+              trustedContactId: 'c-1',
+              status: AlertStatus.successful,
+            ),
+          );
+      await seen;
+    });
   });
 }

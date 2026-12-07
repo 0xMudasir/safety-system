@@ -5,15 +5,22 @@ import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/features/emergency/data/incident_store.dart';
+import 'package:safetysystem/features/emergency/data/safe_audience_store.dart';
+import 'package:safetysystem/features/emergency/domain/emergency_overview.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_service.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_sources.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
+import 'package:safetysystem/features/emergency/domain/safe_notice.dart';
+import 'package:safetysystem/features/emergency/presentation/localized_safe_texts.dart';
 
 import '../../../support/counting_ids.dart';
+import '../../../support/database_rows.dart';
 import '../../../support/fake_auth_service.dart';
 import '../../../support/fake_clock.dart';
+import '../../../support/fake_connectivity_monitor.dart';
 import '../../../support/fake_location_source.dart';
+import '../../../support/fake_sms_sender.dart';
 import '../../../support/recording_communicator.dart';
 import '../../../support/recording_incident_sync.dart';
 import '../../../support/recording_logger.dart';
@@ -34,6 +41,20 @@ final class _FullStorage implements LocalIncidents {
 
   @override
   Future<void> saveLocation(LocationEvidence evidence) async => throw _diskFull;
+
+  @override
+  Future<void> end(String incidentId, DateTime endedAt) async =>
+      throw _diskFull;
+
+  @override
+  Stream<EmergencyOverview> watchOverview(String userId, String incidentId) =>
+      Stream.error(_diskFull);
+}
+
+/// A profile that can't be read, so the contacts can't be told.
+final class _UnreadableAudience implements LocalSafeAudience {
+  @override
+  Future<SafeAudience?> of(String userId) async => throw _diskFull;
 }
 
 void main() {
@@ -45,13 +66,25 @@ void main() {
   late FakeLocationSource location;
   late RecordingLogger logger;
   late FakeClock clock;
+  late FakeConnectivityMonitor connectivity;
+  late FakeSmsSender sms;
   late String userId;
 
-  EmergencyService serviceOver(LocalIncidents local) => EmergencyService(
+  EmergencyService serviceOver(
+    LocalIncidents local, {
+    LocalSafeAudience? audience,
+  }) => EmergencyService(
     auth: auth,
     local: local,
     sync: sync,
     communicator: communicator,
+    safeNotice: SafeNotice(
+      connectivity: connectivity,
+      audience: audience ?? SafeAudienceStore(database),
+      sms: sms,
+      texts: const LocalizedSafeTexts(),
+      logger: logger,
+    ),
     location: location,
     ids: CountingIds('id'),
     clock: clock,
@@ -71,8 +104,18 @@ void main() {
     location = FakeLocationSource();
     logger = RecordingLogger();
     clock = FakeClock(DateTime.utc(2026, 12, 7, 22, 31));
+    connectivity = FakeConnectivityMonitor(connected: true);
+    sms = FakeSmsSender();
   });
-  tearDown(() => database.close());
+  tearDown(() async {
+    await connectivity.close();
+    await database.close();
+  });
+
+  List<String> errorsLogged() => [
+    for (final (level, message) in logger.entries)
+      if (level == LogLevel.error) message,
+  ];
 
   Future<List<EvidenceRow>> evidenceRows() =>
       database.select(database.evidence).get();
@@ -283,6 +326,148 @@ void main() {
         expect(message, isNot(contains('${fix.latitude}')));
         expect(message, isNot(contains('${fix.longitude}')));
       }
+    });
+  });
+
+  group('Ending an emergency (FR-1, UC-02 7b)', () {
+    test("FR-1 \"I'm safe\" records the end time on the phone and queues the "
+        'ended incident for the backend (API-12)', () async {
+      final service = serviceOver(store);
+      final active = await service.start(IncidentTrigger.manual);
+      clock.advance(const Duration(minutes: 12));
+
+      final ended = await service.end(active.incident);
+
+      final endedAt = DateTime.utc(2026, 12, 7, 22, 43);
+      expect(ended.endedAt, endedAt);
+      expect(ended.id, active.incident.id);
+      expect(await store.active(userId), isNull);
+      expect(await service.current(), const NoEmergency());
+      expect(sync.incidents.last, ended);
+    });
+
+    test('FR-1 the end time is set once: ending an ended incident changes '
+        'nothing', () async {
+      final service = serviceOver(store);
+      final active = await service.start(IncidentTrigger.manual);
+      final ended = await service.end(active.incident);
+      final queued = sync.incidents.length;
+      clock.advance(const Duration(minutes: 5));
+
+      expect(await service.end(ended), ended);
+      expect(sync.incidents, hasLength(queued));
+    });
+
+    test('BR-14 when the phone cannot save the end, the end still goes to '
+        'the backend, and the failure is logged', () async {
+      final service = serviceOver(_FullStorage());
+      final incident = Incident(
+        id: 'incident-1',
+        trigger: IncidentTrigger.manual,
+        startedAt: DateTime.utc(2026, 12, 7, 22, 30),
+      );
+
+      final ended = await service.end(incident);
+
+      expect(ended.endedAt, DateTime.utc(2026, 12, 7, 22, 31));
+      expect(sync.incidents.single, ended);
+      expect(errorsLogged(), ['The end of an emergency could not be saved']);
+    });
+
+    test('FR-44 when the queue cannot be saved, the end is still kept on the '
+        'phone, and the failure is logged', () async {
+      final service = serviceOver(store);
+      final active = await service.start(IncidentTrigger.manual);
+      sync.failing = true;
+
+      await service.end(active.incident);
+
+      expect(await store.active(userId), isNull);
+      expect(errorsLogged(), [
+        'The end of an emergency could not be queued for the backend',
+      ]);
+    });
+  });
+
+  group('Telling the contacts the user is safe (FR-1, BR-5)', () {
+    setUp(() async {
+      await database.into(database.users).insert(aUser(id: userId));
+      await database
+          .into(database.trustedContacts)
+          .insert(aContact(ownerUserId: userId, phoneNumber: '+923001111111'));
+    });
+
+    test('FR-1 BR-5 offline, the contacts are told by SMS', () async {
+      connectivity.disconnect();
+
+      await serviceOver(store).tellContactsSafe();
+
+      expect(sms.sent.single.phoneNumber, '+923001111111');
+    });
+
+    test('FR-1 online, the phone sends no SMS: the backend tells the contacts '
+        'by push when the ended incident reaches it', () async {
+      await serviceOver(store).tellContactsSafe();
+
+      expect(sms.sent, isEmpty);
+    });
+
+    test('BR-14 a failure while telling the contacts is logged', () async {
+      connectivity.disconnect();
+
+      await serviceOver(
+        store,
+        audience: _UnreadableAudience(),
+      ).tellContactsSafe();
+
+      expect(errorsLogged(), [
+        'The contacts could not be told that the user is safe',
+      ]);
+    });
+  });
+
+  group('What SCR-13 shows (FR-27, USE-2)', () {
+    test('FR-27 the overview follows the alerts as they change', () async {
+      final service = serviceOver(store);
+      final active = await service.start(IncidentTrigger.manual);
+      await database
+          .into(database.trustedContacts)
+          .insert(aContact(ownerUserId: userId, name: 'Ali'));
+      final overviews = service
+          .watchOverview(active.incident.id)
+          .map((overview) => overview.alerts);
+
+      final seen = expectLater(
+        overviews,
+        emitsInOrder([
+          [const ContactAlert(contactName: 'Ali')],
+          [
+            const ContactAlert(
+              contactName: 'Ali',
+              channel: AlertChannel.push,
+              status: AlertStatus.successful,
+            ),
+          ],
+        ]),
+      );
+      await pumpEventQueue();
+      await database
+          .into(database.emergencyAlerts)
+          .insert(
+            anAlert(
+              incidentId: active.incident.id,
+              status: AlertStatus.successful,
+            ),
+          );
+      await seen;
+    });
+
+    test('BR-14 a failed read of the overview is logged, and the screen keeps '
+        'what it showed', () async {
+      final overviews = serviceOver(_FullStorage()).watchOverview('incident-1');
+
+      await expectLater(overviews, emitsDone);
+      expect(errorsLogged(), ['The emergency overview could not be read']);
     });
   });
 }

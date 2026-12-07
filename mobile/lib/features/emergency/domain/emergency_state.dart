@@ -2,9 +2,10 @@ import 'package:safetysystem/features/emergency/domain/incident.dart';
 
 /// Where the user is in the emergency state machine (SRS 4.3 State Machine).
 /// A manual SOS goes straight from [NoEmergency] to [EmergencyActive], with no
-/// safety check first (BR-1, CLAUDE.md §4.1).
+/// safety check first (BR-1, CLAUDE.md §4.1). Confirming "I'm safe" ends the
+/// emergency: its end time is recorded on the incident, which is the Ended
+/// state, and the user is back to [NoEmergency] (FR-1).
 sealed class EmergencyState {
-  // TODO(E2): "I'm safe" ends the emergency and returns to NoEmergency.
   // TODO(E3): Safety Check Pending, between Normal and Emergency Active.
   const EmergencyState();
 }

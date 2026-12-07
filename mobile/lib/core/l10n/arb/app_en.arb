@@ -812,5 +812,129 @@
   "emergencyNotSaved": "This emergency couldn't be saved on your phone, but it goes on. Free some space on your phone.",
   "@emergencyNotSaved": {
     "description": "Note on SCR-13 when the emergency could not be saved on the phone, for example because storage is full (FR-37)."
+  },
+  "emergencyLocationSharing": "Sharing your location",
+  "@emergencyLocationSharing": {
+    "description": "Title of the location card on SCR-13 Emergency active when trusted contacts get the alerts and see the location (FR-24, FR-36)."
+  },
+  "emergencyLocationOwn": "Your location",
+  "@emergencyLocationOwn": {
+    "description": "Title of the location card on SCR-13 when no trusted contact gets the alerts, so no one sees the location."
+  },
+  "emergencyLocationWith": "With {names}",
+  "@emergencyLocationWith": {
+    "description": "SCR-13 location card: the trusted contacts who see the location.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Ali and Hina"
+      }
+    }
+  },
+  "emergencyLocationUpdated": "Updated {time}",
+  "@emergencyLocationUpdated": {
+    "description": "SCR-13 location card: when the latest location was taken, in the phone's time format.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "10:31 PM"
+      }
+    }
+  },
+  "emergencyLocationUnavailable": "Location unavailable",
+  "@emergencyLocationUnavailable": {
+    "description": "SCR-13 location card: the phone couldn't find the user's location (FR-36)."
+  },
+  "emergencyLocationFinding": "Finding your location",
+  "@emergencyLocationFinding": {
+    "description": "SCR-13 location card: the phone is still finding the user's location after the emergency started."
+  },
+  "nameListSeparator": ", ",
+  "@nameListSeparator": {
+    "description": "Between names in a list of people, such as \"Ali, Hina and Sara\". Keep the space after the comma."
+  },
+  "nameListLast": "{names} and {last}",
+  "@nameListLast": {
+    "description": "The last name of a list of people, such as \"Ali, Hina and Sara\".",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Ali, Hina"
+      },
+      "last": {
+        "type": "String",
+        "example": "Sara"
+      }
+    }
+  },
+  "emergencyAlertsTitle": "Alerts",
+  "@emergencyAlertsTitle": {
+    "description": "Title of the card on SCR-13 that shows each trusted contact's alert (FR-27)."
+  },
+  "emergencyAlertPush": "Push alert",
+  "@emergencyAlertPush": {
+    "description": "SCR-13: the contact's alert goes through the app (FR-22)."
+  },
+  "emergencyAlertSms": "SMS alert",
+  "@emergencyAlertSms": {
+    "description": "SCR-13: the contact's alert goes by SMS (FR-23)."
+  },
+  "emergencyAlertNotSent": "Not sent yet",
+  "@emergencyAlertNotSent": {
+    "description": "SCR-13: the contact's alert hasn't been sent yet."
+  },
+  "alertPending": "Pending",
+  "@alertPending": {
+    "description": "Status of an alert whose result is not known yet (FR-27)."
+  },
+  "alertDelivered": "Delivered",
+  "@alertDelivered": {
+    "description": "Status of a push alert that reached the contact's app (FR-27)."
+  },
+  "alertSent": "Sent",
+  "@alertSent": {
+    "description": "Status of an SMS alert the phone sent (FR-27)."
+  },
+  "alertRetrying": "Retrying",
+  "@alertRetrying": {
+    "description": "Status of an alert that failed and is being sent again (FR-25, FR-27)."
+  },
+  "alertFailed": "Failed",
+  "@alertFailed": {
+    "description": "Status of an alert that could not be sent (FR-27)."
+  },
+  "emergencyNoContacts": "No trusted contact gets your alerts. When you're safe, go to Contacts to add someone, or turn on SOS alerts for an active contact.",
+  "@emergencyNoContacts": {
+    "description": "Note on SCR-13 when no active trusted contact is selected for SOS sharing: what is missing and how to fix it (FR-1, UC-02 E1)."
+  },
+  "imSafe": "I'm safe",
+  "@imSafe": {
+    "description": "Green button on SCR-13 that ends the emergency after a confirmation (FR-1)."
+  },
+  "endEmergencyTitle": "End the emergency?",
+  "@endEmergencyTitle": {
+    "description": "Title of SCR-15, the dialog that confirms ending the emergency (FR-1)."
+  },
+  "endEmergencyMessage": "Your contacts will be told you're safe.",
+  "@endEmergencyMessage": {
+    "description": "SCR-15: what happens when the user confirms (FR-1)."
+  },
+  "endEmergencyNoContacts": "No contact gets your alerts, so no one will be told.",
+  "@endEmergencyNoContacts": {
+    "description": "SCR-15 when no trusted contact gets the alerts (FR-1)."
+  },
+  "endEmergencyConfirm": "Yes, I'm safe",
+  "@endEmergencyConfirm": {
+    "description": "Green button on SCR-15 that ends the emergency (FR-1)."
+  },
+  "userSafeSms": "{name} is safe. They ended their emergency on PINGO.",
+  "@userSafeSms": {
+    "description": "SMS a trusted contact gets, without internet, when the person ends their emergency with I'm safe (FR-1). Sent in the person's language.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ayesha Khan"
+      }
+    }
   }
 }

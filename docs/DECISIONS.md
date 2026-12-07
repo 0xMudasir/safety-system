@@ -1145,6 +1145,59 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 - Reason: the team develops and tests on Android, and the 60 % checkpoint is shown on Android phones. The iOS work needs accounts (Apple Developer Program, Codemagic) that aren't ready, and it shouldn't hold up the steps.
 - SRS impact: none, iOS remains in scope.
 
+### D-035 · Emergency active screen and "I'm safe" (step E2)
+- Date: 2026-12-07 · Step: E2 · Decided by: developer
+- Decision:
+  - **SCR-13, from the Figma (FR-27, UC-02 6b):**
+    - The header "Emergency active" has a small red dot before it (`AppHeader.emergencyDot`). It is decoration only: the title says the same, and screen readers skip the dot.
+    - Under it: the start time and the connection chip (E1), then the FR-37 note when the incident couldn't be saved on the phone.
+    - **Location card:** "Sharing your location" with "With Ali and Hina" (the contacts selected for SOS sharing, in the order they were added, joined in the user's language), or "Your location" when there are none. Its last line says "Finding your location" until the start location is in, then "Updated 9:41 AM" or "Location unavailable" (FR-36). The map comes with J1, which brings Mapbox (`TODO(J1)`).
+    - **Alerts card:** one row per contact selected for SOS sharing, with how the alert went (Push alert, SMS alert, or Not sent yet) and a status chip. A push that succeeded reads **Delivered** (green), because it reached the contact's app; an SMS that succeeded reads **Sent** (grey), because it has only left the phone. The other chips are Pending, Retrying and Failed. Until C1 sends alerts, every row reads Not sent yet / Pending.
+    - The screen reads all of this from the phone and updates on every change to the contacts, alerts or location evidence, so C1 to C5 only have to write the rows.
+    - **No contact selected for SOS sharing:** a note says no trusted contact gets the alerts and how to add one once the user is safe, and there is no alerts card.
+    - **Hold to talk (M5) and Add details (M6)** are not on the screen until V2 and I2 build them (`TODO(V2)`, `TODO(I2)`). The plan suggested one switch per module in `core/config`; there is none, because a switch would only hide buttons that do nothing, which is dead code (CLAUDE.md §5). The result is the same: the checkpoint shows only working controls.
+    - **Large text (UI-3):** the status sits at the end of its contact's row; when it doesn't fit beside the name, it moves under it. Two shared widgets changed for this: a status chip's word wraps when the chip gets less room than it needs, and a dialog taller than the screen scrolls.
+  - **"I'm safe" (FR-1, CLAUDE.md §4.4):**
+    - The green "I'm safe" button opens SCR-15, "End the emergency?", with Cancel and "Yes, I'm safe". When no contact gets the alerts, its message says no one will be told.
+    - Cancel, back, or a tap outside the dialog keeps the emergency going.
+    - **Confirming:**
+      1. The end time (UTC) is saved on the phone, only if the incident has none yet.
+      2. The incident with `endedAt` is queued as API-12. The queue keeps one operation per record, so an unsent start is replaced by the ended incident. The backend sets `endedAt` once and pushes "is safe" to the contacts selected for SOS sharing (B7, B8).
+      3. The app leaves the emergency and shows Home.
+      4. Then the contacts are told (below), without holding up Home.
+    - `endedAt` is set once: the phone writes it only where it is empty, an incident already ended is returned unchanged, and the controller runs one ending at a time.
+    - A failure to save or queue the end is logged (ERROR) and doesn't keep the user in the emergency. If the save failed, the emergency is read from the phone again at the next start.
+    - The app doesn't keep an Ended state of its own (Figure 4.8): ending returns to no emergency, and the ended incident stays on the phone for the incident list (I1).
+  - **Telling the contacts that the user is safe (`SafeNotice`):**
+    - **Online:** the phone sends nothing more; the backend's push follows API-12.
+    - **Offline, or when the phone can't tell:** the phone sends each contact selected for SOS sharing an SMS in the language of the user's profile: "Sara is safe. They ended their emergency on PINGO." (`userSafeSms`). It goes through the existing `SmsSender` (Kotlin `SmsManager`; on iOS the composer, paused, D-034).
+    - The ended incident still waits in the queue, so contacts told by SMS may also get the push once the phone is back online. Two messages are better than none.
+    - SMS that weren't sent are counted in one WARN line, with no numbers, names or text (CLAUDE.md §4.12). A failure here is logged and never brings the emergency back.
+  - **Texts:** 24 new messages in both ARB files. The Urdu wording is reviewed in P3.
+- Checked:
+  - Tests and analysis:
+    - 520 mobile tests pass (45 new); `flutter analyze` and `dart format` report nothing.
+    - Mutations: 25 tried. 23 were caught at once. One survivor showed that an SMS the user cancels wasn't tested as "not sent"; a new test now catches it. The other showed that reading a location checked the "available" flag as well as the coordinates, which the phone always keeps together; the extra check was removed. They covered:
+      - ending: an incident already ended, the end saved and queued with its time, one ending at a time, Cancel, the contacts told after the state changes;
+      - telling the contacts: online sends nothing, offline or unknown sends, the user's language, only active contacts with SOS sharing, failures and cancelled SMS counted;
+      - the phone: the end written only once, the overview following alerts and location, the alerts of this incident only, the newest location, recipients in the order they were added;
+      - the screen: the no-contacts note and dialog, Delivered versus Sent, Finding versus unavailable, the header dot, the joined names, the chip at the row's end, the dialog scrolling, the chip wrapping.
+  - On the Android 16 emulator:
+    - A script made two test accounts: the owner, and a contact who accepted the owner's invite by API with SOS alerts on. The owner signed in on the emulator, finished "Before you start", and Contacts showed the contact as Active.
+    - A held SOS opened SCR-13: the red dot, "Started 10:26 PM", Online, "Sharing your location / With Bilal Contact", and under Alerts "Bilal Contact · Not sent yet · Pending", then "I'm safe". Google's Location Accuracy dialog opened again (D-033); it was turned on, but after the 10-second limit, so the card said "Location unavailable".
+    - **Layout found on the phone:** in the first build the Pending chip sat in the middle of its row, because the first large-text fix gave the chip half the row. The row now wraps instead (above), and the next build showed the chip at the end.
+    - After the app was reinstalled and opened again, SCR-13 was the first screen.
+    - "I'm safe" opened SCR-15, "End the emergency? Your contacts will be told you're safe." Cancel kept SCR-13. "Yes, I'm safe" showed Home, and the backend had the incident's `ended_at` at the moment of confirming.
+    - **Offline:** a second SOS showed "Updated 10:32 PM" on the location card. With Wi-Fi and mobile data off (airplane mode would also have stopped SMS), the chip said Offline. Confirming showed Home, and the phone's sent messages had "Sara Owner is safe. They ended their emergency on PINGO." to the contact's number. The backend had no end yet. Once the connection came back, the end reached it with the time of confirming, not of reconnecting, together with both start locations.
+    - The contact had no push ID, so the backend sent no push; the "is safe" push itself was checked in F8.
+    - The backend logged no warnings or errors. Both test accounts were deleted from Firebase and the database, and the app's data from the emulator.
+- Reason:
+  - The screen shows the state the phone keeps, so it is right offline and after a restart, and later steps fill it without changing it.
+  - Ending on the phone first and telling the contacts afterwards means a slow network or SMS can never keep the user in the emergency.
+- SRS impact:
+  - SCR-13: no map until J1. The Hold to talk and Add details buttons appear with V2 and I2.
+  - FR-1, UC-02 7b: offline, contacts are told by SMS and may later also get the push.
+
 ---
 
 ## D. SRS sections to complete or correct after development

@@ -71,6 +71,10 @@ final class SyncQueue {
     unawaited(_sendDue());
   }
 
+  /// Whether an operation for the record [id] is still waiting to be sent,
+  /// for example a removal made offline.
+  Future<bool> isQueued(String id) => _store.contains(id);
+
   /// Completes when the queue has stopped sending.
   @visibleForTesting
   Future<void> get idle => _sending ?? Future<void>.value();

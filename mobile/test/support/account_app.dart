@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:safetysystem/app.dart';
@@ -6,6 +7,7 @@ import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/l10n/generated/app_localizations.dart';
 import 'package:safetysystem/core/l10n/language_controller.dart';
 import 'package:safetysystem/core/platform/phone_access.dart';
+import 'package:safetysystem/core/routing/app_router.dart';
 import 'package:safetysystem/core/widgets/app_button.dart';
 import 'package:safetysystem/core/widgets/app_header.dart';
 import 'package:safetysystem/core/widgets/app_text_field.dart';
@@ -22,12 +24,19 @@ const _scrollStep = 100.0;
 /// The whole app over an [AccountHarness], driven the way a user would: by
 /// the texts on the screen in [language].
 final class AccountApp {
-  AccountApp(this.tester, this.harness, {this.language = AppLanguage.english})
-    : l10n = lookupAppLocalizations(language.locale);
+  AccountApp(
+    this.tester,
+    this.harness, {
+    this.language = AppLanguage.english,
+    this.overrides = const [],
+  }) : l10n = lookupAppLocalizations(language.locale);
 
   final WidgetTester tester;
   final AccountHarness harness;
   final AppLanguage language;
+
+  /// More fakes, for the features after onboarding.
+  final List<Override> overrides;
   final AppLocalizations l10n;
 
   ProviderContainer get _container =>
@@ -36,7 +45,10 @@ final class AccountApp {
   /// Starts the app, as no one is signed in yet: SCR-01 Welcome.
   Future<void> start() async {
     await tester.pumpWidget(
-      ProviderScope(overrides: harness.overrides, child: const PingoApp()),
+      ProviderScope(
+        overrides: [...harness.overrides, ...overrides],
+        child: const PingoApp(),
+      ),
     );
     _container.read(languageProvider.notifier).choose(language);
     await tester.pumpAndSettle();
@@ -66,6 +78,16 @@ final class AccountApp {
     );
     await tester.pump();
   }
+
+  /// Goes to [location], as a link would.
+  // TODO(F10): open the contact screens from the Contacts tab instead.
+  Future<void> open(String location) async {
+    _container.read(routerProvider).go(location);
+    await tester.pumpAndSettle();
+  }
+
+  /// Taps what [finder] finds, scrolling to it first.
+  Future<void> tap(Finder finder) => _tap(finder);
 
   /// Taps the button labelled [label].
   Future<void> tapButton(String label) =>

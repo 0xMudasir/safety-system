@@ -20,6 +20,7 @@ class AppTextField extends StatefulWidget {
     this.autofillHints,
     this.isPassword = false,
     this.readOnly = false,
+    this.labelInside = false,
     this.helperText,
     this.errorText,
     this.onChanged,
@@ -40,6 +41,10 @@ class AppTextField extends StatefulWidget {
   /// Shows a value the user can read and select but not change, such as the
   /// account's email on SCR-06 Profile.
   final bool readOnly;
+
+  /// Shows [label] inside the empty field instead of above it, as in a search
+  /// field such as SCR-17's. Screen readers read it either way.
+  final bool labelInside;
 
   /// Help shown under the field while there is no error.
   final String? helperText;
@@ -67,10 +72,12 @@ class _AppTextFieldState extends State<AppTextField> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        ExcludeSemantics(
-          child: Text(widget.label, style: AppTextStyles.fieldLabel),
-        ),
-        const SizedBox(height: AppSpacing.xs),
+        if (!widget.labelInside) ...[
+          ExcludeSemantics(
+            child: Text(widget.label, style: AppTextStyles.fieldLabel),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+        ],
         Semantics(
           label: widget.label,
           child: TextField(
@@ -103,6 +110,8 @@ class _AppTextFieldState extends State<AppTextField> {
   InputDecoration _decoration(BuildContext context, {required bool hasError}) =>
       InputDecoration(
         isDense: true,
+        hintText: widget.labelInside ? widget.label : null,
+        hintStyle: AppTextStyles.fieldHint,
         constraints: const BoxConstraints(minHeight: AppSizes.fieldHeight),
         contentPadding: const EdgeInsetsDirectional.only(
           end: AppSpacing.fieldInset,

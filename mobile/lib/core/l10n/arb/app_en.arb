@@ -484,5 +484,255 @@
   "pushSafeBody": "They ended their emergency.",
   "@pushSafeBody": {
     "description": "Text of the notification a trusted contact gets when the person ends their emergency."
+  },
+  "contactsTitle": "Trusted contacts",
+  "@contactsTitle": {
+    "description": "Title of SCR-16, the list of the user's trusted contacts."
+  },
+  "contactsIntro": "Only active contacts get your alerts.",
+  "@contactsIntro": {
+    "description": "Line at the top of SCR-16 Trusted contacts."
+  },
+  "contactsEmpty": "You have no trusted contacts yet. Add someone who can help you in an emergency.",
+  "@contactsEmpty": {
+    "description": "Shown on SCR-16 while the user has no trusted contacts."
+  },
+  "contactActive": "Active",
+  "@contactActive": {
+    "description": "Status chip of a trusted contact who accepted the invite."
+  },
+  "contactPending": "Pending",
+  "@contactPending": {
+    "description": "Status chip of a trusted contact who hasn't accepted the invite yet."
+  },
+  "contactAlertsOn": "Alerts on",
+  "@contactAlertsOn": {
+    "description": "Under an active contact's name: the contact gets the user's SOS alerts."
+  },
+  "contactAlertsOff": "Alerts off",
+  "@contactAlertsOff": {
+    "description": "Under an active contact's name: the contact doesn't get the user's SOS alerts."
+  },
+  "contactVoiceOn": "Voice on",
+  "@contactVoiceOn": {
+    "description": "Under an active contact's name: the contact may join the user's SOS voice."
+  },
+  "contactVoiceOff": "Voice off",
+  "@contactVoiceOff": {
+    "description": "Under an active contact's name: the contact may not join the user's SOS voice."
+  },
+  "contactSummary": "{first} · {second}",
+  "@contactSummary": {
+    "description": "Two short facts about a contact, one after the other, such as 'Alerts on · Voice off'.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "Alerts on"
+      },
+      "second": {
+        "type": "String",
+        "example": "Voice off"
+      }
+    }
+  },
+  "contactInviteSent": "Invite sent",
+  "@contactInviteSent": {
+    "description": "Under a pending contact's name: the SMS invite was sent."
+  },
+  "contactInviteNotSent": "Invite not sent",
+  "@contactInviteNotSent": {
+    "description": "Under a pending contact's name: the SMS invite couldn't be sent yet."
+  },
+  "contactResend": "Resend",
+  "@contactResend": {
+    "description": "Link next to a pending contact's invite status that sends the SMS invite again."
+  },
+  "contactsInvitations": "Invitations for you",
+  "@contactsInvitations": {
+    "description": "Link on SCR-16 to SCR-19, where the user accepts someone else's invite."
+  },
+  "addContact": "Add contact",
+  "@addContact": {
+    "description": "Button on SCR-16 and title of SCR-17, for adding a trusted contact."
+  },
+  "inviteSentNote": "Invite sent to {name}.",
+  "@inviteSentNote": {
+    "description": "Note on SCR-16 after the SMS invite was sent.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ali"
+      }
+    }
+  },
+  "inviteNotSentNote": "The invite to {name} wasn't sent. Tap Resend to try again.",
+  "@inviteNotSentNote": {
+    "description": "Note on SCR-16 when the SMS invite couldn't be sent, or the phone was offline.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ali"
+      }
+    }
+  },
+  "addContactSearch": "Search your phone contacts",
+  "@addContactSearch": {
+    "description": "Search field on SCR-17 Add contact."
+  },
+  "addContactNoneOnPhone": "Your phone has no contacts with a phone number.",
+  "@addContactNoneOnPhone": {
+    "description": "Shown on SCR-17 when the phone's contacts have no phone numbers."
+  },
+  "addContactNoMatch": "No contacts match your search.",
+  "@addContactNoMatch": {
+    "description": "Shown on SCR-17 when no phone contact matches the search."
+  },
+  "addContactNote": "They'll get an SMS invite. They become active after they install the app, sign in and accept.",
+  "@addContactNote": {
+    "description": "Note on SCR-17 about what happens after the invite."
+  },
+  "addContactSend": "Send SMS invite",
+  "@addContactSend": {
+    "description": "Button on SCR-17 that adds the selected person and sends the SMS invite."
+  },
+  "errorContactNoPhoneNumber": "This entry has no phone number the app can use. Pick another one.",
+  "@errorContactNoPhoneNumber": {
+    "description": "Error on SCR-17 when the picked number isn't a phone number."
+  },
+  "errorContactOwnNumber": "This is your own number. Pick someone else.",
+  "@errorContactOwnNumber": {
+    "description": "Error on SCR-17 when the user picks their own number."
+  },
+  "errorContactAlreadyAdded": "This person is already one of your trusted contacts.",
+  "@errorContactAlreadyAdded": {
+    "description": "Error on SCR-17 when the picked number is already a trusted contact."
+  },
+  "errorPhoneContactsUnreadable": "Your phone contacts couldn't be read. Go back and try again.",
+  "@errorPhoneContactsUnreadable": {
+    "description": "Error on SCR-17 when the phone's contacts can't be read."
+  },
+  "contactSosAlerts": "SOS alerts",
+  "@contactSosAlerts": {
+    "description": "Switch on SCR-18: the contact gets the user's emergency alerts."
+  },
+  "contactSosAlertsDetail": "Gets your alerts and location in an emergency",
+  "@contactSosAlertsDetail": {
+    "description": "Explanation under the SOS alerts switch on SCR-18."
+  },
+  "contactSosVoice": "SOS voice",
+  "@contactSosVoice": {
+    "description": "Switch on SCR-18: the contact may join the user's SOS voice."
+  },
+  "contactSosVoiceDetail": "Joins your SOS voice automatically",
+  "@contactSosVoiceDetail": {
+    "description": "Explanation under the SOS voice switch on SCR-18."
+  },
+  "contactRemove": "Remove contact",
+  "@contactRemove": {
+    "description": "Button on SCR-18 that removes the trusted contact."
+  },
+  "contactRemoveTitle": "Remove {name}?",
+  "@contactRemoveTitle": {
+    "description": "Title of the dialog that confirms removing a trusted contact.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ali"
+      }
+    }
+  },
+  "contactRemoveMessage": "They will no longer get your alerts, location or incidents.",
+  "@contactRemoveMessage": {
+    "description": "Text of the dialog that confirms removing a trusted contact."
+  },
+  "contactRemoveConfirm": "Remove",
+  "@contactRemoveConfirm": {
+    "description": "Button in the dialog that removes the trusted contact."
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Button that closes a dialog without doing anything."
+  },
+  "invitationsTitle": "Invitations",
+  "@invitationsTitle": {
+    "description": "Title of SCR-19, where the user accepts an invite to be someone's trusted contact."
+  },
+  "invitationsIntro": "Enter the invite code from the SMS you got.",
+  "@invitationsIntro": {
+    "description": "Line at the top of SCR-19 Invitations."
+  },
+  "invitationCode": "Invite code",
+  "@invitationCode": {
+    "description": "Label of the invite code field on SCR-19."
+  },
+  "invitationShow": "Show invite",
+  "@invitationShow": {
+    "description": "Button on SCR-19 that shows whose invite the typed code is."
+  },
+  "invitationWants": "wants you as a trusted contact",
+  "@invitationWants": {
+    "description": "Under the inviter's name on SCR-19."
+  },
+  "invitationAlerts": "You may get their SOS alerts and location during an emergency.",
+  "@invitationAlerts": {
+    "description": "On SCR-19: what accepting the invite allows."
+  },
+  "invitationVoice": "You may join their SOS voice.",
+  "@invitationVoice": {
+    "description": "On SCR-19: what accepting the invite allows."
+  },
+  "invitationIncidents": "You'll only see incidents they choose to share with you.",
+  "@invitationIncidents": {
+    "description": "On SCR-19: what accepting the invite allows."
+  },
+  "invitationAccept": "Accept",
+  "@invitationAccept": {
+    "description": "Button on SCR-19 that accepts the invite."
+  },
+  "invitationAccepted": "You're now {name}'s trusted contact.",
+  "@invitationAccepted": {
+    "description": "Note on SCR-19 after the user accepted the invite.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ayesha Khan"
+      }
+    }
+  },
+  "errorInviteCodeInvalid": "An invite code has {length} letters and numbers. Check the SMS and try again.",
+  "@errorInviteCodeInvalid": {
+    "description": "Error on SCR-19 when the typed code can't be an invite code.",
+    "placeholders": {
+      "length": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "errorInviteUnknown": "There's no open invite with this code. Check the code, or ask for a new invite.",
+  "@errorInviteUnknown": {
+    "description": "Error on SCR-19 when no open invite has the typed code."
+  },
+  "errorInviteOwn": "This is your own invite. Send it to the person you want to add.",
+  "@errorInviteOwn": {
+    "description": "Error on SCR-19 when the user types the code of their own invite."
+  },
+  "errorInviteUsed": "Someone else has already accepted this invite. Ask for a new one.",
+  "@errorInviteUsed": {
+    "description": "Error on SCR-19 when another person already accepted the invite."
+  },
+  "inviteSms": "{name} wants you as a trusted contact on PINGO, a personal safety app. Install PINGO, sign in, then go to Contacts, Invitations and enter the code {code}.",
+  "@inviteSms": {
+    "description": "The SMS invite sent to a new trusted contact, in the inviting user's language.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ayesha Khan"
+      },
+      "code": {
+        "type": "String",
+        "example": "K7MP2XQ9"
+      }
+    }
   }
 }

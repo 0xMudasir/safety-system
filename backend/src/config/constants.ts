@@ -26,6 +26,8 @@ export const ApiRoute = {
   CONTACT: '/contacts/:id',
   /** API-09 */
   INVITES_ACCEPT: '/invites/accept',
+  /** API-36 (D-031) */
+  INVITES_PREVIEW: '/invites/preview',
   /** API-10 */
   JOURNEY: '/journeys/:id',
   /** API-11 */

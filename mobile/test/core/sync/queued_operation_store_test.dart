@@ -181,6 +181,19 @@ void main() {
       expect(operation.attemptCount, 0);
     });
 
+    test(
+      'FR-44 tells whether a record still has an operation waiting',
+      () async {
+        await queue(_store, 'j-1', journeyPut('j-1'), now: _start);
+
+        expect(await _store.contains('j-1'), isTrue);
+        expect(await _store.contains('j-2'), isFalse);
+
+        await _store.complete((await _rows()).single);
+        expect(await _store.contains('j-1'), isFalse);
+      },
+    );
+
     test("FR-44 tells the caller when the queue can't be saved", () async {
       await _database.customStatement(
         'CREATE TRIGGER storage_full BEFORE INSERT ON queued_operations '

@@ -48,6 +48,11 @@ export interface SavedContact extends ContactSummary {
   readonly inviteCode?: string;
 }
 
+/** API-36: whose invite a code is, shown before the invited person accepts it (D-031). */
+export interface InvitePreview {
+  readonly ownerName: string;
+}
+
 /** API-09: the new link, as the contact who accepted sees it. */
 export interface AcceptedInvite {
   readonly id: string;

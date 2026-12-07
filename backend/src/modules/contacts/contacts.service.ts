@@ -9,6 +9,7 @@ import {
   type AcceptedInvite,
   type ContactInput,
   type ContactSummary,
+  type InvitePreview,
   type SavedContact,
   type SosRecipient,
   type TrustedContact,
@@ -145,6 +146,32 @@ export class ContactsService {
    * A code is single use (A5.10); accepting one's own invite again simply succeeds.
    */
   async acceptInvite(contactUserId: string, inviteCode: string): Promise<AcceptedInvite> {
+    const contact = await this.findInviteFor(contactUserId, inviteCode);
+    const accepted =
+      contact.contactUserId === contactUserId
+        ? contact
+        : await this.repository.markAccepted(contact.id, contactUserId);
+    if (accepted?.contactUserId !== contactUserId) {
+      throw new AppError(ErrorCode.CONFLICT, ErrorMessage.INVITE_ALREADY_USED);
+    }
+    return toAcceptedInvite(accepted, await this.ownerOf(accepted));
+  }
+
+  /**
+   * API-36: whose invite the code is, so the invited person knows whom they agree to help
+   * before accepting (BR-18, D-031). Refused as accepting it would be; the person who already
+   * accepted it may look again.
+   */
+  async previewInvite(contactUserId: string, inviteCode: string): Promise<InvitePreview> {
+    const contact = await this.findInviteFor(contactUserId, inviteCode);
+    if (contact.contactUserId !== null && contact.contactUserId !== contactUserId) {
+      throw new AppError(ErrorCode.CONFLICT, ErrorMessage.INVITE_ALREADY_USED);
+    }
+    return { ownerName: (await this.ownerOf(contact)).name };
+  }
+
+  /** The contact with [inviteCode], when [contactUserId] may accept it. */
+  private async findInviteFor(contactUserId: string, inviteCode: string): Promise<TrustedContact> {
     // Contacts belong to a registered profile, on both sides of the link.
     await this.usersService.requireProfile(contactUserId);
     const contact = await this.repository.findByInviteCode(inviteCode);
@@ -154,18 +181,14 @@ export class ContactsService {
     if (contact.ownerUserId === contactUserId) {
       throw new AppError(ErrorCode.VALIDATION_FAILED, ErrorMessage.OWN_INVITE);
     }
+    return contact;
+  }
 
-    const accepted =
-      contact.contactUserId === contactUserId
-        ? contact
-        : await this.repository.markAccepted(contact.id, contactUserId);
-    if (accepted?.contactUserId !== contactUserId) {
-      throw new AppError(ErrorCode.CONFLICT, ErrorMessage.INVITE_ALREADY_USED);
-    }
-    const owner = await this.usersService.findProfile(accepted.ownerUserId);
+  private async ownerOf(contact: TrustedContact): Promise<Profile> {
+    const owner = await this.usersService.findProfile(contact.ownerUserId);
     if (owner === undefined) {
       throw new Error('A trusted contact has no owner profile');
     }
-    return toAcceptedInvite(accepted, owner);
+    return owner;
   }
 }

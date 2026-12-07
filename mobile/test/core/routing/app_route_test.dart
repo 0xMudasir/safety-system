@@ -60,6 +60,31 @@ void main() {
       },
     );
 
+    test('FR-52 BR-10 the trusted contact screens are for the ready user', () {
+      for (final route in [
+        AppRoute.trustedContacts,
+        AppRoute.addContact,
+        AppRoute.contactDetails,
+        AppRoute.invitations,
+      ]) {
+        expect(route.stage, AppStage.ready, reason: route.name);
+      }
+    });
+
+    test(
+      'BR-10 SCR-18 names its contact in a query, so the stage check applies',
+      () {
+        final location = Uri.parse(AppRoute.contactDetailsOf('c-1'));
+
+        expect(location.path, AppRoute.contactDetails.path);
+        expect(location.queryParameters, {AppRoute.contactIdParameter: 'c-1'});
+        expect(
+          redirectFor(AppStage.signedOut, location.path),
+          AppRoute.welcome.path,
+        );
+      },
+    );
+
     test('SRS 4.5 an unknown path is left to the router', () {
       expect(AppRoute.at('/nowhere'), isNull);
       expect(redirectFor(AppStage.signedOut, '/nowhere'), isNull);

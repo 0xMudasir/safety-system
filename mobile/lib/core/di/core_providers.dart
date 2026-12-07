@@ -8,8 +8,10 @@ import 'package:safetysystem/core/platform/app_foreground.dart';
 import 'package:safetysystem/core/platform/device_details.dart';
 import 'package:safetysystem/core/platform/local_notifications.dart';
 import 'package:safetysystem/core/platform/phone_access.dart';
+import 'package:safetysystem/core/platform/phone_contacts.dart';
 import 'package:safetysystem/core/platform/plugin_phone_access.dart';
 import 'package:safetysystem/core/platform/push_messaging.dart';
+import 'package:safetysystem/core/platform/sms_sender.dart';
 import 'package:safetysystem/core/time/clock.dart';
 
 /// The build settings. The app's start-up (bootstrap.dart) overrides this with
@@ -67,4 +69,14 @@ final pushMessagingProvider = Provider<PushMessaging>(
 /// Shows notifications on the phone (DECISIONS A3.10).
 final localNotificationsProvider = Provider<LocalNotifications>(
   (ref) => PluginLocalNotifications(),
+);
+
+/// Sends SMS from the phone (DEP-5, DECISIONS A3.16).
+final smsSenderProvider = Provider<SmsSender>(
+  (ref) => PlatformSmsSender(logger: ref.watch(appLoggerProvider)),
+);
+
+/// The people in the phone's contacts (DECISIONS A3.9).
+final phoneContactsProvider = Provider<PhoneContacts>(
+  (ref) => const PluginPhoneContacts(),
 );

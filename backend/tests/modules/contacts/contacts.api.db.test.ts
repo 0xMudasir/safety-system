@@ -87,6 +87,16 @@ function acceptInvite(inviteCode: string, authorization = `Bearer ${CONTACT_TOKE
     .send({ inviteCode });
 }
 
+function previewInvite(
+  inviteCode: string,
+  authorization = `Bearer ${CONTACT_TOKEN}`,
+): request.Test {
+  return request(app)
+    .post('/api/v1/invites/preview')
+    .set('Authorization', authorization)
+    .send({ inviteCode });
+}
+
 function listContacts(authorization = OWNER): request.Test {
   return request(app).get('/api/v1/contacts').set('Authorization', authorization);
 }
@@ -487,6 +497,103 @@ describe('API-09 POST /invites/accept', () => {
     await request(app).delete(`/api/v1/contacts/${id}`).set('Authorization', OWNER);
 
     const response = await acceptInvite(inviteCode);
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe('API-36 POST /invites/preview', () => {
+  it('API-36 names the person who sent the invite, and leaves it pending (BR-18, D-031)', async () => {
+    const id = randomUUID();
+    const inviteCode = await addContact(id);
+
+    const response = await previewInvite(inviteCode);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ownerName: 'Ayesha Khan' });
+    expect((await listContacts()).body).toEqual([
+      { id, ...VALID_CONTACT, status: 'invite_pending' },
+    ]);
+  });
+
+  it('A5.10 reads a code typed in small letters with spaces around it', async () => {
+    const inviteCode = await addContact(randomUUID());
+
+    const response = await previewInvite(`  ${inviteCode.toLowerCase()} `);
+
+    expect(response.status).toBe(200);
+  });
+
+  it('A5.10 refuses a value that is not an invite code (400)', async () => {
+    const response = await previewInvite('ABCDEFG0');
+
+    expect(response.status).toBe(400);
+    expect(errorOf(response).message).toContain('body.inviteCode');
+  });
+
+  it("API-36 refuses the owner's own invite (400)", async () => {
+    const inviteCode = await addContact(randomUUID());
+
+    const response = await previewInvite(inviteCode, OWNER);
+
+    expect(response.status).toBe(400);
+    expect(errorOf(response).message).toBe('You cannot accept your own invite.');
+  });
+
+  it('API-36 answers 404 for a code nobody was given', async () => {
+    await addContact(randomUUID());
+
+    const response = await previewInvite('ABCDEFGH');
+
+    expect(response.status).toBe(404);
+  });
+
+  it('A5.10 refuses a code someone else has already used (409)', async () => {
+    const inviteCode = await addContact(randomUUID());
+    await acceptInvite(inviteCode);
+
+    const response = await previewInvite(inviteCode, `Bearer ${STRANGER_TOKEN}`);
+
+    expect(response.status).toBe(409);
+    expect(errorOf(response).code).toBe('CONFLICT');
+  });
+
+  it('API-36 lets the person who accepted the invite look at it again (200)', async () => {
+    const inviteCode = await addContact(randomUUID());
+    await acceptInvite(inviteCode);
+
+    const response = await previewInvite(inviteCode);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ownerName: 'Ayesha Khan' });
+  });
+
+  it('API-36 needs the person’s profile first (400)', async () => {
+    const inviteCode = await addContact(randomUUID());
+    await database.execute(sql`DELETE FROM users WHERE id = ${contactPerson.id}`);
+
+    const response = await previewInvite(inviteCode);
+
+    expect(response.status).toBe(400);
+    expect(errorOf(response).message).toBe('Create the profile first (PUT /me).');
+  });
+
+  it('SEC-1 API-36 refuses a request without a token (401), and the log has no code', async () => {
+    const inviteCode = await addContact(randomUUID());
+
+    const response = await request(app).post('/api/v1/invites/preview').send({ inviteCode });
+
+    expect(response.status).toBe(401);
+    expect(securityEvents.events).toHaveLength(1);
+    expect(JSON.stringify(securityEvents.events)).not.toContain(inviteCode);
+  });
+
+  it('FR-52 a removed contact’s invite can no longer be looked at (404)', async () => {
+    const id = randomUUID();
+    const inviteCode = await addContact(id);
+    await request(app).delete(`/api/v1/contacts/${id}`).set('Authorization', OWNER);
+
+    const response = await previewInvite(inviteCode);
 
     expect(response.status).toBe(404);
   });

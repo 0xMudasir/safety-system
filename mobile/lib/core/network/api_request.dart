@@ -21,6 +21,9 @@ final class ApiRequest {
   const ApiRequest.put(String path, Map<String, Object?> body)
     : this(method: HttpMethod.put, path: path, body: body);
 
+  const ApiRequest.post(String path, Map<String, Object?> body)
+    : this(method: HttpMethod.post, path: path, body: body);
+
   const ApiRequest.delete(String path)
     : this(method: HttpMethod.delete, path: path);
 

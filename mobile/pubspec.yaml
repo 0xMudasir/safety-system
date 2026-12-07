@@ -2,7 +2,7 @@ name: safetysystem
 description: "PINGO: AI-enabled personal safety and threat detection app"
 publish_to: "none"
 
-# Versions are pinned exactly (DECISIONS A1.1, D-022, D-024, D-025, D-026, D-027, D-028, D-029, D-030).
+# Versions are pinned exactly (DECISIONS A1.1, D-022, D-024, D-025, D-026, D-027, D-028, D-029, D-030, D-031).
 version: 0.1.0+1
 
 environment:
@@ -20,6 +20,7 @@ dependencies:
   firebase_auth: 7.0.0
   firebase_core: 5.0.0
   firebase_messaging: 17.0.0
+  flutter_contacts: 2.6.4
   flutter_local_notifications: 23.0.4
   flutter_riverpod: 3.3.2
   flutter_secure_storage: 11.2.0
@@ -27,6 +28,7 @@ dependencies:
   intl: 0.20.3
   material_ui: 1.12.0
   path_provider: 2.1.6
+  phone_numbers_parser: 9.2.4
   sqlite3: 3.7.1
   uuid: 4.6.0
   flutter_tabler_icons: 1.43.0

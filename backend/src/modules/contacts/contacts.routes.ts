@@ -5,10 +5,11 @@ import type { ContactsController } from './contacts.controller.ts';
 import {
   acceptInviteRequest,
   deleteContactRequest,
+  previewInviteRequest,
   putContactRequest,
 } from './contacts.schemas.ts';
 
-/** API-06 to API-09. Mounted with the user routers, so each needs a user token (SRS 5.3). */
+/** API-06 to API-09 and API-36. Mounted with the user routers, so each needs a user token (SRS 5.3). */
 export function createContactsRouter(controller: ContactsController): Router {
   const router = Router();
   router.get(ApiRoute.CONTACTS, controller.listContacts);
@@ -17,6 +18,10 @@ export function createContactsRouter(controller: ContactsController): Router {
   router.post(
     ApiRoute.INVITES_ACCEPT,
     validateRequest(acceptInviteRequest, controller.acceptInvite),
+  );
+  router.post(
+    ApiRoute.INVITES_PREVIEW,
+    validateRequest(previewInviteRequest, controller.previewInvite),
   );
   return router;
 }

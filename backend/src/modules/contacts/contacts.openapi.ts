@@ -7,6 +7,7 @@ import { ContactStatus } from './contacts.model.ts';
 import {
   acceptInviteRequest,
   deleteContactRequest,
+  previewInviteRequest,
   putContactRequest,
 } from './contacts.schemas.ts';
 
@@ -21,7 +22,7 @@ const contactFields = {
   status: z.enum(ContactStatus),
 };
 
-/** API-06 to API-09 (MNT-3). */
+/** API-06 to API-09, and API-36 added in F9 (MNT-3, D-031). */
 export const contactsOperations: readonly ApiOperation[] = [
   {
     id: 'API-06',
@@ -79,6 +80,21 @@ export const contactsOperations: readonly ApiOperation[] = [
         status: z.enum(ContactStatus),
         acceptedAt: timestampResponse,
       }),
+    },
+    errors: [HttpStatus.NOT_FOUND, HttpStatus.CONFLICT],
+  },
+  {
+    id: 'API-36',
+    method: HttpMethod.POST,
+    path: ApiRoute.INVITES_PREVIEW,
+    summary: 'See whose invite a code is, before accepting it',
+    tag: TAG,
+    access: ApiAccess.USER,
+    request: previewInviteRequest,
+    success: {
+      status: HttpStatus.OK,
+      description: 'The name of the person who sent the invite.',
+      body: z.strictObject({ ownerName: z.string() }),
     },
     errors: [HttpStatus.NOT_FOUND, HttpStatus.CONFLICT],
   },

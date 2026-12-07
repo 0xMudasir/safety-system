@@ -111,7 +111,7 @@ safety-system/
 
 ## How development is organized
 
-1. **Backend first, completely**: all 35 REST endpoints (API-01 to API-35), Socket.IO voice signaling, push alerts, admin API, scheduled jobs, tests and API documentation.
+1. **Backend first, completely**: all REST endpoints (API-01 to API-35, and API-36 added in F9), Socket.IO voice signaling, push alerts, admin API, scheduled jobs, tests and API documentation.
 2. **Then the mobile app**: the foundation, then the major modules one by one, with the UI built from the finalized Figma design.
 3. **60 % checkpoint**: the complete backend plus **three major frontend modules** working end to end, exactly as they will work in the finished app (see below).
 4. **Then the rest**: remaining modules, the admin dashboard, deployment and final testing.
@@ -174,7 +174,7 @@ Accounts the team needs (Firebase, Mapbox, Apple Developer, Codemagic, a cloud V
 
 ## Backend
 
-One Node.js 24 + Express 5 service in TypeScript (`backend/`): the REST API at `/api/v1` (API-01 to API-35), Socket.IO signaling for SOS voice at `/api/v1/socket.io`, the admin API under `/api/v1/admin`, and two scheduled jobs. PostgreSQL 18 holds the data; Firebase verifies sign-in tokens and sends push alerts; coturn relays voice.
+One Node.js 24 + Express 5 service in TypeScript (`backend/`): the REST API at `/api/v1` (API-01 to API-36), Socket.IO signaling for SOS voice at `/api/v1/socket.io`, the admin API under `/api/v1/admin`, and two scheduled jobs. PostgreSQL 18 holds the data; Firebase verifies sign-in tokens and sends push alerts; coturn relays voice.
 
 ### How the code is organized
 
@@ -223,6 +223,7 @@ One Flutter app for Android (API 29 to 36) and iOS 15+, shown on the phone as **
 - Accounts (`lib/features/account`) use Firebase Authentication with email and password. The user is at one account stage: signed out, email not verified, profile missing or signed in. The router shows only that stage's screens. The stage is restored from the phone at start-up, so a signed-in user stays signed in without internet. Calls to the backend carry the user's Firebase ID token.
 - After the first sign-in on a phone, "Before you start" (`lib/features/onboarding`) asks for every permission and setting the app needs: location all the time, contacts, SMS, notifications, microphone, and battery optimization and "Pause app activity if unused" off (only the items the phone has; an iPhone has four). Permissions go through `permission_handler`; the one Android setting it doesn't cover is read by Kotlin code in `MainActivity` (`UnusedAppSettingChannel.kt`), reached through `lib/core/platform`. The app checks again at every start and every return to it, and shows "App blocked" while an item is off, except during an emergency or a journey, which goes on until it ends.
 - Pushes (`lib/features/push`) come through Firebase Cloud Messaging. While a user is signed in, the phone registers at every start and every sign-in, and sends its Firebase installation ID to the backend with the profile (`PUT /me`, through the offline queue); signing out unregisters it. The backend sends data messages only, so the app shows each notification itself, in the phone's language, whether it is on screen, in the background or closed (`showBackgroundPush`). Notifications go on one Android channel, "Emergency alerts", with one notification per emergency ("is safe" replaces "needs help"). Registration by installation ID must be turned on in `AndroidManifest.xml` and `Info.plist`, and a test checks both.
+- Trusted contacts (`lib/features/contacts`): the user picks someone from the phone's contacts; the number is turned into international form with the country of the user's own number (`phone_numbers_parser`). The backend gives an invite code, and the phone sends it by SMS: Kotlin `SmsManager` on Android (`SmsChannel.kt`), the pre-filled message composer on iOS (`SmsChannel.swift`), both reached through `lib/core/platform/sms_sender.dart`. The contact stays Pending until they install the app, sign in, type the code under Invitations, see whose invite it is, and accept; the owner's list then shows them as Active. Switch changes and removals go through the offline queue. Until the Home shell (F10) adds the Contacts tab, open the screens with `--route /contacts` or `--route /invitations`.
 
 ### Commands (in `mobile/`)
 

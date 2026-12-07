@@ -57,6 +57,8 @@ Platform plugins are added to SRS 5.2 once confirmed (5.2 note: *"If the team pi
 | A3.12 | Localization | `flutter_localizations` + `intl` (ARB files) | English and Urdu, right-to-left (UI-6) | Confirmed |
 | A3.13 | Background journey service | Decided at **J3** after a short test of two options: `geolocator`'s Android foreground notification, or a small Kotlin foreground service | ADR-13 needs an ongoing notification while a journey runs | Open (J3) |
 | A3.14 | Tests and lint | `flutter_test`, `mocktail`, `integration_test`; `flutter_lints` plus stricter rules | Standard Flutter tooling | Confirmed |
+| A3.15 | Phone numbers in international form | `phone_numbers_parser` | Phone contacts are often saved without the country code (0301 2345678); it converts them with the country of the user's own number and rejects invalid numbers (FR-52, CLAUDE.md §4.13) | Confirmed (team, F9) |
+| A3.16 | Sending SMS on the phone | No plugin: Kotlin `SmsManager` on Android (sends and reports sent or failed); on iOS the system message composer, pre-filled for the user to send (CLAUDE.md §7). Both behind one interface in `lib/core/platform/` | FR-52 invites, later FR-23 fallback (C3); the plugins that send directly are thinly maintained and most don't report the result | Confirmed (team, F9) |
 
 ### A4. Admin dashboard libraries (React + Vite + TypeScript)
 
@@ -966,6 +968,78 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - SI-2: "registers its device token after sign-in" becomes "registers the phone's Firebase installation ID at sign-in and at each start".
   - 5.3 API-03: `fcmToken` holds the Firebase installation ID (name unchanged).
   - D-section: a push ID belongs to the last user who signed in on that phone; one notification per emergency, replaced when the person is safe.
+
+### D-031 · Trusted contacts (step F9)
+- Date: 2026-12-07 · Step: F9 · Decided by: the team (invite flow, SMS, phone numbers, new-contact defaults, checking on emulators first); developer (the rest)
+- Decision:
+  - **Packages:**
+    - flutter_contacts **2.6.4** (A3.9) to pick a phone contact.
+    - phone_numbers_parser **9.2.4** (A3.15) for international numbers.
+    - Both pinned exactly. Sending SMS needs no package (A3.16).
+  - **Invite flow (team):**
+    - The invited person types the 8-character code from the SMS on SCR-19 (Invitations).
+    - The app first shows whose invite it is ("Sara Owner wants you as a trusted contact"), then Accept (API-09).
+    - The code is read without spaces and in capitals, so it can be typed as it looks.
+  - **API-36 `POST /invites/preview` (new):**
+    - Answers the inviter's name for a code.
+    - It refuses a code as API-09 would: own invite 400, unknown or removed 404, used by someone else 409. The person who already accepted may look again.
+    - The team was told a GET. It became a POST with the code in the body, as API-09 has it, so the code never sits in a URL, where server and proxy logs keep it.
+  - **Sending the SMS (team, A3.16):**
+    - Android uses Kotlin `SmsManager` behind `SmsSender` in `lib/core/platform/`:
+      - long texts are split into parts;
+      - each part reports back through a one-time, app-only receiver;
+      - the app gets "sent" only when every part has gone.
+    - iOS opens the system message composer, pre-filled (CLAUDE.md §7). It answers sent, cancelled or failed; a phone that can't text answers failed.
+    - The invite text is in the inviter's language (CLAUDE.md §4.16). It names the inviter, says to install PINGO, sign in, open Contacts → Invitations, and holds the code.
+  - **Adding a contact (SCR-17, UC-13):**
+    - The user picks a phone contact; one row for each number the contact has.
+    - The number becomes E.164 using the country of the user's own number (team), so 0301 2345678 from a Pakistani user becomes +923012345678.
+    - Numbers are checked by length for their country only, so test numbers such as the emulator's +1 555 numbers pass.
+    - The app refuses a contact with no usable number, the user's own number, or someone already added.
+    - The name is the phone's name, trimmed and cut to 100 characters, or the number when the name is empty.
+    - **New contacts (team):** SOS alerts on, SOS voice off.
+  - **Sending order:**
+    - The app adds the contact on the backend directly (API-07), which answers the invite code. Then it sends the SMS.
+    - The contact is kept as "not sent" with its code before the SMS goes. It turns "Pending" only after the phone reports the SMS sent, so a stop in between never shows an invite as sent.
+    - **Offline (UC-13 4a):** the contact is kept as "not sent" and its API-07 request is queued. Resend gets the code once online.
+    - **Resend** sends the kept code again, which works offline, and gets a code first when there is none.
+    - A cancelled or failed SMS leaves the contact "not sent" with Resend.
+  - **Changing and removing (SCR-18):**
+    - The two switches and Remove go through the queue (API-07 and API-08), and are queued before the phone's copy changes.
+    - Remove asks first.
+    - A removal the backend no longer has (404) counts as done (D-016).
+  - **Refreshing (SCR-16):**
+    - On opening, the app reads the backend's list (API-06).
+    - The backend can only make a contact Active; the phone then drops the kept code. The phone's own switches stay as they are.
+    - Contacts only the backend has, such as after a reinstall, are added, unless their removal is still waiting in the queue.
+    - Offline, the list stays as the phone has it.
+  - **Screens:**
+    - SCR-16 to SCR-19 follow the Figma.
+    - SCR-16's "Invitations for you" link has no count: invites arrive by SMS, so the phone can't know how many are open.
+    - A pending row keeps Resend at a 48-point touch area, so it is taller than the Figma row. Screen readers offer Resend as an action of the row.
+    - Until F10 adds the Contacts tab, the screens open by route (`--route /contacts` or `/invitations`; `TODO(F10)`).
+  - **Texts:** 50 new messages in both ARB files, including the SMS. The Urdu wording is reviewed in P3.
+- Checked:
+  - Tests and analysis:
+    - 404 mobile tests pass; `flutter analyze` and `dart format` report nothing.
+    - 678 backend tests pass; lint is clean.
+    - Mobile mutations: 15 of 15 caught (refresh rules, own number, duplicates, cancelled SMS, queue order, kept code, code capitals, name limit, store owner filter, error mapping).
+  - On two Android 16 emulators, with two test accounts, deleted afterwards from Firebase and the database:
+    - A added B from the phone's contacts. Android's SMS sender reported the invite sent, and A's sent box held it to +15555215556 with the right text and code. A showed B as Pending.
+    - The emulators did not pass the message between them. Their documented way addresses another emulator by its console port (5556), and the app always sends the full international number, as a real phone needs. So the same text was delivered to B through B's emulator console, from A's number.
+    - B signed in, typed the code in small letters, saw "Sara Owner wants you as a trusted contact" (API-36) and accepted.
+    - A reopened Trusted contacts and saw B as **Active**, "Alerts on · Voice off".
+    - Turning SOS voice on reached the backend through the queue. Removing B, after the confirm, left the backend list empty.
+  - **Not yet checked (team, with the F8 check):** a real SMS between two real Android phones, and the iOS composer (first iOS build at F10).
+- Reason:
+  - Typing the code means the app never needs to read the user's SMS. Seeing the inviter first means nobody agrees to help a stranger by mistake (BR-18).
+  - Platform code for SMS avoids a thinly maintained plugin and reports whether the SMS really went.
+  - Saving as "not sent" until the phone confirms keeps what the user sees true, and Resend covers every failure.
+- SRS impact:
+  - 5.2: add flutter_contacts 2.6.4 and phone_numbers_parser 9.2.4; SMS sending is platform code (no package).
+  - 5.3: add API-36 `POST /invites/preview` (body `inviteCode`; answers `ownerName`; 400, 404, 409 as API-09).
+  - UC-13 step 6 and SCR-19: the invited person types the code from the SMS and sees whose invite it is before accepting.
+  - SCR-16: the invitations link has no count.
 
 ---
 

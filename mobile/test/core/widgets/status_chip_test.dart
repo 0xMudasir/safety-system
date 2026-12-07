@@ -49,5 +49,33 @@ void main() {
         AppSizes.chipHeight,
       );
     });
+
+    testWidgets('UI-3 given less room than its word needs, the word wraps '
+        'instead of overflowing', (tester) async {
+      await pumpThemed(
+        tester,
+        const SizedBox(
+          width: 80,
+          child: Row(
+            children: [
+              Flexible(
+                child: StatusChip(
+                  icon: TablerIcons.refresh,
+                  label: 'Retrying now',
+                ),
+              ),
+            ],
+          ),
+        ),
+        textScale: 2,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(StatusChip)).width, 80);
+      expect(
+        tester.getSize(find.byType(StatusChip)).height,
+        greaterThan(AppSizes.chipHeight),
+      );
+    });
   });
 }

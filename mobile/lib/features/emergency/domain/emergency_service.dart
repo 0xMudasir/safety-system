@@ -5,23 +5,28 @@ import 'package:safetysystem/core/logging/app_logger.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/core/time/clock.dart';
 import 'package:safetysystem/features/account/domain/auth_service.dart';
+import 'package:safetysystem/features/emergency/domain/emergency_overview.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_sources.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
+import 'package:safetysystem/features/emergency/domain/safe_notice.dart';
 
-/// Starts emergencies and keeps them on the phone (FR-1, FR-36, FR-37). Used
-/// only while a user is signed in.
+/// Starts and ends emergencies and keeps them on the phone (FR-1, FR-36,
+/// FR-37). Used only while a user is signed in.
 ///
 /// Starting does only what must happen before the user is in the emergency:
 /// the incident is saved on the phone and queued for the backend. The alerts
 /// and the starting location follow in [followUp], so neither can delay the
-/// emergency (PER-1) or end it (BR-14).
+/// emergency (PER-1) or end it (BR-14). Ending works the same way: the end is
+/// saved and queued in [end], and the contacts are told in
+/// [tellContactsSafe].
 final class EmergencyService {
   EmergencyService({
     required this._auth,
     required this._local,
     required this._sync,
     required this._communicator,
+    required this._safeNotice,
     required this._location,
     required this._ids,
     required this._clock,
@@ -32,6 +37,7 @@ final class EmergencyService {
   final LocalIncidents _local;
   final IncidentSync _sync;
   final EmergencyCommunicator _communicator;
+  final SafeNotice _safeNotice;
   final LocationSource _location;
   final IdGenerator _ids;
   final Clock _clock;
@@ -79,6 +85,55 @@ final class EmergencyService {
       ),
     ]);
   }
+
+  /// What SCR-13 shows about the emergency [incidentId], again each time it
+  /// changes (USE-2, FR-27). A read that fails is logged, and the screen
+  /// keeps what it last showed.
+  Stream<EmergencyOverview> watchOverview(String incidentId) => _local
+      .watchOverview(_signedInUserId(), incidentId)
+      .handleError(
+        (Object error, StackTrace stackTrace) => _logger.error(
+          'The emergency overview could not be read',
+          error,
+          stackTrace,
+        ),
+      );
+
+  /// Ends [incident] when the user confirms "I'm safe" (FR-1, UC-02 7b): the
+  /// end time is recorded on the phone and the ended incident is queued for
+  /// the backend (API-12), which then tells the contacts by push. An
+  /// incident that has already ended is returned as it is: the end time is
+  /// set once. A failure in either step is logged, and the emergency still
+  /// ends.
+  Future<Incident> end(Incident incident) async {
+    if (incident.endedAt != null) {
+      return incident;
+    }
+    final endedAt = _clock.now().toUtc();
+    final ended = Incident(
+      id: incident.id,
+      trigger: incident.trigger,
+      startedAt: incident.startedAt,
+      endedAt: endedAt,
+    );
+    await _isolated(
+      () => _local.end(incident.id, endedAt),
+      'The end of an emergency could not be saved',
+    );
+    await _isolated(
+      () => _sync.putIncident(ended),
+      'The end of an emergency could not be queued for the backend',
+    );
+    _logger.info('Emergency ended');
+    return ended;
+  }
+
+  /// Tells the contacts selected for SOS sharing that the user is safe, by
+  /// SMS when the phone is offline (FR-1, BR-5). A failure is logged.
+  Future<void> tellContactsSafe() => _isolated(
+    () => _safeNotice.send(_signedInUserId()),
+    'The contacts could not be told that the user is safe',
+  );
 
   /// Saves [incident] on the phone and queues it for the backend. Returns
   /// false when the phone couldn't save it; the emergency goes on (FR-37).

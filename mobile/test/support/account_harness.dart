@@ -8,8 +8,11 @@ import 'package:safetysystem/features/account/auth_providers.dart';
 import 'package:safetysystem/features/account/data/account_store.dart';
 import 'package:safetysystem/features/account/domain/account_service.dart';
 import 'package:safetysystem/features/emergency/data/incident_store.dart';
+import 'package:safetysystem/features/emergency/data/safe_audience_store.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_service.dart';
+import 'package:safetysystem/features/emergency/domain/safe_notice.dart';
 import 'package:safetysystem/features/emergency/emergency_providers.dart';
+import 'package:safetysystem/features/emergency/presentation/localized_safe_texts.dart';
 import 'package:safetysystem/features/onboarding/data/onboarding_store.dart';
 import 'package:safetysystem/features/onboarding/domain/onboarding_service.dart';
 import 'package:safetysystem/features/onboarding/onboarding_providers.dart';
@@ -23,6 +26,7 @@ import 'fake_clock.dart';
 import 'fake_connectivity_monitor.dart';
 import 'fake_location_source.dart';
 import 'fake_phone_access.dart';
+import 'fake_sms_sender.dart';
 import 'recording_communicator.dart';
 import 'recording_consent_backend.dart';
 import 'recording_incident_sync.dart';
@@ -33,7 +37,7 @@ const testPassword = 'safe-journey-26';
 
 /// The account, onboarding and emergency features over fakes: Firebase
 /// Authentication, the backend, the queue, the alerts, the phone's
-/// permissions, connection and location, and an in-memory database. The phone
+/// permissions, connection, location and SMS, and an in-memory database. The phone
 /// starts online, with every item allowed.
 final class AccountHarness {
   AccountHarness({FakePhoneAccess? phone})
@@ -58,6 +62,13 @@ final class AccountHarness {
       local: incidents,
       sync: incidentSync,
       communicator: communicator,
+      safeNotice: SafeNotice(
+        connectivity: connectivity,
+        audience: SafeAudienceStore(database),
+        sms: sms,
+        texts: const LocalizedSafeTexts(),
+        logger: logger,
+      ),
       location: location,
       ids: CountingIds('emergency'),
       clock: clock,
@@ -80,6 +91,9 @@ final class AccountHarness {
   final incidentSync = RecordingIncidentSync();
   final communicator = RecordingCommunicator();
   final location = FakeLocationSource();
+
+  /// The phone's SMS, for every feature that sends one.
+  final sms = FakeSmsSender();
   final clock = FakeClock(testTime);
   final logger = RecordingLogger();
   late final EmergencyService emergency;

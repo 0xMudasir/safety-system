@@ -12,7 +12,6 @@ import 'database_rows.dart';
 import 'fake_clock.dart';
 import 'fake_contacts_backend.dart';
 import 'fake_phone_contacts.dart';
-import 'fake_sms_sender.dart';
 import 'recording_contacts_sync.dart';
 
 /// The trusted contacts feature over fakes, on an [AccountHarness]'s user and
@@ -23,7 +22,7 @@ final class ContactsHarness {
   final AccountHarness account;
   final backend = FakeContactsBackend();
   final sync = RecordingContactsSync();
-  final sms = FakeSmsSender();
+  late final sms = account.sms;
   final phoneContacts = FakePhoneContacts();
   late final store = ContactsStore(account.database);
 

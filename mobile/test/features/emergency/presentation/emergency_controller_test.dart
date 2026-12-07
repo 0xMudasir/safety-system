@@ -10,6 +10,7 @@ import 'package:safetysystem/features/emergency/presentation/emergency_controlle
 
 import '../../../support/account_harness.dart';
 import '../../../support/account_stage.dart';
+import '../../../support/database_rows.dart';
 
 /// PER-1: from a valid activation to the emergency state.
 const _per1Limit = Duration(seconds: 2);
@@ -104,5 +105,71 @@ void main() {
         EmergencyActive(incident: started),
       );
     });
+  });
+
+  group("Ending with \"I'm safe\" (FR-1, UC-02 7b)", () {
+    test('FR-1 confirming ends the emergency: the end time is recorded and '
+        'queued, and the user is back to no emergency', () async {
+      final container = newContainer();
+      final controller = container.read(emergencyProvider.notifier);
+      await controller.activateSos();
+
+      await controller.endEmergency();
+
+      expect(container.read(emergencyProvider), const NoEmergency());
+      final userId = harness.auth.currentUser!.id;
+      expect(await harness.incidents.active(userId), isNull);
+      expect(harness.incidentSync.incidents.last.endedAt, harness.clock.now());
+    });
+
+    test(
+      'FR-1 confirming twice while it ends ends the emergency once',
+      () async {
+        final container = newContainer();
+        final controller = container.read(emergencyProvider.notifier);
+        await controller.activateSos();
+
+        await Future.wait([
+          controller.endEmergency(),
+          controller.endEmergency(),
+        ]);
+
+        final ends = harness.incidentSync.incidents.where(
+          (incident) => incident.endedAt != null,
+        );
+        expect(ends, hasLength(1));
+      },
+    );
+
+    test('FR-1 with no emergency going on, nothing ends', () async {
+      final container = newContainer();
+
+      await container.read(emergencyProvider.notifier).endEmergency();
+
+      expect(container.read(emergencyProvider), const NoEmergency());
+      expect(harness.incidentSync.incidents, isEmpty);
+    });
+
+    test(
+      'FR-1 BR-5 once it has ended, offline contacts are told by SMS',
+      () async {
+        final userId = harness.auth.currentUser!.id;
+        await harness.database
+            .into(harness.database.users)
+            .insert(aUser(id: userId));
+        await harness.database
+            .into(harness.database.trustedContacts)
+            .insert(aContact(ownerUserId: userId));
+        harness.connectivity.disconnect();
+        final container = newContainer();
+        final controller = container.read(emergencyProvider.notifier);
+        await controller.activateSos();
+
+        await controller.endEmergency();
+        await pumpEventQueue();
+
+        expect(harness.sms.sent.single.phoneNumber, testPhoneNumber);
+      },
+    );
   });
 }

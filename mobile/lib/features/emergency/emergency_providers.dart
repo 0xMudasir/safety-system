@@ -4,9 +4,12 @@ import 'package:safetysystem/core/di/sync_providers.dart';
 import 'package:safetysystem/features/account/auth_providers.dart';
 import 'package:safetysystem/features/emergency/data/incident_store.dart';
 import 'package:safetysystem/features/emergency/data/queued_incident_sync.dart';
+import 'package:safetysystem/features/emergency/data/safe_audience_store.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_service.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_sources.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
+import 'package:safetysystem/features/emergency/domain/safe_notice.dart';
+import 'package:safetysystem/features/emergency/presentation/localized_safe_texts.dart';
 
 /// The hand-over from M1 to M4 (FR-22, FR-23).
 final emergencyCommunicatorProvider = Provider<EmergencyCommunicator>(
@@ -20,6 +23,13 @@ final emergencyServiceProvider = Provider<EmergencyService>(
     local: IncidentStore(ref.watch(appDatabaseProvider)),
     sync: QueuedIncidentSync(ref.watch(syncQueueProvider)),
     communicator: ref.watch(emergencyCommunicatorProvider),
+    safeNotice: SafeNotice(
+      connectivity: ref.watch(connectivityMonitorProvider),
+      audience: SafeAudienceStore(ref.watch(appDatabaseProvider)),
+      sms: ref.watch(smsSenderProvider),
+      texts: const LocalizedSafeTexts(),
+      logger: ref.watch(appLoggerProvider),
+    ),
     location: ref.watch(locationSourceProvider),
     ids: ref.watch(idGeneratorProvider),
     clock: ref.watch(clockProvider),

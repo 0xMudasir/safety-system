@@ -10,12 +10,21 @@ import 'package:safetysystem/core/widgets/directional_icon.dart';
 /// Screens opened from a main screen show a back arrow (SRS 4.5). The phone's
 /// status bar above it shows white icons.
 class AppHeader extends StatelessWidget implements PreferredSizeWidget {
-  const AppHeader({required this.title, this.onBack, super.key});
+  const AppHeader({
+    required this.title,
+    this.onBack,
+    this.emergencyDot = false,
+    super.key,
+  });
 
   final String title;
 
   /// Goes back; when null, there is no back arrow.
   final VoidCallback? onBack;
+
+  /// A red dot before the title, while an emergency is going on (Figma). The
+  /// title says so too, so screen readers skip the dot.
+  final bool emergencyDot;
 
   @override
   Size get preferredSize => const Size.fromHeight(AppSizes.headerHeight);
@@ -37,6 +46,10 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                   const SizedBox(width: AppSpacing.header)
                 else
                   _BackButton(onBack: onBack),
+                if (emergencyDot) ...[
+                  const _EmergencyDot(),
+                  const SizedBox(width: AppSpacing.marker),
+                ],
                 Expanded(
                   child: Semantics(
                     header: true,
@@ -82,6 +95,23 @@ class _BackButton extends StatelessWidget {
         ),
         size: AppSizes.headerIcon,
         color: AppColors.onInk,
+      ),
+    ),
+  );
+}
+
+class _EmergencyDot extends StatelessWidget {
+  const _EmergencyDot();
+
+  @override
+  Widget build(BuildContext context) => const ExcludeSemantics(
+    child: SizedBox.square(
+      dimension: AppSizes.headerDot,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: CircleBorder(),
+          color: AppColors.emergency,
+        ),
       ),
     ),
   );

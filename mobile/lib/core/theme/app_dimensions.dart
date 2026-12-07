@@ -36,6 +36,10 @@ abstract final class AppSpacing {
 
   /// A dialog's side padding.
   static const dialog = 22.0;
+
+  /// Between a small marker and its text: the emergency dot and the header's
+  /// title, and the pin and the text of SCR-13's location card.
+  static const marker = 10.0;
 }
 
 abstract final class AppRadii {
@@ -102,6 +106,12 @@ abstract final class AppSizes {
   static const brandLogoIcon = 52.0;
 
   static const headerIcon = 24.0;
+
+  /// The red dot before the title of SCR-13 Emergency active.
+  static const headerDot = 10.0;
+
+  /// The pin on SCR-13's location card.
+  static const cardIcon = 22.0;
   static const navigationIcon = 22.0;
   static const tileIcon = 22.0;
   static const dialogIcon = 40.0;

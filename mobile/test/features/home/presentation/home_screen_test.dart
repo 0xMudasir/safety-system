@@ -11,6 +11,7 @@ import 'package:safetysystem/features/contacts/presentation/trusted_contacts_scr
 import 'package:safetysystem/features/home/presentation/empty_tab_screen.dart';
 import 'package:safetysystem/features/home/presentation/home_screen.dart';
 import 'package:safetysystem/features/home/presentation/sos_button.dart';
+import 'package:safetysystem/features/settings/presentation/settings_screen.dart';
 
 import '../../../support/account_app.dart';
 import '../../../support/account_harness.dart';
@@ -161,15 +162,19 @@ void main() {
       }
     });
 
-    testWidgets('SRS 4.5 the Contacts tab opens SCR-16 Trusted contacts; '
-        'the tabs not built yet say so', (tester) async {
+    testWidgets('SRS 4.5 the Contacts tab opens SCR-16 Trusted contacts and '
+        'the Settings tab SCR-26; the tabs not built yet say so', (
+      tester,
+    ) async {
       _usePhoneScreen(tester);
       final app = await _openHome(tester, contacts);
 
       await app.openTab(AppTab.contacts);
       expect(find.byType(TrustedContactsScreen), findsOneWidget);
+      await app.openTab(AppTab.settings);
+      expect(find.byType(SettingsScreen), findsOneWidget);
 
-      for (final tab in [AppTab.journey, AppTab.incidents, AppTab.settings]) {
+      for (final tab in [AppTab.journey, AppTab.incidents]) {
         await app.openTab(tab);
 
         expect(
@@ -221,7 +226,8 @@ void main() {
   });
 
   group('SCR-09 and the main screens accessibility (UI-3, UI-6, UI-7)', () {
-    /// Shows Home, then each tab not built yet, and calls [check] on each.
+    /// Shows Home, then each tab not built yet and SCR-26 Settings, and
+    /// calls [check] on each.
     Future<void> visitEveryScreen(
       WidgetTester tester,
       Future<void> Function() check, {
@@ -235,8 +241,8 @@ void main() {
       }
     }
 
-    testWidgets('UI-7 Home and the empty tabs meet the tap target, label and '
-        'contrast guidelines', (tester) async {
+    testWidgets('UI-7 Home and the other main screens meet the tap target, '
+        'label and contrast guidelines', (tester) async {
       _usePhoneScreen(tester);
       final semantics = tester.ensureSemantics();
 
@@ -268,8 +274,8 @@ void main() {
     });
 
     testWidgets(
-      'UI-3 UI-7 Home and the empty tabs fit a small phone at twice the text '
-      'size',
+      'UI-3 UI-7 Home and the other main screens fit a small phone at twice '
+      'the text size',
       (tester) async {
         tester.view
           ..physicalSize = const Size(720, 1280)
@@ -284,9 +290,8 @@ void main() {
       },
     );
 
-    testWidgets('UI-6 Home and the empty tabs work in Urdu, right to left', (
-      tester,
-    ) async {
+    testWidgets('UI-6 Home and the other main screens work in Urdu, right to '
+        'left', (tester) async {
       _usePhoneScreen(tester);
       var screens = 0;
 

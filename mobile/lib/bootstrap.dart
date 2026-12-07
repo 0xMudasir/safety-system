@@ -12,6 +12,7 @@ import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/di/sync_providers.dart';
 import 'package:safetysystem/features/account/presentation/account_controller.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
+import 'package:safetysystem/features/emergency/presentation/power_button_sos_controller.dart';
 import 'package:safetysystem/features/onboarding/presentation/access_controller.dart';
 import 'package:safetysystem/features/push/background_push.dart';
 import 'package:safetysystem/features/push/presentation/push_controller.dart';
@@ -48,6 +49,7 @@ Future<void> bootstrap() async {
   await container.read(emergencyProvider.notifier).restore();
   await container.read(accessProvider.notifier).refresh();
   unawaited(container.read(pushProvider.notifier).start());
+  unawaited(container.read(powerButtonSosProvider.notifier).start());
   runApp(
     UncontrolledProviderScope(container: container, child: const PingoApp()),
   );

@@ -207,5 +207,15 @@
   "safetyCheckTimeLeft": "{seconds, plural, =1{1 سیکنڈ باقی} other{{seconds} سیکنڈ باقی}}",
   "safetyCheckChannelName": "حفاظتی جانچ",
   "safetyCheckChannelDescription": "کچھ غلط لگنے پر پوچھتا ہے کہ کیا آپ محفوظ ہیں۔",
-  "safetyCheckNotificationBody": "{reason} جواب دینے کے لیے PINGO کھولیں، ورنہ مدد خود بخود بھیج دی جائے گی۔"
+  "safetyCheckNotificationBody": "{reason} جواب دینے کے لیے PINGO کھولیں، ورنہ مدد خود بخود بھیج دی جائے گی۔",
+  "settingsSafety": "حفاظتی ترتیبات",
+  "settingsSafetyDetail": "حفاظتی جانچ، سفر، بیٹری",
+  "safetySettingsOther": "دیگر",
+  "powerButtonSos": "پاور بٹن SOS",
+  "powerButtonSosDetail": "پاور بٹن سے SOS شروع کریں",
+  "powerButtonSosFailed": "پاور بٹن SOS تبدیل نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+  "powerButtonNoticeTitle": "پاور بٹن SOS آن ہے",
+  "powerButtonNoticeText": "SOS شروع کرنے کے لیے پاور بٹن {seconds} سیکنڈ کے اندر {presses} بار دبائیں۔",
+  "powerButtonChannelName": "پاور بٹن SOS",
+  "powerButtonChannelDescription": "جب PINGO پاور بٹن کو سن رہا ہو تو دکھائی دیتا ہے۔"
 }

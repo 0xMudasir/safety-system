@@ -31,6 +31,7 @@ import 'fake_clock.dart';
 import 'fake_connectivity_monitor.dart';
 import 'fake_location_source.dart';
 import 'fake_phone_access.dart';
+import 'fake_power_button.dart';
 import 'fake_sms_sender.dart';
 import 'recording_communicator.dart';
 import 'recording_consent_backend.dart';
@@ -44,11 +45,12 @@ const testPassword = 'safe-journey-26';
 
 /// The account, onboarding and emergency features over fakes: Firebase
 /// Authentication, the backend, the queue, the alerts, the phone's
-/// permissions, connection, location, SMS and notifications, and an
-/// in-memory database. The phone starts online, with every item allowed.
+/// permissions, connection, location, SMS, notifications and power button, and
+/// an in-memory database. The phone starts online, with every item allowed.
 final class AccountHarness {
-  AccountHarness({FakePhoneAccess? phone})
-    : phone = phone ?? FakePhoneAccess() {
+  AccountHarness({FakePhoneAccess? phone, FakePowerButton? powerButton})
+    : phone = phone ?? FakePhoneAccess(),
+      powerButton = powerButton ?? FakePowerButton() {
     backend = FakeAccountBackend(auth);
     store = AccountStore(database: database, clock: FakeClock(testTime));
     service = AccountService(
@@ -114,6 +116,7 @@ final class AccountHarness {
 
   /// The phone's SMS, for every feature that sends one.
   final sms = FakeSmsSender();
+  final FakePowerButton powerButton;
   final clock = FakeClock(testTime);
   final logger = RecordingLogger();
   late final EmergencyService emergency;
@@ -139,6 +142,7 @@ final class AccountHarness {
     connectivityMonitorProvider.overrideWithValue(connectivity),
     emergencyServiceProvider.overrideWithValue(emergency),
     safetyCheckServiceProvider.overrideWithValue(safetyChecks),
+    powerButtonProvider.overrideWithValue(powerButton),
   ];
 
   Future<void> close() async {

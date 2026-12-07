@@ -64,9 +64,11 @@ class EmergencyController extends Notifier<EmergencyState> {
   /// The SOS button, held for 2 seconds (FR-1). Pressing again while an
   /// emergency is starting or going on starts no other. While a safety check
   /// starts or waits, it answers the check with "I need help".
-  Future<void> activateSos() =>
-      _activation ??= _activate(IncidentTrigger.manual)
-          .whenComplete(() => _activation = null);
+  Future<void> activateSos() => _start(IncidentTrigger.manual);
+
+  /// The power-button SOS pattern (FR-2, UC-03): the same workflow as the
+  /// SOS button.
+  Future<void> activateHardwareSos() => _start(IncidentTrigger.hardware);
 
   /// "I'm safe", confirmed on SCR-15 (FR-1, UC-02 7b): the emergency ends,
   /// then the contacts are told. Confirming again while it is ending ends
@@ -92,6 +94,9 @@ class EmergencyController extends Notifier<EmergencyState> {
   /// "I need help" on SCR-12: the emergency starts (FR-5).
   Future<void> requestHelp() =>
       _answer((pending) => _checks.requestHelp(pending.check));
+
+  Future<void> _start(IncidentTrigger trigger) =>
+      _activation ??= _activate(trigger).whenComplete(() => _activation = null);
 
   Future<void> _activate(IncidentTrigger trigger) async {
     await _checkStart;

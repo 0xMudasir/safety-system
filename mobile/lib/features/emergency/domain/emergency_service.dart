@@ -9,6 +9,7 @@ import 'package:safetysystem/features/emergency/domain/emergency_overview.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_sources.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
+import 'package:safetysystem/features/emergency/domain/isolated_step.dart';
 import 'package:safetysystem/features/emergency/domain/safe_notice.dart';
 
 /// Starts and ends emergencies and keeps them on the phone (FR-1, FR-36,
@@ -168,13 +169,8 @@ final class EmergencyService {
     await _sync.putLocation(evidence);
   }
 
-  Future<void> _isolated(Future<void> Function() step, String failure) async {
-    try {
-      await step();
-    } on Exception catch (error, stackTrace) {
-      _logger.error(failure, error, stackTrace);
-    }
-  }
+  Future<void> _isolated(Future<void> Function() step, String failure) =>
+      runIsolated(_logger, step, failure);
 
   String _signedInUserId() =>
       _auth.currentUser?.id ??

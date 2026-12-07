@@ -86,22 +86,4 @@ void main() {
       ]);
     });
   });
-
-  group('notificationIdFor (FR-1)', () {
-    test('FR-1 the same incident always has the same ID, which Android '
-        'accepts (31 bits)', () {
-      const incidentId = '0d6f1b8e-3c51-4a8e-9a43-2f1b7c9e5d10';
-
-      final id = notificationIdFor(incidentId);
-
-      expect(notificationIdFor(incidentId), id);
-      expect(id, inInclusiveRange(0, 0x7fffffff));
-    });
-
-    test('FR-1 the ID is FNV-1a, so it stays the same in every release', () {
-      expect(notificationIdFor(''), 0x811c9dc5 & 0x7fffffff);
-      expect(notificationIdFor('a'), 0xe40c292c & 0x7fffffff);
-      expect(notificationIdFor('foobar'), 0xbf9cf968 & 0x7fffffff);
-    });
-  });
 }

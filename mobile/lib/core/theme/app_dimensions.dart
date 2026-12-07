@@ -107,6 +107,10 @@ abstract final class AppSizes {
 
   static const headerIcon = 24.0;
 
+  /// SCR-12 Safety check's countdown ring, and the width of its line.
+  static const countdownRing = 96.0;
+  static const countdownStroke = 7.0;
+
   /// The red dot before the title of SCR-13 Emergency active.
   static const headerDot = 10.0;
 

@@ -936,5 +936,57 @@
         "example": "Ayesha Khan"
       }
     }
+  },
+  "safetyCheckTitle": "Are you safe?",
+  "@safetyCheckTitle": {
+    "description": "Title of SCR-12 Safety check, and of its notification (FR-5)."
+  },
+  "safetyCheckRiskThreshold": "Something seems different from your usual routine.",
+  "@safetyCheckRiskThreshold": {
+    "description": "SCR-12: why the check started: risk detection found the situation unusual (FR-4, FR-12)."
+  },
+  "safetyCheckRouteDeviation": "You've left your planned route.",
+  "@safetyCheckRouteDeviation": {
+    "description": "SCR-12: why the check started: the user left the journey's route (FR-16, FR-19)."
+  },
+  "safetyCheckJourneyDelay": "Your journey is taking longer than expected.",
+  "@safetyCheckJourneyDelay": {
+    "description": "SCR-12: why the check started: the journey is late (FR-18, FR-19)."
+  },
+  "safetyCheckNeedHelp": "I need help",
+  "@safetyCheckNeedHelp": {
+    "description": "Red button on SCR-12 that starts the emergency (FR-5)."
+  },
+  "safetyCheckAutoHelp": "If you don't answer before the timer ends, help is sent automatically.",
+  "@safetyCheckAutoHelp": {
+    "description": "SCR-12: what happens when the user doesn't answer (FR-6)."
+  },
+  "safetyCheckTimeLeft": "{seconds, plural, =1{1 second left} other{{seconds} seconds left}}",
+  "@safetyCheckTimeLeft": {
+    "description": "What a screen reader says for SCR-12's countdown: the seconds left to answer (FR-6).",
+    "placeholders": {
+      "seconds": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "safetyCheckChannelName": "Safety checks",
+  "@safetyCheckChannelName": {
+    "description": "Name of the notification channel for safety checks, shown in the phone's settings (FR-5)."
+  },
+  "safetyCheckChannelDescription": "Asks if you're safe when something seems wrong.",
+  "@safetyCheckChannelDescription": {
+    "description": "Description of the safety check notification channel, shown in the phone's settings."
+  },
+  "safetyCheckNotificationBody": "{reason} Open PINGO to answer, or help is sent automatically.",
+  "@safetyCheckNotificationBody": {
+    "description": "Text of the safety check notification when the app is not on screen: the reason, then what to do (FR-5, FR-6).",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "You've left your planned route."
+      }
+    }
   }
 }

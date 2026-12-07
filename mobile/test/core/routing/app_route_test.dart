@@ -12,6 +12,8 @@ void main() {
       expect(AppRoute.startOf(AppStage.onboarding), AppRoute.beforeYouStart);
       expect(AppRoute.startOf(AppStage.blocked), AppRoute.appBlocked);
       expect(AppRoute.startOf(AppStage.ready), AppRoute.home);
+      expect(AppRoute.startOf(AppStage.safetyCheck), AppRoute.safetyCheck);
+      expect(AppRoute.startOf(AppStage.emergency), AppRoute.emergencyActive);
     });
 
     test('SEC-1 a screen of another stage is never shown', () {
@@ -85,6 +87,20 @@ void main() {
         );
       },
     );
+
+    test('UC-07 SCR-12 is only for the user whose safety check waits, and '
+        'the debug trigger only for the ready user', () {
+      expect(AppRoute.safetyCheck.stage, AppStage.safetyCheck);
+      expect(AppRoute.devSafetyCheck.stage, AppStage.ready);
+      expect(
+        redirectFor(AppStage.ready, AppRoute.safetyCheck.path),
+        AppRoute.home.path,
+      );
+      expect(
+        redirectFor(AppStage.safetyCheck, AppRoute.home.path),
+        AppRoute.safetyCheck.path,
+      );
+    });
 
     test('SRS 4.5 an unknown path is left to the router', () {
       expect(AppRoute.at('/nowhere'), isNull);

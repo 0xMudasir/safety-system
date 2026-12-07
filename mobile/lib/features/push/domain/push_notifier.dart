@@ -42,17 +42,3 @@ final class PushNotifier {
     );
   }
 }
-
-/// One notification per emergency: "is safe" replaces "needs help" for the
-/// same incident. The same ID every time, in every isolate (FNV-1a, 31 bits).
-int notificationIdFor(String incidentId) {
-  const offsetBasis = 0x811c9dc5;
-  const prime = 0x01000193;
-  const thirtyTwoBits = 0xffffffff;
-  const thirtyOneBits = 0x7fffffff;
-  var hash = offsetBasis;
-  for (final codeUnit in incidentId.codeUnits) {
-    hash = ((hash ^ codeUnit) * prime) & thirtyTwoBits;
-  }
-  return hash & thirtyOneBits;
-}

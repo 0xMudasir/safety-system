@@ -53,12 +53,18 @@ enum AppRoute {
   /// SCR-19 Invitations: accepting someone else's invite.
   invitations('/invitations', AppStage.ready),
 
+  /// SCR-12 Safety check (FR-5, FR-6).
+  safetyCheck('/safety-check', AppStage.safetyCheck),
+
   /// SCR-13 Emergency active (FR-1, USE-2).
   emergencyActive('/emergency', AppStage.emergency),
 
   /// The widget gallery, in debug builds only (F2, DECISIONS D-027), at any
   /// stage.
-  widgetGallery('/dev/widgets', null);
+  widgetGallery('/dev/widgets', null),
+
+  /// Starts a safety check, in debug builds only (E3, DECISIONS D-036).
+  devSafetyCheck('/dev/safety-check', AppStage.ready);
 
   const AppRoute(this.path, this.stage);
 
@@ -97,6 +103,7 @@ enum AppRoute {
     AppStage.onboarding => beforeYouStart,
     AppStage.blocked => appBlocked,
     AppStage.ready => home,
+    AppStage.safetyCheck => safetyCheck,
     AppStage.emergency => emergencyActive,
   };
 }

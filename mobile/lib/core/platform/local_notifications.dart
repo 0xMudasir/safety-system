@@ -5,7 +5,11 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 enum NotificationChannel {
   /// Pushes about a person's emergency: they need help, or they are safe
   /// (FR-22, FR-1).
-  emergencyAlerts('emergency_alerts');
+  emergencyAlerts('emergency_alerts'),
+
+  /// The safety check asking the user if they are safe, while the app is
+  /// not on screen (FR-5).
+  safetyChecks('safety_checks');
 
   const NotificationChannel(this.id);
 
@@ -36,6 +40,24 @@ final class AppNotification {
 /// Shows notifications on the phone (DECISIONS A3.10).
 abstract interface class LocalNotifications {
   Future<void> show(AppNotification notification);
+
+  /// Takes away the notification [id], if it is still shown.
+  Future<void> cancel(int id);
+}
+
+/// One notification per record, such as an incident: a later notification
+/// for the same record replaces it. The same ID every time, in every isolate
+/// (FNV-1a, 31 bits).
+int notificationIdFor(String recordId) {
+  const offsetBasis = 0x811c9dc5;
+  const prime = 0x01000193;
+  const thirtyTwoBits = 0xffffffff;
+  const thirtyOneBits = 0x7fffffff;
+  var hash = offsetBasis;
+  for (final codeUnit in recordId.codeUnits) {
+    hash = ((hash ^ codeUnit) * prime) & thirtyTwoBits;
+  }
+  return hash & thirtyOneBits;
 }
 
 /// [LocalNotifications] over `flutter_local_notifications`.
@@ -71,6 +93,12 @@ final class PluginLocalNotifications implements LocalNotifications {
         ),
       ),
     );
+  }
+
+  @override
+  Future<void> cancel(int id) async {
+    await (_initialized ??= _initialize());
+    await _plugin.cancel(id: id);
   }
 
   /// The permission is asked for during onboarding (FR-50), never here.

@@ -8,9 +8,7 @@ import 'package:safetysystem/core/platform/connectivity_monitor.dart';
 import 'package:safetysystem/core/sync/queue_processor.dart';
 import 'package:safetysystem/core/sync/queued_operation_store.dart';
 import 'package:safetysystem/core/time/clock.dart';
-
-/// Starts a timer; tests pass their own to control time.
-typedef TimerStarter = Timer Function(Duration wait, void Function() onEnd);
+import 'package:safetysystem/core/time/timer_starter.dart';
 
 /// The app's queue of operations for the backend (FR-44, FR-45, FR-48).
 ///

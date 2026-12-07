@@ -5,4 +5,16 @@ abstract final class ApiPath {
 
   /// API-05 (PUT): the onboarding confirmation and the backup choice.
   static const meConsent = '/me/consent';
+
+  /// API-06 (GET): the user's trusted contacts.
+  static const contacts = '/contacts';
+
+  /// API-07 (PUT) and API-08 (DELETE): one trusted contact.
+  static String contact(String contactId) => '$contacts/$contactId';
+
+  /// API-36 (POST): whose invite a code is (D-031).
+  static const invitesPreview = '/invites/preview';
+
+  /// API-09 (POST): accepting an invite.
+  static const invitesAccept = '/invites/accept';
 }

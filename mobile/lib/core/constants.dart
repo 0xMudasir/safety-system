@@ -39,4 +39,16 @@ abstract final class AppConstants {
   /// A rough check that a value is an email address before Firebase
   /// Authentication checks it fully (FR-53).
   static const emailAddressPattern = r'^[^@\s]+@[^@\s]+\.[^@\s]+$';
+
+  /// An invite code: 8 letters and digits without look-alikes such as 0/O
+  /// and 1/I (DECISIONS A5.10); the backend checks the same pattern.
+  static const inviteCodeLength = 8;
+  static const inviteCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  static const inviteCodePattern =
+      '^[$inviteCodeAlphabet]{$inviteCodeLength}\$';
+
+  /// A new trusted contact gets the user's alerts but doesn't join SOS voice
+  /// until the user allows it (team, D-031).
+  static const newContactSosSharing = true;
+  static const newContactVoiceAuthorized = false;
 }

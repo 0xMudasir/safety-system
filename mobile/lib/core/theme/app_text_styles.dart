@@ -74,6 +74,14 @@ abstract final class AppTextStyles {
     color: AppColors.textSecondary,
   );
 
+  /// A link in the line under a row's title, such as "Resend" on SCR-16.
+  static const rowLink = TextStyle(
+    fontSize: 13,
+    fontWeight: _medium,
+    height: 18.2 / 13,
+    color: AppColors.ink,
+  );
+
   /// The title and the line under it in a card of SCR-07 Before you start.
   static const compactRowTitle = TextStyle(
     fontSize: 14,
@@ -121,6 +129,14 @@ abstract final class AppTextStyles {
     fontSize: 15,
     fontWeight: _regular,
     color: AppColors.ink,
+  );
+
+  /// The label inside an empty search field, such as "Search your phone
+  /// contacts".
+  static const fieldHint = TextStyle(
+    fontSize: 15,
+    fontWeight: _regular,
+    color: AppColors.textSecondary,
   );
 
   /// A help or error message under a text field.

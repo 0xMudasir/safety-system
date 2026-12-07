@@ -11,6 +11,10 @@ import 'package:safetysystem/features/account/presentation/sign_in_screen.dart';
 import 'package:safetysystem/features/account/presentation/sign_up_screen.dart';
 import 'package:safetysystem/features/account/presentation/verify_email_screen.dart';
 import 'package:safetysystem/features/account/presentation/welcome_screen.dart';
+import 'package:safetysystem/features/contacts/presentation/add_contact_screen.dart';
+import 'package:safetysystem/features/contacts/presentation/contact_details_screen.dart';
+import 'package:safetysystem/features/contacts/presentation/invitations_screen.dart';
+import 'package:safetysystem/features/contacts/presentation/trusted_contacts_screen.dart';
 import 'package:safetysystem/features/home/presentation/home_screen.dart';
 import 'package:safetysystem/features/onboarding/presentation/app_blocked_screen.dart';
 import 'package:safetysystem/features/onboarding/presentation/before_you_start_screen.dart';
@@ -35,6 +39,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       _route(AppRoute.profile, const ProfileScreen()),
       _route(AppRoute.beforeYouStart, const BeforeYouStartScreen()),
       _route(AppRoute.appBlocked, const AppBlockedScreen()),
+      _route(AppRoute.trustedContacts, const TrustedContactsScreen()),
+      _route(AppRoute.addContact, const AddContactScreen()),
+      GoRoute(
+        path: AppRoute.contactDetails.path,
+        name: AppRoute.contactDetails.name,
+        builder: (context, state) => ContactDetailsScreen(
+          contactId:
+              state.uri.queryParameters[AppRoute.contactIdParameter] ?? '',
+        ),
+      ),
+      _route(AppRoute.invitations, const InvitationsScreen()),
       // Left out of release builds, so the gallery is never shipped.
       if (kDebugMode)
         _route(AppRoute.widgetGallery, const WidgetGalleryScreen()),

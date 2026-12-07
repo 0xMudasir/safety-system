@@ -71,6 +71,13 @@ final class QueuedOperationStore {
     }
   }
 
+  /// Whether an operation for the record [id] is in the queue.
+  Future<bool> contains(String id) async =>
+      await (_database.select(
+        _operations,
+      )..where((operation) => operation.id.equals(id))).getSingleOrNull() !=
+      null;
+
   /// The operation to send next: emergency operations first, then the rest in
   /// the order they were queued (FR-48). Set-aside operations wait for
   /// [resumeAll].

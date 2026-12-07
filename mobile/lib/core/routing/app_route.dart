@@ -30,6 +30,19 @@ enum AppRoute {
   /// SCR-08 App blocked (FR-55).
   appBlocked('/app-blocked', AppStage.blocked),
 
+  /// SCR-16 Trusted contacts (FR-52).
+  // TODO(F10): open it from the Contacts tab.
+  trustedContacts('/contacts', AppStage.ready),
+
+  /// SCR-17 Add contact.
+  addContact('/contacts/add', AppStage.ready),
+
+  /// SCR-18 Contact details, for the contact named by [contactIdParameter].
+  contactDetails('/contacts/details', AppStage.ready),
+
+  /// SCR-19 Invitations: accepting someone else's invite.
+  invitations('/invitations', AppStage.ready),
+
   /// The widget gallery, in debug builds only (F2, DECISIONS D-027), at any
   /// stage.
   widgetGallery('/dev/widgets', null);
@@ -40,6 +53,16 @@ enum AppRoute {
 
   /// The only stage at which the screen can be reached; null for any stage.
   final AppStage? stage;
+
+  /// The query parameter of [contactDetails]: the contact's ID. A query
+  /// parameter keeps the path the same, so the stage check still applies.
+  static const contactIdParameter = 'id';
+
+  /// Where SCR-18 shows the contact with ID [contactId].
+  static String contactDetailsOf(String contactId) => Uri(
+    path: contactDetails.path,
+    queryParameters: {contactIdParameter: contactId},
+  ).toString();
 
   /// The route at [path], or null when there is none.
   static AppRoute? at(String path) {

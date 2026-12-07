@@ -53,6 +53,9 @@ enum AppRoute {
   /// SCR-19 Invitations: accepting someone else's invite.
   invitations('/invitations', AppStage.ready),
 
+  /// SCR-13 Emergency active (FR-1, USE-2).
+  emergencyActive('/emergency', AppStage.emergency),
+
   /// The widget gallery, in debug builds only (F2, DECISIONS D-027), at any
   /// stage.
   widgetGallery('/dev/widgets', null);
@@ -94,6 +97,7 @@ enum AppRoute {
     AppStage.onboarding => beforeYouStart,
     AppStage.blocked => appBlocked,
     AppStage.ready => home,
+    AppStage.emergency => emergencyActive,
   };
 }
 

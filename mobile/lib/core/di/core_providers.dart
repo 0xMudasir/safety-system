@@ -7,6 +7,7 @@ import 'package:safetysystem/core/logging/app_logger.dart';
 import 'package:safetysystem/core/platform/app_foreground.dart';
 import 'package:safetysystem/core/platform/device_details.dart';
 import 'package:safetysystem/core/platform/local_notifications.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/core/platform/phone_access.dart';
 import 'package:safetysystem/core/platform/phone_contacts.dart';
 import 'package:safetysystem/core/platform/plugin_phone_access.dart';
@@ -79,4 +80,8 @@ final smsSenderProvider = Provider<SmsSender>(
 /// The people in the phone's contacts (DECISIONS A3.9).
 final phoneContactsProvider = Provider<PhoneContacts>(
   (ref) => const PluginPhoneContacts(),
+);
+
+final locationSourceProvider = Provider<LocationSource>(
+  (ref) => GeolocatorLocationSource(logger: ref.watch(appLoggerProvider)),
 );

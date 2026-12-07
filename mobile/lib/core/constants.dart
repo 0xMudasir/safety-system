@@ -57,4 +57,13 @@ abstract final class AppConstants {
   static const morningStartHour = 5;
   static const afternoonStartHour = 12;
   static const eveningStartHour = 17;
+
+  /// The SOS button starts an emergency once it has been held this long, so
+  /// a brush against it does nothing (FR-1, CLAUDE.md §4.3).
+  static const sosHoldDuration = Duration(seconds: 2);
+
+  /// How long the phone may take to find the user's location when an
+  /// emergency starts; after that the location is recorded as unavailable and
+  /// the emergency goes on (FR-36).
+  static const startLocationTimeLimit = Duration(seconds: 10);
 }

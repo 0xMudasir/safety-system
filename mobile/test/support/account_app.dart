@@ -13,6 +13,7 @@ import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
 import 'package:safetysystem/core/widgets/app_text_field.dart';
 import 'package:safetysystem/core/widgets/prompt_link.dart';
 import 'package:safetysystem/features/account/presentation/account_controller.dart';
+import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
 import 'package:safetysystem/features/onboarding/presentation/access_controller.dart';
 import 'package:safetysystem/features/onboarding/presentation/access_row.dart';
 
@@ -55,9 +56,11 @@ final class AccountApp {
   }
 
   /// What `bootstrap.dart` does at start-up: the stage from the sign-in kept
-  /// on the phone, then the check of the phone's permissions and settings.
+  /// on the phone, any emergency going on, then the check of the phone's
+  /// permissions and settings.
   Future<void> restore() async {
     await _container.read(accountProvider.notifier).restore();
+    await _container.read(emergencyProvider.notifier).restore();
     await _container.read(accessProvider.notifier).refresh();
     await tester.pumpAndSettle();
   }

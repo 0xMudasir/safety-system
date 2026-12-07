@@ -16,6 +16,7 @@ import 'package:safetysystem/features/contacts/presentation/add_contact_screen.d
 import 'package:safetysystem/features/contacts/presentation/contact_details_screen.dart';
 import 'package:safetysystem/features/contacts/presentation/invitations_screen.dart';
 import 'package:safetysystem/features/contacts/presentation/trusted_contacts_screen.dart';
+import 'package:safetysystem/features/emergency/presentation/emergency_active_screen.dart';
 import 'package:safetysystem/features/home/presentation/empty_tab_screen.dart';
 import 'package:safetysystem/features/home/presentation/home_screen.dart';
 import 'package:safetysystem/features/home/presentation/main_shell.dart';
@@ -66,6 +67,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       _route(AppRoute.invitations, const InvitationsScreen()),
+      _route(AppRoute.emergencyActive, const EmergencyActiveScreen()),
       // Left out of release builds, so the gallery is never shipped.
       if (kDebugMode)
         _route(AppRoute.widgetGallery, const WidgetGalleryScreen()),

@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/misc.dart';
 import 'package:safetysystem/core/di/core_providers.dart';
-import 'package:safetysystem/core/ids/id_generator.dart';
 import 'package:safetysystem/features/contacts/contacts_providers.dart';
 import 'package:safetysystem/features/contacts/data/contacts_store.dart';
 import 'package:safetysystem/features/contacts/domain/contacts_service.dart';
@@ -8,6 +7,7 @@ import 'package:safetysystem/features/contacts/domain/trusted_contact.dart';
 import 'package:safetysystem/features/contacts/presentation/localized_invite_texts.dart';
 
 import 'account_harness.dart';
+import 'counting_ids.dart';
 import 'database_rows.dart';
 import 'fake_clock.dart';
 import 'fake_contacts_backend.dart';
@@ -45,18 +45,11 @@ final class ContactsHarness {
         sync: sync,
         sms: sms,
         texts: const LocalizedInviteTexts(),
-        ids: _CountingIds(),
+        ids: CountingIds('contact'),
         clock: FakeClock(testTime),
       ),
     ),
     invitationServiceProvider.overrideWithValue(InvitationService(backend)),
     phoneContactsProvider.overrideWithValue(phoneContacts),
   ];
-}
-
-final class _CountingIds implements IdGenerator {
-  var _count = 0;
-
-  @override
-  String newId() => 'contact-${++_count}';
 }

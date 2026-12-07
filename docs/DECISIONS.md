@@ -1075,6 +1075,58 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - SCR-09: the greeting uses the full name; the chip can also say Unknown (FR-49).
   - 4.5: back on a main screen other than Home returns to Home.
 
+### D-033 · Manual SOS and the emergency state (step E1)
+- Date: 2026-12-07 · Step: E1 · Decided by: developer
+- Decision:
+  - **Package:** geolocator **14.0.1** (A3.6), pinned exactly. Later 14.x versions need a newer `dbus` than connectivity_plus 7.3.2 allows. Going back on connectivity_plus would lose its iOS fix, so geolocator stays on 14.0.1 until both agree.
+  - **SOS button (FR-1, CLAUDE.md §4.3):**
+    - Pressing and holding fills a red ring around the button. When it is full, after 2 seconds (`AppConstants.sosHoldDuration`), the emergency starts.
+    - Letting go early, or sliding the finger off, empties the ring and starts nothing.
+    - With a screen reader, the button's long-press action starts the emergency at once, as a held finger can't be timed there. Its hint says "start an emergency".
+  - **Starting (BR-1, FR-36, FR-37, PER-1):**
+    - SOS goes straight to the emergency, with no safety check. While one is going on, another press starts no other.
+    - Only these steps happen before the user is in the emergency:
+      1. The incident (trigger `manual`, start time in UTC) is saved on the phone.
+      2. Its `PUT /incidents/{id}` (API-12) is queued first in the sync queue (emergency priority).
+      3. The state becomes Emergency active.
+    - Two steps follow at the same time, and neither can delay or end the emergency (BR-14); a failure in either is logged.
+      - The hand-over to M4 through `EmergencyCommunicator`. Until C1, nothing is sent (`TODO(C1)`).
+      - The start location, with a 10-second limit (`AppConstants.startLocationTimeLimit`). It is saved as location evidence and queued as API-13. If the phone gives no location within the limit, the evidence says the location is unavailable (FR-36). Recording the location throughout the emergency comes with C5 (`TODO(C5)`).
+    - If the phone can't save the incident (for example, storage is full), the emergency still starts. SCR-13 then shows a note that it couldn't be saved on the phone (FR-37).
+    - The incident's sync status stays `pending` on the phone until I1 shows it (`TODO(I1)`).
+  - **Emergency state:**
+    - The app has two states so far: no emergency, and Emergency active. Safety check pending comes with E3 and Ended with E2 (Figure 4.8).
+    - The emergency is read from the phone at start-up, so one going on is the first screen after a restart (REL-2). It is the user's own: signing out clears it from the screen.
+  - **Routes:** a new `emergency` stage comes first once the user is signed in, before onboarding or a blocked phone, so nothing can hide an emergency. SCR-13 has no back arrow and no navigation bar.
+  - **SCR-13 so far:** the header "Emergency active", the start time in the phone's 12- or 24-hour format, and the connection chip. The location card, alert status, "I'm safe" and the no-contacts note come with E2 (`TODO(E2)`).
+  - **Texts:** 4 new messages in both ARB files. The Urdu wording is reviewed in P3.
+- Checked:
+  - Tests and analysis:
+    - 475 mobile tests pass; `flutter analyze` and `dart format` report nothing.
+    - Timed tests:
+      - PER-1: 20 starts, each in the Emergency active state in under 2 s after the hold, while the location and alerts never answer.
+      - REL-1: 100 starts, every one saved and queued.
+    - Mutations: 18 of 18 caught. They covered:
+      - the button: early release, sliding off, the screen reader action;
+      - starting: a second press, an emergency already going on, a failed save and its note on SCR-13;
+      - the follow-up: the hand-over to M4, the start-location limit and its time, a failure kept from the emergency;
+      - the queue: emergency priority, the trigger's wire name;
+      - the phone: only an emergency not ended, newest first, read again after a restart;
+      - routes: the emergency stage before onboarding, and its screen.
+  - On the Android 16 emulator, with a test account deleted afterwards from Firebase and the database:
+    - A tap and a 1-second hold started nothing. A held press filled the ring, and after 2 seconds SCR-13 showed "Started 8:58 PM" and Online.
+    - The incident reached the backend with trigger `manual`.
+    - **Location Accuracy dialog:** Google's "Location Accuracy" dialog then opened over SCR-13. Geolocator shows it when the phone's location settings don't allow the best accuracy (this emulator had Location Accuracy off). Nobody answered it in time, so 10 seconds after the start the evidence said the location was unavailable, as FR-36 says. "No thanks" closed it and SCR-13 stayed. On phones with Location Accuracy on, it doesn't open.
+    - After the app was stopped and opened again, SCR-13 was the first screen.
+    - **Offline:** after the app data was cleared and the user signed in again, SOS in airplane mode opened SCR-13 with Offline. Once the connection came back, the incident and its start location (taken 4 seconds after the start, 5 m accuracy) reached the backend.
+    - The backend logged no warnings or errors.
+- Reason:
+  - Saving on the phone before anything else keeps the emergency offline and after a restart. Leaving the alerts and location out of the start keeps it within 2 seconds, whatever the network or GPS do.
+  - Putting the emergency stage first in the router makes SCR-13 impossible to leave by navigation while the emergency is going on.
+- SRS impact:
+  - 5.2: geolocator 14.0.1.
+  - FR-1: with a screen reader, the SOS button's action starts the emergency without the 2-second hold.
+
 ---
 
 ## D. SRS sections to complete or correct after development

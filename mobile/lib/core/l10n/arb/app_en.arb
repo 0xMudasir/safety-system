@@ -790,5 +790,27 @@
   "emptyTabMessage": "This part of the app isn't ready yet.",
   "@emptyTabMessage": {
     "description": "Under the heading of a main screen whose part of the app isn't built yet."
+  },
+  "sosLongPressHint": "start an emergency",
+  "@sosLongPressHint": {
+    "description": "What a screen reader says the SOS button on SCR-09 Home does when it is pressed and held (FR-1)."
+  },
+  "emergencyActiveTitle": "Emergency active",
+  "@emergencyActiveTitle": {
+    "description": "Header of SCR-13 Emergency active (FR-1, USE-2)."
+  },
+  "emergencyStartedAt": "Started {time}",
+  "@emergencyStartedAt": {
+    "description": "SCR-13 Emergency active: when the emergency started, in the phone's time format.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "10:31 PM"
+      }
+    }
+  },
+  "emergencyNotSaved": "This emergency couldn't be saved on your phone, but it goes on. Free some space on your phone.",
+  "@emergencyNotSaved": {
+    "description": "Note on SCR-13 when the emergency could not be saved on the phone, for example because storage is full (FR-37)."
   }
 }

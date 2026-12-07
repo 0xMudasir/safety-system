@@ -7,25 +7,34 @@ import 'package:safetysystem/features/account/account_providers.dart';
 import 'package:safetysystem/features/account/auth_providers.dart';
 import 'package:safetysystem/features/account/data/account_store.dart';
 import 'package:safetysystem/features/account/domain/account_service.dart';
+import 'package:safetysystem/features/emergency/data/incident_store.dart';
+import 'package:safetysystem/features/emergency/domain/emergency_service.dart';
+import 'package:safetysystem/features/emergency/emergency_providers.dart';
 import 'package:safetysystem/features/onboarding/data/onboarding_store.dart';
 import 'package:safetysystem/features/onboarding/domain/onboarding_service.dart';
 import 'package:safetysystem/features/onboarding/onboarding_providers.dart';
 
+import 'counting_ids.dart';
 import 'database_rows.dart';
 import 'fake_account_backend.dart';
 import 'fake_app_foreground.dart';
 import 'fake_auth_service.dart';
 import 'fake_clock.dart';
 import 'fake_connectivity_monitor.dart';
+import 'fake_location_source.dart';
 import 'fake_phone_access.dart';
+import 'recording_communicator.dart';
 import 'recording_consent_backend.dart';
+import 'recording_incident_sync.dart';
+import 'recording_logger.dart';
 
 const testEmail = 'ayesha.khan@example.com';
 const testPassword = 'safe-journey-26';
 
-/// The account and onboarding features over fakes: Firebase Authentication,
-/// the backend, the phone's permissions and connection, and an in-memory
-/// database. The phone starts online, with every item allowed.
+/// The account, onboarding and emergency features over fakes: Firebase
+/// Authentication, the backend, the queue, the alerts, the phone's
+/// permissions, connection and location, and an in-memory database. The phone
+/// starts online, with every item allowed.
 final class AccountHarness {
   AccountHarness({FakePhoneAccess? phone})
     : phone = phone ?? FakePhoneAccess() {
@@ -44,6 +53,16 @@ final class AccountHarness {
       consent: consent,
       clock: FakeClock(testTime),
     );
+    emergency = EmergencyService(
+      auth: auth,
+      local: incidents,
+      sync: incidentSync,
+      communicator: communicator,
+      location: location,
+      ids: CountingIds('emergency'),
+      clock: clock,
+      logger: logger,
+    );
   }
 
   final auth = FakeAuthService();
@@ -57,6 +76,13 @@ final class AccountHarness {
   final connectivity = FakeConnectivityMonitor(connected: true);
   late final onboardingStore = OnboardingStore(database);
   late final OnboardingService onboarding;
+  late final incidents = IncidentStore(database);
+  final incidentSync = RecordingIncidentSync();
+  final communicator = RecordingCommunicator();
+  final location = FakeLocationSource();
+  final clock = FakeClock(testTime);
+  final logger = RecordingLogger();
+  late final EmergencyService emergency;
 
   /// The user with Firebase UID [userId] finished onboarding on this phone
   /// before.
@@ -72,6 +98,7 @@ final class AccountHarness {
     appForegroundProvider.overrideWithValue(foreground),
     onboardingServiceProvider.overrideWithValue(onboarding),
     connectivityMonitorProvider.overrideWithValue(connectivity),
+    emergencyServiceProvider.overrideWithValue(emergency),
   ];
 
   Future<void> close() async {

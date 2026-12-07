@@ -11,6 +11,7 @@ import 'package:safetysystem/core/database/encrypted_database.dart';
 import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/di/sync_providers.dart';
 import 'package:safetysystem/features/account/presentation/account_controller.dart';
+import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
 import 'package:safetysystem/features/onboarding/presentation/access_controller.dart';
 import 'package:safetysystem/features/push/background_push.dart';
 import 'package:safetysystem/features/push/presentation/push_controller.dart';
@@ -20,9 +21,10 @@ import 'package:safetysystem/features/push/presentation/push_controller.dart';
 /// app files the team provides (DECISIONS D-026), the encrypted database is
 /// opened, the journey trails past their 30 days are deleted (SRS 4.4), the
 /// queue of operations for the backend starts (FR-48), the user's sign-in
-/// stage is read from the phone, offline too (FR-53), the phone's
-/// permissions and settings are checked (FR-55), so the first screen is the
-/// right one, and the phone registers for the signed-in user's pushes (SI-2).
+/// stage is read from the phone, offline too (FR-53), then any emergency
+/// going on (REL-2), the phone's permissions and settings are checked
+/// (FR-55), so the first screen is the right one, and the phone registers for
+/// the signed-in user's pushes (SI-2).
 Future<void> bootstrap() async {
   final config = AppConfig.fromEnvironment();
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +45,7 @@ Future<void> bootstrap() async {
   );
   await container.read(syncQueueProvider).start();
   await container.read(accountProvider.notifier).restore();
+  await container.read(emergencyProvider.notifier).restore();
   await container.read(accessProvider.notifier).refresh();
   unawaited(container.read(pushProvider.notifier).start());
   runApp(

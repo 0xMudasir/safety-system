@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +13,7 @@ import 'package:safetysystem/core/widgets/app_header.dart';
 import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
 import 'package:safetysystem/core/widgets/connection_chip.dart';
 import 'package:safetysystem/core/widgets/screen_body.dart';
+import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
 import 'package:safetysystem/features/home/domain/greeting.dart';
 import 'package:safetysystem/features/home/home_providers.dart';
 import 'package:safetysystem/features/home/presentation/journey_card.dart';
@@ -32,7 +35,12 @@ class HomeScreen extends ConsumerWidget {
             connection: ref.watch(connectionProvider),
           ),
           const SizedBox(height: AppSpacing.sosRing),
-          const Center(child: SosButton()),
+          Center(
+            child: SosButton(
+              onActivate: () =>
+                  unawaited(ref.read(emergencyProvider.notifier).activateSos()),
+            ),
+          ),
           const SizedBox(height: AppSpacing.md),
           Text(
             l10n.sosHint,

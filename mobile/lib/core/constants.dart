@@ -51,4 +51,10 @@ abstract final class AppConstants {
   /// until the user allows it (team, D-031).
   static const newContactSosSharing = true;
   static const newContactVoiceAuthorized = false;
+
+  /// SCR-09 Home greets the user by the phone's time of day, as the Figma
+  /// does: morning from 05:00, afternoon from 12:00, evening from 17:00.
+  static const morningStartHour = 5;
+  static const afternoonStartHour = 12;
+  static const eveningStartHour = 17;
 }

@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/di/core_providers.dart';
+import 'package:safetysystem/core/di/sync_providers.dart';
 import 'package:safetysystem/features/account/account_providers.dart';
 import 'package:safetysystem/features/account/auth_providers.dart';
 import 'package:safetysystem/features/account/data/account_store.dart';
@@ -15,6 +16,7 @@ import 'fake_account_backend.dart';
 import 'fake_app_foreground.dart';
 import 'fake_auth_service.dart';
 import 'fake_clock.dart';
+import 'fake_connectivity_monitor.dart';
 import 'fake_phone_access.dart';
 import 'recording_consent_backend.dart';
 
@@ -22,8 +24,8 @@ const testEmail = 'ayesha.khan@example.com';
 const testPassword = 'safe-journey-26';
 
 /// The account and onboarding features over fakes: Firebase Authentication,
-/// the backend, the phone's permissions and an in-memory database. The phone
-/// starts with every item allowed.
+/// the backend, the phone's permissions and connection, and an in-memory
+/// database. The phone starts online, with every item allowed.
 final class AccountHarness {
   AccountHarness({FakePhoneAccess? phone})
     : phone = phone ?? FakePhoneAccess() {
@@ -52,6 +54,7 @@ final class AccountHarness {
   final FakePhoneAccess phone;
   final foreground = FakeAppForeground();
   final consent = RecordingConsentBackend();
+  final connectivity = FakeConnectivityMonitor(connected: true);
   late final onboardingStore = OnboardingStore(database);
   late final OnboardingService onboarding;
 
@@ -68,7 +71,11 @@ final class AccountHarness {
     phoneAccessProvider.overrideWithValue(phone),
     appForegroundProvider.overrideWithValue(foreground),
     onboardingServiceProvider.overrideWithValue(onboarding),
+    connectivityMonitorProvider.overrideWithValue(connectivity),
   ];
 
-  Future<void> close() => database.close();
+  Future<void> close() async {
+    await connectivity.close();
+    await database.close();
+  }
 }

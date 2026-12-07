@@ -28,6 +28,9 @@ abstract final class AppSpacing {
   /// Inside a text field or a note, before its icon.
   static const fieldInset = 14.0;
 
+  /// On SCR-09 Home: between the greeting and the ring of the SOS button.
+  static const sosRing = 18.0;
+
   /// The header's and the offline strip's side padding.
   static const header = 18.0;
 
@@ -60,6 +63,10 @@ abstract final class AppSizes {
   static const navigationIndicatorWidth = 52.0;
   static const navigationIndicatorHeight = 30.0;
   static const buttonHeight = 52.0;
+
+  /// The SOS button on SCR-09 Home, and the ring around it.
+  static const sosButton = 176.0;
+  static const sosRing = 212.0;
   static const smallButtonHeight = 32.0;
   static const fieldHeight = 52.0;
   static const chipHeight = 26.0;

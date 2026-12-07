@@ -1041,6 +1041,40 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - UC-13 step 6 and SCR-19: the invited person types the code from the SMS and sees whose invite it is before accepting.
   - SCR-16: the invitations link has no count.
 
+### D-032 · Home shell (step F10)
+- Date: 2026-12-07 · Step: F10 · Decided by: the team (build Home now, the first iOS build when the Codemagic account is ready); developer (the rest)
+- Decision:
+  - **Shell:**
+    - The five main screens (Home, Journey, Trusted contacts, Incidents, Settings) sit in one go_router `ShellRoute` under the bottom navigation. Switching tabs shows the screen at once, without a slide.
+    - Screens opened from a main screen stay outside the shell, so they cover the navigation and show a back arrow (SRS 4.5).
+    - A tab is rebuilt each time it opens (no kept state per tab), so SCR-16 reads the backend's list again, as D-031 needs.
+    - The phone's back button on another tab returns to Home; on Home it leaves the app. This follows Android's rule for bottom navigation and keeps a back press from closing a safety app by accident.
+  - **Tabs not built yet:** Journey (J1), Incidents (I1) and Settings (P2) show their header and "Coming soon", with a `TODO(<step>)` in the router. The Contacts tab opens SCR-16; the three `TODO(F10)`s are resolved.
+  - **SCR-09 Home (Figma):**
+    - The greeting says Good morning (5:00–11:59), Good afternoon (12:00–16:59) or Good evening, by the phone's clock. The hours are in `AppConstants`.
+    - The name is the full name from the profile kept on the phone, so Home works offline. The Figma shows the first name only; the app doesn't split names, as a first word isn't always the name people use (for example "Muhammad Ali").
+    - **Connection chip (FR-49):** Online (green, wifi icon) or Offline (grey, wifi crossed out). It follows the phone's connection as it changes. If the connection can't be read, it says Unknown (FR-49 error condition). The other FR-49 statuses (SMS service, location, battery, queue) come with P1.
+    - **SOS button:** the Figma's red 176-point button in a pale red ring, with "Hold 2 sec". It does nothing until E1 wires the 2-second hold (`TODO(E1)`). A screen reader reads it as one item.
+    - **Journey card:** "No active journey" with Start journey, which opens the Journey tab. Showing a journey in progress comes with J5 (`TODO(J5)`).
+    - The offline banner of SRS 4.5 is for the monitoring screens (J5), not Home.
+  - **Texts:** 14 new messages in both ARB files. The Urdu wording is reviewed in P3.
+  - **First iOS build (D-026):** not run yet. It waits for the team's Codemagic account and `GoogleService-Info.plist`, so F10 stays open until it passes.
+- Checked:
+  - Tests and analysis:
+    - 431 mobile tests pass; `flutter analyze` and `dart format` report nothing.
+    - Mutations: 14 of 14 caught (greeting hours, chip states, Unknown on error, live connection changes, selected tab, tab mapping, Start journey, back to Home, name lookup and its user filter, the phone's clock).
+  - On the Android 16 emulator, with a test account deleted afterwards from Firebase and the database:
+    - After sign-up, profile and SCR-07, Home matched the Figma ("Good evening", the name, Online, SOS, the hint, the journey card).
+    - Each tab opened its screen with its tab selected. Contacts opened SCR-16; Add contact covered the navigation, and back returned to it.
+    - The phone's back button on Incidents returned to Home, and on Home it left the app.
+    - Airplane mode turned the chip to Offline at once, and back to Online when it was turned off.
+- Reason:
+  - One shell keeps the navigation in one place, and each later step only replaces its tab's screen.
+  - Reading the name and connection on the phone keeps Home working offline, where the SOS button must always be.
+- SRS impact:
+  - SCR-09: the greeting uses the full name; the chip can also say Unknown (FR-49).
+  - 4.5: back on a main screen other than Home returns to Home.
+
 ---
 
 ## D. SRS sections to complete or correct after development

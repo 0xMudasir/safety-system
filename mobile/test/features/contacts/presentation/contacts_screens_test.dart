@@ -5,9 +5,9 @@ import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/platform/phone_contacts.dart';
 import 'package:safetysystem/core/platform/sms_sender.dart';
-import 'package:safetysystem/core/routing/app_route.dart';
 import 'package:safetysystem/core/widgets/app_button.dart';
 import 'package:safetysystem/core/widgets/app_card.dart';
+import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
 import 'package:safetysystem/core/widgets/inline_error.dart';
 import 'package:safetysystem/features/contacts/domain/trusted_contact.dart';
 import 'package:safetysystem/features/contacts/presentation/add_contact_screen.dart';
@@ -74,7 +74,7 @@ Future<AccountApp> _openContacts(
   );
   await app.start();
   await app.restore();
-  await app.open(AppRoute.trustedContacts.path);
+  await app.openTab(AppTab.contacts);
   return app;
 }
 
@@ -471,7 +471,7 @@ void main() {
         _usePhoneScreen(tester);
         final app = await _openContacts(tester, contacts);
         final l10n = app.l10n;
-        await app.open(AppRoute.invitations.path);
+        await app.tap(find.text(l10n.contactsInvitations));
 
         await app.enter(l10n.invitationCode, 'abc');
         await app.tapButton(l10n.invitationShow);
@@ -490,7 +490,7 @@ void main() {
       _usePhoneScreen(tester);
       final app = await _openContacts(tester, contacts);
       final l10n = app.l10n;
-      await app.open(AppRoute.invitations.path);
+      await app.tap(find.text(l10n.contactsInvitations));
 
       await app.enter(l10n.invitationCode, 'K7MP2XQ9');
       await app.tapButton(l10n.invitationShow);
@@ -512,7 +512,7 @@ void main() {
       contacts.backend.invites['K7MP2XQ9'] = 'Zara Ali';
       final app = await _openContacts(tester, contacts);
       final l10n = app.l10n;
-      await app.open(AppRoute.invitations.path);
+      await app.tap(find.text(l10n.contactsInvitations));
       await app.enter(l10n.invitationCode, 'K7MP2XQ9');
       await app.tapButton(l10n.invitationShow);
 

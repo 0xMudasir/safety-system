@@ -58,6 +58,29 @@ abstract final class AppTextStyles {
     color: AppColors.ink,
   );
 
+  /// Supporting text on SCR-09 Home: the greeting and the line under the SOS
+  /// button.
+  static const body = TextStyle(
+    fontSize: 14,
+    fontWeight: _regular,
+    height: 20.3 / 14,
+    color: AppColors.textSecondary,
+  );
+
+  /// "SOS" on the SOS button.
+  static const sosLabel = TextStyle(
+    fontSize: 44,
+    fontWeight: _bold,
+    color: AppColors.onInk,
+  );
+
+  /// "Hold 2 sec" under [sosLabel].
+  static const sosHint = TextStyle(
+    fontSize: 13,
+    fontWeight: _medium,
+    color: AppColors.onInk,
+  );
+
   /// A row's or a card's title.
   static const rowTitle = TextStyle(
     fontSize: 15,

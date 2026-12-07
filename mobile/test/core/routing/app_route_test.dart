@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/routing/app_route.dart';
 import 'package:safetysystem/core/routing/app_stage.dart';
+import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
 
 void main() {
   group('redirectFor (FR-53, FR-55, UC-01, SEC-1)', () {
@@ -88,6 +89,37 @@ void main() {
     test('SRS 4.5 an unknown path is left to the router', () {
       expect(AppRoute.at('/nowhere'), isNull);
       expect(redirectFor(AppStage.signedOut, '/nowhere'), isNull);
+    });
+  });
+
+  group('AppTabRoute (SRS 4.5)', () {
+    test('SRS 4.5 each tab opens its main screen', () {
+      expect(
+        {for (final tab in AppTab.values) tab: tab.route},
+        {
+          AppTab.home: AppRoute.home,
+          AppTab.journey: AppRoute.journey,
+          AppTab.contacts: AppRoute.trustedContacts,
+          AppTab.incidents: AppRoute.incidents,
+          AppTab.settings: AppRoute.settings,
+        },
+      );
+    });
+
+    test('SRS 4.5 each main screen is for the ready user', () {
+      for (final tab in AppTab.values) {
+        expect(tab.route.stage, AppStage.ready, reason: tab.name);
+      }
+    });
+
+    test('SRS 4.5 a main screen selects its tab; an opened screen selects '
+        'none', () {
+      for (final tab in AppTab.values) {
+        expect(AppTabRoute.at(tab.route.path), tab);
+      }
+      expect(AppTabRoute.at(AppRoute.addContact.path), isNull);
+      expect(AppTabRoute.at(AppRoute.invitations.path), isNull);
+      expect(AppTabRoute.at('/nowhere'), isNull);
     });
   });
 }

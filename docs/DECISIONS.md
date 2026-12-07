@@ -1198,6 +1198,47 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - SCR-13: no map until J1. The Hold to talk and Add details buttons appear with V2 and I2.
   - FR-1, UC-02 7b: offline, contacts are told by SMS and may later also get the push.
 
+### D-036 · Safety check and escalation (step E3)
+- Date: 2026-12-07 · Step: E3 · Decided by: developer
+- Decision:
+  - **Who starts a check (BR-1, CLAUDE.md §4.1–4.2):** only journey monitoring (J4: route deviation, delay) and risk detection (R1: risk threshold), through `EmergencyController.startSafetyCheck(reason, journeyId:)`. A manual, hardware or discreet SOS never starts one. Neither caller exists yet, so a **debug-only trigger** at `/dev/safety-check` (like the widget gallery, D-027) starts a `risk_threshold` check 10 seconds after its button is pressed, so the app can be sent to the background first. It is registered only in debug builds and is English only.
+  - **One thing at a time:** no check starts while an emergency is going on, while an SOS is starting, or while another check waits.
+  - **SCR-12, from the Figma:** its own screen and router stage (`AppStage.safetyCheck`, `/safety-check`), like SCR-13. The Figma draws it as a card over the journey screen; as a stage, it comes before every check of the phone, can't be left, and is the first screen again after a restart (REL-2). The card sits on the scrim colour: a countdown ring with the minutes and seconds left (read out as "60 seconds left"), "Are you safe?", the reason in one line (one text per reason), the green "I'm safe", the red "I need help", and "If you don't answer before the timer ends, help is sent automatically."
+  - **The response time** is the user's own `safetyCheckTimeoutSeconds` from the profile on the phone (BR-2, A5.1: 15–300 s, default 60). If it can't be read, the check still runs, with the A5.1 default of 60 s (`AppConstants.safetyCheckFallbackTime`), and a WARN or ERROR is logged.
+  - **The deadline** is the check's start time plus the response time; it doesn't move with a restart. A Dart timer in `EmergencyController` ends the check when the deadline comes. After a restart, a check whose deadline has passed escalates at once.
+  - **Outcomes (FR-5, FR-6, CLAUDE.md §4.5):**
+    - "I'm safe": the check closes as `safe` with the answer time, and the app goes back to where the user was (monitoring goes on).
+    - "I need help": the emergency starts (trigger `safety_check`), then the check closes as `help` with the answer time and the incident's ID; SCR-13 opens and the alerts follow, as for an SOS.
+    - No answer: the same, closed as `no_response`, with no answer time.
+    - The emergency starts **before** the check is closed, so the alerts are not held up (PER-4). The first answer wins: the user's or the timer's.
+    - **An SOS while a check waits (or is starting) counts as "I need help".** It doesn't start a second emergency.
+  - **Kept and synced:** the check is a RiskEvent row on the phone from the moment it starts (outcome `pending`) and is queued as API-11 `PUT /risk-events/{id}` when it starts and again when it closes; the queue keeps one operation per record, so the closed check replaces an unsent pending one (BR-13). It is a normal-priority operation (part of the journey summary, CLAUDE.md §4.6), so an incident it led to (emergency priority) reaches the backend first; API-11 needs it there. Saving, queueing and the notification can each fail on their own: the failure is logged (ERROR, with no reason text or location) and the check goes on (BR-14).
+  - **Notification:** while a check waits, the phone shows a notification on a new "Safety checks" channel (high importance): "Are you safe?" with the reason and "Open PINGO to answer, or help is sent automatically." Tapping it opens the app, which shows SCR-12. It is taken away when the check closes. It is in the phone's language until the language choice is kept (`TODO(P2)`, like F8's pushes). No full-screen intent: a check must not take over a locked phone that someone else may be holding.
+  - **Texts:** 10 new messages in both ARB files. The Urdu wording is reviewed in P3.
+  - **Shared code:** `TimerStarter` moved to `core/time/timer_starter.dart` with a provider, so the controller's timer is faked in tests; `notificationIdFor` moved to `local_notifications.dart` (used by pushes and checks); `LocalNotifications.cancel`; `runIsolated` (`domain/isolated_step.dart`) shared by the emergency and safety check services.
+  - **In the background (FR-6):** the timer runs while the app's process runs. Seconds after the user leaves the app, Android keeps it as the previous app, and the check escalates on time. Once other apps are in front, Android 14 and later **freeze** a cached app, and its timer waits until the app is opened, when the check escalates at once. Safety checks are started only by journey monitoring (J4) and risk detection (R1, which runs only during an active journey), and both run inside the journey's foreground service (J3, ADR-13, A3.13). A process with a foreground service is never frozen, so in use the check escalates on time. J3's "Done when" now includes that check. E3 adds no service or alarm of its own: it would duplicate J3's service, and A3.13 is decided at J3.
+- Checked:
+  - Tests and analysis:
+    - 580 mobile tests pass (60 new); `flutter analyze` and `dart format` report nothing.
+    - The tests cover: the three outcomes; the user's response time and the default when it can't be read; the deadline kept across a restart, and an overdue check escalating at once; the timer stopped by an answer, and the first answer winning; one check at a time and none during an emergency; an SOS while a check starts or waits; the incident queued before the check; each failure (save, queue, notification) logged without stopping the check; the API-11 body; the notification texts in English and Urdu; SCR-12's texts, countdown, buttons, screen-reader labels (UI-7), twice the text size on a small phone (UI-3) and Urdu right to left (UI-6); PER-4 (each of 10 escalations hands over to the alerts within 3 s while the location hangs).
+    - Mutations: 37 tried, all caught. They covered the time left, the answer time, the link to the incident, the trigger, the deadline, the response time and its warning, the notification shown and taken away, saving and queueing, the store's filters and order, the queue priority and wire names, each guard in the controller (check while an SOS starts, SOS while a check starts or waits, the timer stopped, alerts after escalation, one answer, sign-out, restore), the screen's buttons and screen-reader nodes, the router stage, the countdown format and the plugin's cancel.
+    - A screen-reader test found that the card read as one heading (the countdown, title, reason and note merged into one node); the title and the countdown are now their own nodes.
+  - On the Android 16 emulator, with a test account (and a contact) made by a script, and the debug trigger:
+    - **In the app:** SCR-12 matched the Figma, counting down from 0:54 (the trigger's wait included). The notification "Are you safe?" with the reason was on the "Safety checks" channel. "I'm safe" showed Home and took the notification away; the backend had the check as `safe` with the answer time, and no incident.
+    - **"I need help":** SCR-13 opened; the backend had an incident with trigger `safety_check` and the check as `help`, with the answer time and the incident's ID. Ending it with "I'm safe" worked as in E2.
+    - **No answer, app in the background** (Home pressed before the check started): the check and its notification started in the background; exactly 60 s later the backend had the incident and the check as `no_response`, with no answer time, and the notification was gone.
+    - **No answer, other apps in front:** Android froze the app (`isFrozen=true`); 100 s after the start the check was still pending. Opening the app escalated it at once (above).
+    - **Restart:** force-stopped during a check and opened again at once, the app showed SCR-12 with the time it had left (47 s). Force-stopped and opened after the deadline, it opened on SCR-13 and the backend had the `no_response` check. (Android removes a force-stopped app's notifications, and a restart doesn't show it again: SCR-12 is the screen then.)
+    - The backend logged no warnings or errors. Both test accounts were deleted from Firebase and the database, and the app's data from the emulator.
+- Reason:
+  - A stage screen, like SCR-13, keeps the check in front of everything and makes it survive a restart without extra code.
+  - Starting the emergency before closing the check puts the alerts first (PER-4); keeping the check on the phone from its start means nothing is lost if the app is closed.
+  - Treating an SOS during a check as "I need help" gives the user one emergency, not two.
+- SRS impact:
+  - SCR-12: its own screen over a dimmed background, not a dialog over the journey screen.
+  - FR-5, FR-6: a pressed SOS while a check waits answers it with "I need help".
+  - 5.1 Algorithms (D1): safety check and escalation, as described above.
+
 ---
 
 ## D. SRS sections to complete or correct after development

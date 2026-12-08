@@ -1,9 +1,12 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:safetysystem/core/constants.dart';
+import 'package:safetysystem/core/database/app_database.dart';
+import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
@@ -210,6 +213,151 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(EmergencyActiveScreen), findsOneWidget);
+      semantics.dispose();
+    });
+  });
+
+  group('Discreet SOS on SCR-09 Home (FR-3, UC-02 2a)', () {
+    /// The greeting, with the user's name.
+    final greeting = find.text('Ayesha Khan');
+
+    Future<AccountApp> openHome(WidgetTester tester) => _openApp(
+      tester,
+      harness,
+      overrides: [clockProvider.overrideWithValue(harness.clock)],
+    );
+
+    /// Taps the greeting [times] times, [apart] from each other.
+    Future<void> tapGreeting(
+      WidgetTester tester,
+      int times, {
+      Duration apart = Duration.zero,
+    }) async {
+      for (var tap = 0; tap < times; tap++) {
+        await tester.tap(greeting);
+        await tester.pump();
+        harness.clock.advance(apart);
+      }
+      await tester.pumpAndSettle();
+    }
+
+    Future<List<IncidentRow>> allIncidents() =>
+        harness.database.select(harness.database.incidents).get();
+
+    testWidgets('FR-3 UC-02 2a a quick triple tap on the greeting starts the '
+        'emergency, and Home stays as it is', (tester) async {
+      _usePhoneScreen(tester);
+      final app = await openHome(tester);
+
+      await tapGreeting(tester, AppConstants.discreetSosTaps);
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(EmergencyActiveScreen), findsNothing);
+      final incident = (await _incidents(harness)).single;
+      expect(incident.trigger, IncidentTrigger.discreet);
+      expect(harness.incidentSync.incidents, [incident]);
+      expect(harness.communicator.started, [incident]);
+
+      await app.openTab(AppTab.journey);
+      expect(
+        tester.widget<AppNavigationBar>(find.byType(AppNavigationBar)).selected,
+        AppTab.journey,
+      );
+    });
+
+    testWidgets('UI-7 FR-3 a tap anywhere on the greeting counts, also beside '
+        'the words', (tester) async {
+      // Wide enough for the words to leave room beside them, as the test
+      // font draws every letter as wide as it is tall.
+      tester.view
+        ..physicalSize = const Size(2400, 2340)
+        ..devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await openHome(tester);
+      final welcome = find.ancestor(
+        of: greeting,
+        matching: find.byType(GestureDetector),
+      );
+      final area = tester.getRect(welcome);
+      final besideTheWords = Offset(area.right - 2, area.top + 2);
+      final words = find.descendant(of: welcome, matching: find.byType(Text));
+      for (final element in words.evaluate()) {
+        expect(
+          tester
+              .getRect(find.byWidget(element.widget))
+              .contains(besideTheWords),
+          isFalse,
+        );
+      }
+
+      for (var tap = 0; tap < AppConstants.discreetSosTaps; tap++) {
+        await tester.tapAt(besideTheWords);
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      expect((await allIncidents()).single.trigger, IncidentTrigger.discreet);
+    });
+
+    testWidgets('FR-3 two taps, or three slow ones, start nothing', (
+      tester,
+    ) async {
+      _usePhoneScreen(tester);
+      await openHome(tester);
+
+      await tapGreeting(tester, AppConstants.discreetSosTaps - 1);
+      harness.clock.advance(AppConstants.discreetSosWindow * 2);
+      await tapGreeting(
+        tester,
+        AppConstants.discreetSosTaps,
+        apart:
+            AppConstants.discreetSosWindow ~/ 2 +
+            const Duration(milliseconds: 1),
+      );
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(await allIncidents(), isEmpty);
+    });
+
+    testWidgets('FR-3 SCR-13 shows once the user comes back to the app', (
+      tester,
+    ) async {
+      _usePhoneScreen(tester);
+      final app = await openHome(tester);
+      await tapGreeting(tester, AppConstants.discreetSosTaps);
+
+      await app.resume();
+
+      expect(find.byType(EmergencyActiveScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsNothing);
+    });
+
+    testWidgets('FR-1 FR-3 holding SOS shows SCR-13 and starts no other '
+        'emergency', (tester) async {
+      _usePhoneScreen(tester);
+      await openHome(tester);
+      await tapGreeting(tester, AppConstants.discreetSosTaps);
+
+      final finger = await _holdSos(
+        tester,
+        AppConstants.sosHoldDuration + _oneFrame,
+      );
+      await finger.up();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EmergencyActiveScreen), findsOneWidget);
+      expect((await allIncidents()).single.trigger, IncidentTrigger.discreet);
+    });
+
+    testWidgets('UI-7 FR-3 a screen reader does not offer the greeting as a '
+        'control', (tester) async {
+      _usePhoneScreen(tester);
+      final semantics = tester.ensureSemantics();
+      await openHome(tester);
+
+      final data = tester.getSemantics(greeting).getSemanticsData();
+
+      expect(data.hasAction(SemanticsAction.tap), isFalse);
       semantics.dispose();
     });
   });

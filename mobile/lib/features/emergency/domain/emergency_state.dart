@@ -44,7 +44,11 @@ final class SafetyCheckPending extends EmergencyState {
 
 /// Emergency Active: [incident] has started and not ended.
 final class EmergencyActive extends EmergencyState {
-  const EmergencyActive({required this.incident, this.savedOnPhone = true});
+  const EmergencyActive({
+    required this.incident,
+    this.savedOnPhone = true,
+    this.quiet = false,
+  });
 
   final Incident incident;
 
@@ -53,12 +57,22 @@ final class EmergencyActive extends EmergencyState {
   /// (FR-37).
   final bool savedOnPhone;
 
+  /// True while an emergency started by the discreet SOS is not shown yet
+  /// (FR-3): the user stays on the screen they are on, and SCR-13 shows once
+  /// they come back to the app, restart it or start an SOS another way.
+  final bool quiet;
+
+  /// This emergency, shown on SCR-13.
+  EmergencyActive shown() =>
+      EmergencyActive(incident: incident, savedOnPhone: savedOnPhone);
+
   @override
   bool operator ==(Object other) =>
       other is EmergencyActive &&
       other.incident == incident &&
-      other.savedOnPhone == savedOnPhone;
+      other.savedOnPhone == savedOnPhone &&
+      other.quiet == quiet;
 
   @override
-  int get hashCode => Object.hash(incident, savedOnPhone);
+  int get hashCode => Object.hash(incident, savedOnPhone, quiet);
 }

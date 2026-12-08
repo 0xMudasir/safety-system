@@ -1,8 +1,9 @@
 import 'dart:async';
 
+import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/logging/app_logger.dart';
 import 'package:safetysystem/core/platform/power_button.dart';
-import 'package:safetysystem/features/emergency/domain/power_button_pattern.dart';
+import 'package:safetysystem/features/emergency/domain/press_pattern.dart';
 
 /// Power-button SOS on this phone (FR-2, UC-03, DECISIONS A5.9, D-037): the
 /// switch the phone keeps, and the presses matched against the pattern. The
@@ -92,7 +93,10 @@ final class PowerButtonSosService {
     required bool Function() mayStart,
     required Future<void> Function() startEmergency,
   }) {
-    final pattern = PowerButtonPattern();
+    final pattern = PressPattern(
+      presses: AppConstants.powerButtonSosPresses,
+      window: AppConstants.powerButtonSosWindow,
+    );
     return _button.presses.listen(
       (sinceStart) {
         if (!pattern.add(sinceStart)) {

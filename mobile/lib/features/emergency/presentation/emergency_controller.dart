@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/features/account/domain/account_stage.dart';
@@ -8,13 +9,19 @@ import 'package:safetysystem/features/account/presentation/account_controller.da
 import 'package:safetysystem/features/emergency/domain/emergency_overview.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_service.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
+import 'package:safetysystem/features/emergency/domain/press_pattern.dart';
 import 'package:safetysystem/features/emergency/domain/safety_check_service.dart';
 import 'package:safetysystem/features/emergency/emergency_providers.dart';
 
 /// The signed-in user's [EmergencyState]. The router shows SCR-12 Safety check
 /// while a check waits for an answer, and SCR-13 Emergency active while an
-/// emergency is going on (UC-02, UC-07).
+/// emergency is going on (UC-02, UC-07). An emergency started by the discreet
+/// SOS shows only once the user comes back to the app (FR-3).
 class EmergencyController extends Notifier<EmergencyState> {
+  final _discreetTaps = PressPattern(
+    presses: AppConstants.discreetSosTaps,
+    window: AppConstants.discreetSosWindow,
+  );
   Future<void>? _activation;
   Future<void>? _ending;
   Future<void>? _checkStart;
@@ -23,6 +30,7 @@ class EmergencyController extends Notifier<EmergencyState> {
 
   @override
   EmergencyState build() {
+    final shown = ref.read(appForegroundProvider).shown.listen((_) => _show());
     ref
       ..listen(accountProvider, (_, stage) {
         if (stage == AccountStage.signedIn) {
@@ -32,7 +40,10 @@ class EmergencyController extends Notifier<EmergencyState> {
           state = const NoEmergency();
         }
       })
-      ..onDispose(_stopDeadline);
+      ..onDispose(() {
+        _stopDeadline();
+        unawaited(shown.cancel());
+      });
     return const NoEmergency();
   }
 
@@ -62,13 +73,25 @@ class EmergencyController extends Notifier<EmergencyState> {
   }
 
   /// The SOS button, held for 2 seconds (FR-1). Pressing again while an
-  /// emergency is starting or going on starts no other. While a safety check
-  /// starts or waits, it answers the check with "I need help".
+  /// emergency is starting or going on starts no other, and shows a quiet
+  /// one. While a safety check starts or waits, it answers the check with
+  /// "I need help".
   Future<void> activateSos() => _start(IncidentTrigger.manual);
 
   /// The power-button SOS pattern (FR-2, UC-03): the same workflow as the
   /// SOS button.
   Future<void> activateHardwareSos() => _start(IncidentTrigger.hardware);
+
+  /// One tap of the discreet SOS, on the greeting on Home (FR-3, UC-02 2a).
+  /// A quick triple tap starts the same workflow as the SOS button, quietly:
+  /// the user stays where they are. Fewer or slower taps start nothing, and
+  /// tapping again changes nothing.
+  Future<void> discreetTap() async {
+    final at = ref.read(clockProvider).now();
+    if (_discreetTaps.add(Duration(microseconds: at.microsecondsSinceEpoch))) {
+      await _start(IncidentTrigger.discreet);
+    }
+  }
 
   /// "I'm safe", confirmed on SCR-15 (FR-1, UC-02 7b): the emergency ends,
   /// then the contacts are told. Confirming again while it is ending ends
@@ -95,8 +118,20 @@ class EmergencyController extends Notifier<EmergencyState> {
   Future<void> requestHelp() =>
       _answer((pending) => _checks.requestHelp(pending.check));
 
-  Future<void> _start(IncidentTrigger trigger) =>
-      _activation ??= _activate(trigger).whenComplete(() => _activation = null);
+  Future<void> _start(IncidentTrigger trigger) async {
+    await (_activation ??= _activate(trigger)
+        .whenComplete(() => _activation = null));
+    if (trigger != IncidentTrigger.discreet) {
+      _show();
+    }
+  }
+
+  /// Shows a quiet emergency on SCR-13 (FR-3).
+  void _show() {
+    if (state case final EmergencyActive active when active.quiet) {
+      state = active.shown();
+    }
+  }
 
   Future<void> _activate(IncidentTrigger trigger) async {
     await _checkStart;

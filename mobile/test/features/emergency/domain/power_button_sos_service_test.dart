@@ -135,6 +135,14 @@ void main() {
       expect(hearing.started, hasLength(2));
     });
 
+    test('A5.9 presses spread over the whole 3 seconds start it', () async {
+      final hearing = listen();
+
+      await press([1000, 2500, 4000]);
+
+      expect(hearing.started, hasLength(1));
+    });
+
     test('UC-03 E2 presses that do not match start nothing', () async {
       final hearing = listen();
 

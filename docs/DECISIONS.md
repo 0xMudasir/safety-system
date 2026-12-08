@@ -1339,6 +1339,75 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 
 ---
 
+### D-040 · Push alerts and the contact's emergency screen (step C2)
+- Date: 2026-12-08 · Step: C2 · Decided by: developer
+- Decision:
+  - **Push channel:** `PushAlertApi` replaces C1's placeholder. It sends API-18 straight to the backend, not through the queue, because its answer decides who gets an SMS instead (D-039).
+    - **The incident first:** API-18 answers 404 for an incident the backend doesn't have yet, and the queue may not have sent it yet. So the channel first sends API-12 itself, with the same body as the queue (`incidentRequest`). The backend stores it once (BR-13) and keeps an end time it already has (D-016). If that request fails, the push counts as failed, and C1's SMS rule applies.
+    - **The location in the alert (FR-22):** the newest location the phone has kept for the incident (`AlertStore.latestLocationOf`), or none. The alert never waits for a fix (PER-4). The start location is taken at the same time (E1), so the first alert usually goes without one; contacts see it on SCR-20 once it syncs (API-13). A location the phone can't read is logged at ERROR, and the alert goes without it (BR-14).
+  - **SCR-20 "Emergency alert received"** from the Figma (node 13:57):
+    - the header "<name> needs help" with the red dot, the same words as the notification;
+    - a "Latest location" card: the coordinates (4 decimal places, left to right also in Urdu) and "Recorded <time>", or "No location shared yet";
+    - a back arrow instead of the bottom navigation, because it opens on top of the tabs.
+    - The map (J1), the SOS voice status (V3) and Hold to talk (V2) come with their steps (`TODO`s), as on SCR-13.
+  - **Where the data comes from:** API-21, read from the backend each time. Nothing is kept on the phone: the device tables (SRS 4.4) hold no other user's emergency or location.
+  - **Refresh (FR-24):**
+    - when it opens, then every 15 s while open (A5.7: as often as the location is shared);
+    - at once when a push about this emergency arrives, which restarts the 15 s wait;
+    - one request at a time;
+    - it stops when the screen closes or the emergency is over.
+  - **What it shows:**
+    - **Loading:** the title "Emergency alert" and no card.
+    - **Going on:** the name, the dot and the card.
+    - **Over:** the emergency is no longer in API-21 because the person ended it or no longer shares it with this contact (BR-7). The screen shows "This emergency has ended, or is no longer shared with you.", the title "Emergency alert", no dot, and stops refreshing. An "is safe" push refreshes at once, so it shows over straight away.
+    - **Offline (FR-42):** when the backend can't be reached, a strip says so and the last location stays. If no answer has come yet, only the strip shows. This isn't logged, because it's expected. A refusal or an answer the app can't read is handled the same way and logged at ERROR, with no location in the log (SEC-8).
+  - **Opening it (`AlertOpener`):**
+    - it opens on a tap on the "needs help" or "is safe" notification (its payload is the incident ID; `LocalNotifications.taps`);
+    - on a tap that started the app (`launchTap`, after the first frame);
+    - on an emergency alert push arriving while the app is on screen (the notification shows as well, F8).
+    - It opens only from the main screens (`AppStage.ready`). During the user's own emergency, safety check or onboarding nothing opens, because their own emergency comes first; the notification of a push that arrives then stays for later.
+    - The emergency already on top isn't opened again; another one opens on top of it, and back returns to the first.
+  - **Texts and tokens:** 6 new texts in both ARB files; the title reuses the notification's "{name} needs help". One new text style, `cardValue`. A new formatter, `coordinatesOf` (`core/formatting/`). No new dependency.
+  - **For C4:** API-18 answers 400 once the emergency has ended, so retries must stop when the incident has ended.
+- Checked:
+  - 742 mobile tests pass (54 new); `flutter analyze` and `dart format` report nothing.
+  - The tests cover:
+    - **Push channel:** API-12 before API-18, with the attempt ID, the coordinates and the accuracy, or nulls without a location; API-18's answer read, with an unknown status or a malformed answer refused.
+    - **The latest location on the phone:** the newest one; one that was unavailable, a typed detail with coordinates, and another incident's location passed over; a time saved in local time read back in UTC. The orchestrator sends it, and a failed read is logged and the alert still goes.
+    - **API-21:** read in UTC; with no location; an empty list; malformed answers; the backend unreachable.
+    - **The reader:** listed means going on; not listed means over (BR-7); unreachable keeps what is shown, unlogged; a refusal or an unreadable answer keeps it and is logged (SEC-8); a view that may be out of date differs from a current one, so the screen redraws.
+    - **The refresh:** the first read; every 15 s; over stops it; offline keeps the view and keeps asking; a push about the emergency reads at once and restarts the wait; an "is safe" push shows it over at once; other pushes ask for nothing; one request at a time; closing stops it, also with an answer that comes after.
+    - **The opener:** a tap, a tap that started the app and an alert arriving on screen open SCR-20; "is safe" and unknown pushes don't; the emergency on top isn't opened twice and another opens on top; nothing opens during the user's own emergency or before sign-in, and nothing is left underneath.
+    - **SCR-20:** the name, dot, location and time; no location yet; the 15 s update; over; the offline strip and its recovery; unreachable at first; closing stops the refresh; the card read as one item; the tap target, label and contrast guidelines; twice the text size on a small phone; Urdu right to left, with the coordinates left to right.
+    - **Notifications and formats:** the payload is the incident ID; coordinates with 4 decimal places.
+  - Mutations: 45 tried, 39 caught. Nine of the 39 were caught by tests that no longer finished; the same files pass in 7 s on the unchanged code. Of the other 6:
+    - four are now caught by new or stronger tests:
+      - a view that may be out of date compared equal to a current one, so Riverpod (which notifies only on `!=`) would never have shown the offline strip;
+      - the opener without its stage check, whose redirected push left a second copy of the screen underneath (the tests now count screens off-screen too);
+      - the store without its location-type filter;
+      - a location saved in local time.
+    - One was redundant code: `.toUtc()` on API-21 times, which `DateTime.parse` already reads in UTC. It is removed, as in `account_api.dart`.
+    - One is equivalent today: `MergeSemantics` on the location card. While the card is the only content, a screen reader groups it the same way without it. It stays for when the map and Hold to talk join it, as on SCR-13's cards.
+  - On two Android 16 emulators (owner on one, contact on the other, the contact active with SOS sharing on):
+    - **Contact's app in the background:** holding SOS showed "Sara Owner needs help" on the contact's phone 3.5 s after the hold, and SCR-13 showed "Push alert · Delivered". Tapping it opened SCR-20 with the location and "Recorded 10:29 PM".
+    - **Refresh:** a newer location added on the backend showed 15 s later.
+    - **Offline:** the strip showed at the next refresh and kept the last location; it cleared at the first refresh after reconnecting.
+    - **"I'm safe":** SCR-20 showed it over 3.3 s after the owner confirmed (the "is safe" push, not the timer), and "is safe" replaced the notification.
+    - **App open on Home:** a new SOS opened SCR-20 by itself 2.7 s later. It first said "No location shared yet", and the start location came in at the next refresh.
+    - **App closed:** with the process stopped, the push arrived in 3.4 s, and tapping the notification started the app on SCR-20; back went Home.
+    - On the backend: one successful push per contact and emergency, with one attempt each, and each emergency ended once.
+    - One Android behaviour seen: with two of the app's notifications in the shade (an earlier "is safe" and a new "needs help"), Android grouped them, and a tap on the group's summary row opens the app on Home, because Android gives the summary a plain launch intent of its own. Tapping the notification itself, or a single notification, opens SCR-20.
+    - The test accounts and their rows were deleted afterwards.
+- Reason:
+  - Sending the incident before API-18 means a contact with the app is reached by push straight away, instead of every contact getting an SMS whenever the queue is behind.
+  - Reading API-21 each time keeps another user's location off this phone. Refreshing at the rate the location is shared, and on each push, keeps the screen as fresh as the data without extra requests.
+  - "Over" can't tell an ended emergency from one no longer shared (API-21 lists only what is shared now), so its wording covers both.
+- SRS impact:
+  - FR-24: the contact's screen asks for the latest location every 15 s while it is open, and at once on a push about the emergency.
+  - SCR-20: once the emergency is over or no longer shared, the screen says so and stops updating; it has a back arrow instead of the bottom navigation.
+
+---
+
 ## D. SRS sections to complete or correct after development
 
 The team asked to finish the pending SRS sections after development. This list says **what** is needed and **which step produces the input**. Step Q3 turns it into SRS-ready text.

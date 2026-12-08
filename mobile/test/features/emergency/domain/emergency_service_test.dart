@@ -138,6 +138,29 @@ void main() {
       expect(await store.active(userId), incident);
     });
 
+    test('FR-3 an emergency started by the discreet SOS is quiet, and every '
+        'other is shown', () async {
+      final service = serviceOver(store);
+
+      for (final trigger in IncidentTrigger.values) {
+        final active = await service.start(trigger);
+
+        expect(active.incident.trigger, trigger);
+        expect(active.quiet, trigger == IncidentTrigger.discreet);
+        await endEveryEmergency();
+      }
+    });
+
+    test('FR-3 REL-2 after a restart, a discreet emergency is shown', () async {
+      final service = serviceOver(store);
+      await service.start(IncidentTrigger.discreet);
+
+      final restored = await service.current() as EmergencyActive;
+
+      expect(restored.incident.trigger, IncidentTrigger.discreet);
+      expect(restored.quiet, isFalse);
+    });
+
     test('FR-39 FR-48 the incident is queued for the backend', () async {
       final active = await serviceOver(store).start(IncidentTrigger.manual);
 

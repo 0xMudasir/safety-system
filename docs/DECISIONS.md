@@ -93,7 +93,7 @@ The SRS (BR-2, FR-51, 4.4 SystemDefaults) says these values have **system defaul
 
 | ID | Decision needed | Blocks step | What the SRS says now | Options to offer | Status |
 |---|---|---|---|---|---|
-| B-1 | Which **discreet activation** action to build (FR-3) | E5 | FR-3 defines what it must do but not which action | The team names the action | Open |
+| B-1 | Which **discreet activation** action to build (FR-3) | E5 | FR-3 defines what it must do but not which action | The team names the action | Decided (D-038): a quick triple tap on the greeting on Home |
 | B-2 | **Photo evidence** in incident details | I2 | FR-38 and UC-11: typed text only, no photos. Scope (Out of Scope) says "typed text and captured photos only". | (a) text only, as FR-38; (b) text plus photos from the phone gallery; (c) text plus camera photos. If (b) or (c), FR-38, the Evidence entity, API-13, storage and Out of Scope all change. | Open (deferred by the team on 22 Oct 2026) |
 | B-3 | **Destination search** on Start journey (SCR-10) | J1 | SCR-10 has "Destination search", but 5.2 lists only Mapbox Maps SDK and the Directions API | (a) add Mapbox's search/geocoding API (Mapbox stays the only map provider); (b) the user taps the destination on the map, with no search | Open |
 | B-4 | How "**failed sync requests**" is counted for admin statistics (API-31) | B11 | API-31 lists it but doesn't define it | (a) sync requests that reached the backend and failed (4xx or 5xx); simplest, no API change. (b) the app also reports how many operations are waiting in its queue, which needs a new field in `PUT /me`. | Decided (D-020): option a |
@@ -1278,6 +1278,36 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - ADR-13 / A3.13: the background service is the app's own Kotlin foreground service, decided at E4.
   - For D4 (release): Google Play asks for a declaration of the `specialUse` foreground service.
 
+### D-038 · Discreet SOS: a triple tap on the Home greeting (step E5)
+- Date: 2026-12-08 · Step: E5 · Decided by: team (the action, B-1) and developer (the rest)
+- Decision:
+  - **The action (B-1, team):** a quick **triple tap on the greeting** at the top of SCR-09 Home (the "Good evening" line and the user's name): **3 taps within 1.5 seconds** (`AppConstants.discreetSosTaps`, `discreetSosWindow`; the 1.5 s is the developer's choice, and the team can change it there). It works the same on Android and iOS and needs no new permission. Fewer taps, or slower ones, start nothing (FR-3 invalid input). `PressPattern` matches it; the E4 power-button pattern now uses the same class (renamed from `PowerButtonPattern`).
+  - **Same workflow as E1:** a match calls the SOS button's code with trigger `discreet`: the incident is saved on the phone and queued (API-12) first, then the alerts (M4) and the start location follow; one emergency at a time.
+  - **Minimal visible indication (FR-3):** the emergency starts **quiet** (`EmergencyActive.quiet`). The router leaves the user where they are: Home looks exactly the same, and the tabs still work. Nothing on the screen shows that the greeting can be tapped, and a screen reader doesn't offer it as a control (screen-reader users have the SOS button and power-button SOS). There is no sound or vibration. The only sign is Android's own location-in-use icon in the status bar while the start location is taken. While it is quiet, no safety check starts, as for any emergency. Tapping on again changes nothing.
+  - **When SCR-13 shows:** when the user comes back to the app after it was out of view (another app, the home screen or the lock screen), after a restart, or when they hold SOS or use power-button SOS (which start no second emergency). A dialog or the notification shade over the app doesn't count, so neither gives it away. Then "I'm safe" ends it as usual. Android tells the app it is out of view when it stops the app's screen, usually about a second after the user leaves it (at most about 10 s): coming back sooner shows SCR-13 at the next return instead.
+  - **Code:** `EmergencyController.discreetTap()` (time from `clockProvider`); `EmergencyService.start` makes a `discreet` start quiet; `AppStage.of` sends only a shown emergency to SCR-13; the controller shows a quiet one on `AppForeground.shown` (new: the app came back into view after it was hidden, paused or detached; `resumed`, which FR-55's re-check uses, is unchanged) and after an SOS of another kind; on Home a `GestureDetector` around the greeting (the whole greeting area, left out of the semantics tree). A restart reads the emergency back as shown (REL-2). No new dependency and no new texts.
+- Checked:
+  - Tests and analysis:
+    - 663 mobile tests pass (25 new); `flutter analyze` and `dart format` report nothing; the debug APK builds.
+    - The tests cover: the 3-in-1.5 s pattern and its boundaries next to the power-button one, and power-button presses spread over the whole 3 s; the lifecycle (a dialog is resumed but not shown; a return from another app or the lock screen is shown, each time; a dialog after a return doesn't count again; a closed screen opened again is shown); a `discreet` start being quiet and every other trigger shown; the controller (a triple tap starts a quiet `discreet` emergency with its alerts and location, also with taps half a second apart; two or slow taps start nothing; tapping on keeps it quiet; a dialog keeps it quiet and a return shows it; the SOS button and the power-button pattern show it without a second emergency, also an SOS held while it starts; no safety check while quiet; a restart shows it); the stages with a quiet emergency; and on Home: Home stays and the tabs work, a tap beside the words of the greeting counts, two or slow taps start nothing, a return shows SCR-13, holding SOS shows it, and the greeting has no tap action for a screen reader (UI-7).
+    - Mutations: 25 tried, all caught (three only after a test was added for them: the power-button window through the service, taps half a second apart, and a tap beside the words). They covered the pattern's window, count and restart; the triple-tap count and window; the power-button service's window; the lifecycle's resumed, shown and out-of-view steps; the quiet flag in `shown()` and in equality; the service's quiet rule; showing after another SOS but not after a tap; `shown` instead of `resumed`; the controller's pattern, trigger, window and time units; the stage rule; and the greeting's screen-reader exclusion, tap area and action.
+  - On the Android 16 emulator, with a test account (and a contact) made by a script:
+    - Two taps, and three taps 0.8 s apart, started nothing.
+    - A quick triple tap left Home exactly as it was (only Android's location icon appeared); the backend had an incident with trigger `discreet` and its start location. The tabs worked, and the notification shade opened and closed without showing it.
+    - Home button, then back: SCR-13 showed once Android had stopped the app's screen (about 1.4 s after leaving). Coming back within 4 s once, while Android had not yet stopped it, kept Home, and the next return showed SCR-13.
+    - With a PIN set (removed afterwards): triple tap, power button, unlock: SCR-13 showed.
+    - Holding SOS on the quiet Home showed SCR-13 and started no second incident. A restart (force stop, or a reinstall) with a quiet emergency showed SCR-13. "I'm safe" ended each one (end time on the backend).
+    - Once, after reinstalling, Home showed at start-up with an emergency going on, and SCR-13 came only at the next return; it didn't happen again in five more restarts, so the cause is unknown. The team should note it if it is seen again.
+    - Both test accounts were deleted from Firebase and the database, and the app's data from the emulator.
+- Reason:
+  - The greeting is on the screen the user sees most and looks like plain text, a triple tap is quick to do with one thumb without looking for a button, and a single or double tap can't start it by accident.
+  - Keeping the screen unchanged until the user comes back means someone watching the screen sees nothing. Showing SCR-13 at the next return still lets the user see who was alerted and say "I'm safe".
+  - A dialog or the shade doesn't count as a return, because a permission prompt or a glance at notifications would otherwise give the emergency away.
+- SRS impact:
+  - FR-3: the discreet action is a quick triple tap (3 taps within 1.5 s) on the greeting on Home; the emergency starts without the screen changing, and SCR-13 shows when the user next comes back to the app, restarts it, or starts an SOS another way.
+  - UC-02 flow 2a and SCR-09: the greeting is also the discreet SOS; nothing marks it.
+  - Section D1 "FR-3 Discreet activation: name the action" is answered here.
+
 ---
 
 ## D. SRS sections to complete or correct after development
@@ -1295,7 +1325,7 @@ The team asked to finish the pending SRS sections after development. This list s
 | **4.7 Risk Analysis and Sprint Plan** | Rewrite (see D2 items 9 and 10) from the real phases and dates | D-002, D-003, `CLAUDE.md` progress |
 | **6.1–6.6 Testing** and **Requirements Traceability Matrix** | Real test cases and measured results; RTM from test names (requirement IDs in test names) | J6, I4, R5, V4, P4, A5, Q1, Q2 |
 | **Admin FRs and use cases** | Left out on purpose earlier; write them from what is built | A1–A5, B-5 |
-| **FR-3 Discreet activation** | Name the action | B-1 |
+| **FR-3 Discreet activation** | Name the action: a triple tap on the Home greeting, and what the user sees (D-038) | B-1 → D-038 |
 | **BR-2 / 4.4 default values** | State the confirmed default values (only 15 % is in the SRS now) | A5 |
 | **Figures** | Not in the 2 Dec Word file: Figure 4.1 box-and-line (drawn earlier, needs inserting in 4.2); Figure 4.2 deployment diagram (text refers to it, not drawn yet); the component diagram the Chapter 4 summary mentions | Team / later diagram session |
 

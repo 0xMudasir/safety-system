@@ -332,6 +332,7 @@ mobile/lib/
 ### E5 · Discreet activation
 - **SRS:** FR-3, UC-02 flow 2a.
 - **STOP: the discreet action is not defined in the SRS. Ask the team which action to implement before building (DECISIONS B-1).** Record the answer in DECISIONS (it also completes FR-3 in the SRS).
+- **Decided (D-038):** a quick triple tap on the greeting on Home (3 taps within 1.5 s) starts the emergency quietly; SCR-13 shows when the user next comes back to the app, restarts it, or starts an SOS another way.
 - **Done when:** the chosen action starts the emergency with minimal visible indication.
 
 ---

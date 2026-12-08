@@ -34,7 +34,9 @@ enum AppStage {
   safetyCheck,
 
   /// SCR-13 Emergency active, while an emergency is going on (UC-02). It
-  /// comes before every check, so nothing hides an emergency.
+  /// comes before every check, so nothing hides an emergency. A quiet one,
+  /// started by the discreet SOS, leaves the user where they are until it is
+  /// shown (FR-3).
   emergency;
 
   static AppStage of(
@@ -46,7 +48,7 @@ enum AppStage {
     AccountStage.emailNotVerified => emailNotVerified,
     AccountStage.profileMissing => profileMissing,
     AccountStage.signedIn => switch ((emergency, access)) {
-      (EmergencyActive(), _) => AppStage.emergency,
+      (EmergencyActive(quiet: false), _) => AppStage.emergency,
       (SafetyCheckPending(), _) => AppStage.safetyCheck,
       (_, null) => checking,
       (_, AccessCheck(onboardingConfirmed: false)) => onboarding,

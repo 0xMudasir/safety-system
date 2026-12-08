@@ -54,6 +54,7 @@ final class EmergencyService {
   }
 
   /// Starts an emergency, straight away, with no safety check first (BR-1).
+  /// One started by the discreet SOS is quiet: nothing shows it yet (FR-3).
   /// While one is going on, that one is returned and no other starts.
   Future<EmergencyActive> start(IncidentTrigger trigger) async {
     final userId = _signedInUserId();
@@ -68,7 +69,11 @@ final class EmergencyService {
     );
     final savedOnPhone = await _keep(userId, incident);
     _logger.info('Emergency started: ${trigger.name}');
-    return EmergencyActive(incident: incident, savedOnPhone: savedOnPhone);
+    return EmergencyActive(
+      incident: incident,
+      savedOnPhone: savedOnPhone,
+      quiet: trigger == IncidentTrigger.discreet,
+    );
   }
 
   /// What follows a start, at the same time: the incident goes to the alerts

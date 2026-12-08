@@ -80,4 +80,9 @@ abstract final class AppConstants {
   /// emergency SOS needs 5 presses, so the two don't meet.
   static const powerButtonSosPresses = 3;
   static const powerButtonSosWindow = Duration(seconds: 3);
+
+  /// The discreet SOS starts an emergency when the greeting on Home is tapped
+  /// this many times within this long (FR-3, D-038): a quick triple tap.
+  static const discreetSosTaps = 3;
+  static const discreetSosWindow = Duration(milliseconds: 1500);
 }

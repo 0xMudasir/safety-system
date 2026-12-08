@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/database/app_database.dart';
+import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/features/account/domain/account_stage.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
@@ -28,7 +30,11 @@ void main() {
 
   ProviderContainer newContainer() {
     final container = ProviderContainer(
-      overrides: [...harness.overrides, accountAt(AccountStage.signedIn)],
+      overrides: [
+        ...harness.overrides,
+        accountAt(AccountStage.signedIn),
+        clockProvider.overrideWithValue(harness.clock),
+      ],
     );
     addTearDown(container.dispose);
     return container;
@@ -210,5 +216,168 @@ void main() {
         expect(harness.sms.sent.single.phoneNumber, testPhoneNumber);
       },
     );
+  });
+
+  group('Discreet SOS (FR-3, UC-02 2a)', () {
+    /// A quick triple tap on the greeting.
+    Future<void> tripleTap(EmergencyController controller) async {
+      for (var tap = 0; tap < AppConstants.discreetSosTaps; tap++) {
+        await controller.discreetTap();
+      }
+    }
+
+    Future<List<IncidentTrigger>> triggers() async => [
+      for (final incident
+          in await harness.database.select(harness.database.incidents).get())
+        incident.trigger,
+    ];
+
+    test('FR-3 UC-02 2a a quick triple tap starts the emergency quietly, '
+        'with its alerts and location', () async {
+      final container = newContainer();
+
+      await tripleTap(container.read(emergencyProvider.notifier));
+      await pumpEventQueue();
+
+      final active = container.read(emergencyProvider) as EmergencyActive;
+      expect(active.quiet, isTrue);
+      expect(active.incident.trigger, IncidentTrigger.discreet);
+      expect(harness.incidentSync.incidents, [active.incident]);
+      expect(harness.communicator.started, [active.incident]);
+      expect(
+        harness.incidentSync.locations.single.incidentId,
+        active.incident.id,
+      );
+    });
+
+    test('FR-3 three taps half a second apart start it', () async {
+      final container = newContainer();
+      final controller = container.read(emergencyProvider.notifier);
+
+      for (var tap = 0; tap < AppConstants.discreetSosTaps; tap++) {
+        await controller.discreetTap();
+        harness.clock.advance(const Duration(milliseconds: 500));
+      }
+
+      expect(await triggers(), [IncidentTrigger.discreet]);
+    });
+
+    test('FR-3 two taps, or three over more than 1.5 seconds, start '
+        'nothing', () async {
+      final container = newContainer();
+      final controller = container.read(emergencyProvider.notifier);
+      final slowStep =
+          AppConstants.discreetSosWindow ~/ 2 + const Duration(milliseconds: 1);
+
+      await controller.discreetTap();
+      await controller.discreetTap();
+      harness.clock.advance(AppConstants.discreetSosWindow * 2);
+      for (var tap = 0; tap < AppConstants.discreetSosTaps; tap++) {
+        await controller.discreetTap();
+        harness.clock.advance(slowStep);
+      }
+
+      expect(container.read(emergencyProvider), const NoEmergency());
+      expect(await triggers(), isEmpty);
+    });
+
+    test('FR-3 tapping on while it is quiet starts nothing more and keeps '
+        'it quiet', () async {
+      final container = newContainer();
+      final controller = container.read(emergencyProvider.notifier);
+
+      await tripleTap(controller);
+      await tripleTap(controller);
+
+      expect(await triggers(), [IncidentTrigger.discreet]);
+      expect(
+        (container.read(emergencyProvider) as EmergencyActive).quiet,
+        isTrue,
+      );
+    });
+
+    test('FR-3 it shows once the user comes back to the app, not when a '
+        'dialog over the app closes', () async {
+      final container = newContainer();
+      await tripleTap(container.read(emergencyProvider.notifier));
+      final quiet = container.read(emergencyProvider) as EmergencyActive;
+
+      harness.foreground.resumeAfterDialog();
+      await pumpEventQueue();
+      expect(container.read(emergencyProvider), quiet);
+
+      harness.foreground.resume();
+      await pumpEventQueue();
+      expect(
+        container.read(emergencyProvider),
+        EmergencyActive(incident: quiet.incident),
+      );
+    });
+
+    test('FR-1 FR-2 FR-3 the SOS button or the power-button pattern shows '
+        'it, and starts no other', () async {
+      final container = newContainer();
+      final controller = container.read(emergencyProvider.notifier);
+
+      for (final activate in [
+        controller.activateSos,
+        controller.activateHardwareSos,
+      ]) {
+        await tripleTap(controller);
+        final quiet = container.read(emergencyProvider) as EmergencyActive;
+
+        await activate();
+
+        expect(container.read(emergencyProvider), quiet.shown());
+        await endEveryEmergency();
+        await controller.restore();
+      }
+      expect(await triggers(), [
+        IncidentTrigger.discreet,
+        IncidentTrigger.discreet,
+      ]);
+    });
+
+    test('FR-1 FR-3 an SOS held while the triple tap starts the emergency '
+        'starts no other, and shows it', () async {
+      final container = newContainer();
+      final controller = container.read(emergencyProvider.notifier);
+      await controller.discreetTap();
+      await controller.discreetTap();
+
+      await Future.wait([controller.discreetTap(), controller.activateSos()]);
+
+      expect(await triggers(), [IncidentTrigger.discreet]);
+      expect(
+        (container.read(emergencyProvider) as EmergencyActive).quiet,
+        isFalse,
+      );
+    });
+
+    test('BR-1 FR-3 while it is quiet, no safety check starts', () async {
+      final container = newContainer();
+      final controller = container.read(emergencyProvider.notifier);
+      await tripleTap(controller);
+      final quiet = container.read(emergencyProvider);
+
+      await controller.startSafetyCheck(RiskEventReason.routeDeviation);
+
+      expect(container.read(emergencyProvider), quiet);
+      expect(
+        await harness.database.select(harness.database.riskEvents).get(),
+        isEmpty,
+      );
+    });
+
+    test('REL-2 FR-3 after a restart, the emergency shows', () async {
+      await tripleTap(newContainer().read(emergencyProvider.notifier));
+
+      final afterRestart = newContainer();
+      await afterRestart.read(emergencyProvider.notifier).restore();
+
+      final restored = afterRestart.read(emergencyProvider) as EmergencyActive;
+      expect(restored.incident.trigger, IncidentTrigger.discreet);
+      expect(restored.quiet, isFalse);
+    });
   });
 }

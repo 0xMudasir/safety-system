@@ -33,6 +33,8 @@ class HomeScreen extends ConsumerWidget {
           _Welcome(
             greeting: ref.watch(greetingProvider).value,
             connection: ref.watch(connectionProvider),
+            onDiscreetTap: () =>
+                unawaited(ref.read(emergencyProvider.notifier).discreetTap()),
           ),
           const SizedBox(height: AppSpacing.sosRing),
           Center(
@@ -56,13 +58,21 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// The greeting with the user's name, and whether the phone is online.
+/// The greeting with the user's name, and whether the phone is online. The
+/// greeting is also the discreet SOS (FR-3): a quick triple tap on it starts
+/// the emergency. Nothing shows that it can be tapped, and a screen reader
+/// doesn't offer it.
 class _Welcome extends StatelessWidget {
-  const _Welcome({required this.greeting, required this.connection});
+  const _Welcome({
+    required this.greeting,
+    required this.connection,
+    required this.onDiscreetTap,
+  });
 
   /// Null until it is read.
   final Greeting? greeting;
   final AsyncValue<bool> connection;
+  final VoidCallback onDiscreetTap;
 
   @override
   Widget build(BuildContext context) {
@@ -71,16 +81,21 @@ class _Welcome extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (greeting != null)
-                Text(
-                  _dayGreeting(greeting.dayPart, context.l10n),
-                  style: AppTextStyles.body,
-                ),
-              if (name != null) Text(name, style: AppTextStyles.heading),
-            ],
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: onDiscreetTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (greeting != null)
+                  Text(
+                    _dayGreeting(greeting.dayPart, context.l10n),
+                    style: AppTextStyles.body,
+                  ),
+                if (name != null) Text(name, style: AppTextStyles.heading),
+              ],
+            ),
           ),
         ),
         const SizedBox(width: AppSpacing.md),

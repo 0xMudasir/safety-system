@@ -122,6 +122,26 @@ void main() {
       }
     });
 
+    test('FR-3 a quiet emergency, from the discreet SOS, leaves the user '
+        'where they are until it is shown', () {
+      final quiet = EmergencyActive(incident: _active.incident, quiet: true);
+      final stages = {
+        null: AppStage.checking,
+        accessCheck(safetyActivityRunning: true): AppStage.ready,
+        accessCheck(statuses: missingMicrophone, safetyActivityRunning: true):
+            AppStage.ready,
+        accessCheck(onboardingConfirmed: false): AppStage.onboarding,
+      };
+
+      for (final MapEntry(key: check, value: stage) in stages.entries) {
+        expect(AppStage.of(AccountStage.signedIn, check, quiet), stage);
+        expect(
+          AppStage.of(AccountStage.signedIn, check, quiet.shown()),
+          AppStage.emergency,
+        );
+      }
+    });
+
     test('UC-07 FR-5 a safety check waiting for an answer comes before every '
         'check of the phone', () {
       for (final check in [

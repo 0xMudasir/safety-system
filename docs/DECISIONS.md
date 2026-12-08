@@ -1406,6 +1406,53 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - FR-24: the contact's screen asks for the latest location every 15 s while it is open, and at once on a push about the emergency.
   - SCR-20: once the emergency is over or no longer shared, the screen says so and stops updating; it has a back arrow instead of the bottom navigation.
 
+### D-041 · SMS fallback with a Google Maps link (step C3)
+- Date: 2026-12-08 · Step: C3 · Decided by: developer
+- Decision:
+  - **SMS channel:** `AlertSms` replaces C1's placeholder (D-039). On Android it sends the alert automatically through F9's `SmsChannel.kt` (`SmsManager`, in parts when long). C1's rules stay: one SMS at a time, to the contacts the push didn't reach, or to all of them offline.
+    - **Result (FR-27):** "Sent" (`successful`) means the phone's network accepted the SMS. Delivery reports are not used: FR-27's statuses have no "delivered", and many networks (and the emulator) never send one. The plan's "sent and delivered results" therefore stops at sent. A refused SMS, for example to an invalid number, is kept as `failed` (`sms_not_sent`) and shows on SCR-13.
+  - **Text (CI-5):** in the language of the user's profile, not the phone's (CLAUDE.md §4.16). The texts come from the ARB files (2 new texts in both):
+    - English: "Sara Owner needs help. They started an emergency on PINGO. Location at 11:25 PM: 33.6844, 73.0479 https://www.google.com/maps/search/?api=1&query=33.6844%2C73.0479".
+    - The coordinates have 4 decimal places (about 11 m), as on the screens (`coordinatesOf`). The link is the CI-5 form (`mapLinkOf`, `AppConstants.mapLinkPrefix`). The time is when the phone found the location, so the contact can tell how old it is.
+    - Without any location: "Sara Owner needs help. They started an emergency on PINGO. Their location isn't available."
+  - **Which location (FR-23, PER-4):** the SMS goes as soon as the alerts start, so it never waits for a new fix. It carries the newest location the phone kept for the emergency, or else the last location the phone found (`LocationSource.lastKnown`), or else none. A location the phone can't read is logged at ERROR and the SMS goes without it (BR-14).
+  - **When the phone can send (FR-23, BR-5):** `SmsSender.canSend` asks Android for the SMS permission, an SMS-capable phone, a ready SIM and a mobile network (an operator). Without them, C1 keeps the alerts as pending for C4's retries. If the phone can't tell, the SMS is tried anyway: a failed SMS is recorded and retried, while one held back might never go.
+  - **Sync (API-19):** each SMS result (`successful`, or `failed` with its reason) is queued as `alert:<id>`, with the ID the phone made (BR-13), at emergency priority. It is queued after the incident, so the backend has the incident first (API-19 refuses an alert for an incident it doesn't have). A pending alert isn't sent: nothing was tried yet. A later result of the same alert replaces one still waiting (FR-44).
+  - **Urdu (CI-5, UI-6):** the text goes as Unicode SMS, in more parts. Its parts arrive as one message.
+    - The Urdu SMS texts (the invite, "is safe" and both alerts) start with the user's name. A name in English letters made the phone lay the whole message out left to right. That scrambled the Urdu and showed the coordinates as "73.0479 ,33.6844", which reads as latitude and longitude swapped.
+    - So the Urdu texts now carry Unicode direction marks: the name between U+2068 and U+2069, and the time and the coordinates each between U+2066 and U+2069. The ARB descriptions tell a translator to keep them. The link needs none, and stays tappable.
+    - English stays without marks, so it stays in the plain SMS alphabet (160 characters a part, not 70).
+  - **Date formats:** `bootstrap.dart` now loads the date formats of every language (`initializeDateFormatting` from `intl`). Flutter loads them only once a screen shows, and an alert can be written without one, for example by power-button SOS with the app closed.
+  - **Seen, for later steps:**
+    - **Urdu times read "11:46 p":** both `intl` and Flutter use CLDR's short Urdu markers `a`/`p`. Every Urdu time in the app shows them the same way; for the Urdu review in P3.
+    - **Location prompt:** on the emulator with Wi-Fi off, E1's start-location request made Google Play services ask, over SCR-13, to turn on "Location Accuracy" (Wi-Fi scanning). "No thanks" left the start location unavailable. The SMS had already gone with the last known location. J3 (location tracking) should look at it.
+  - **iOS (paused, D-034):** `SmsChannel.swift` has no `canSend` and no alert composer yet. On iOS `canSend` fails, is logged and the SMS is tried. Listed under "Paused: iOS" in CLAUDE.md §9.
+- Checked:
+  - 771 mobile tests pass (29 new); `flutter analyze` and `dart format` report nothing.
+  - The tests cover:
+    - **The SMS text:** English and Urdu with the time, coordinates and link; the direction marks in Urdu, also for the invite and "is safe"; no location; the link's form.
+    - **The location:** the kept one first; the last known when there is none, without asking for a new fix; none; a failed read is logged and the SMS still goes.
+    - **The sender:** the name and language of the incident's user; none for an incident not on the phone (the SMS then fails and is logged).
+    - **`canSend`:** yes and no; an answer that isn't yes or no, a platform error and a missing plugin are passed on; the orchestrator tries when the phone can't tell.
+    - **API-19:** the path, the body, the wire names of every status, the reason of a failed SMS, a pending alert with no attempt, times in UTC, the replace, and the incident sent first. The orchestrator queues each result, and one that can't be queued is logged without stopping the others.
+    - **The wiring:** offline, the real providers send the SMS with the link, keep the alert as an SMS sent, and queue it; when the phone can't send, the alerts wait as pending.
+    - **The last known location:** read in UTC; also in UTC when the phone sends a location without a time (geolocator then uses the local clock).
+  - Mutations: 33 tried; 4 didn't compile. 27 of the other 29 were caught. The 2 others are now caught by new tests: a location without a time read in local time, and a pending alert's attempt count.
+  - On two Android 16 emulators (owner on A, the contact B active with SOS sharing on), with A's Wi-Fi and mobile data off:
+    - **English:** holding SOS sent the SMS from A 1.4 s after the start, and SCR-13 showed "Bilal Contact · SMS alert · Sent". The same text was delivered to B through the emulator console (as in F9, D-031). In B's Messages app, the link opened Google Maps at 33.684400, 73.047900, the right spot.
+    - **Back online:** the incident, its location and the SMS result reached the backend (`sms`, `successful`, 1 attempt, its result recorded 1.6 s after the start).
+    - **No service (airplane mode):** no SMS was tried, and SCR-13 showed "Not sent yet · Pending".
+    - **Urdu profile:** the SMS went in Urdu (169 characters, so three Unicode parts); the UI stayed in the phone's English. Before the direction marks, B showed it scrambled with the coordinates reversed. After them, B showed it right to left, with the name first and the coordinates in order.
+    - The test accounts and their rows, A's app data and B's test messages were deleted afterwards.
+- Reason:
+  - Sending at once with the best location the phone already has meets PER-4; the time in the text tells the contact how fresh it is.
+  - Counting "sent" as successful matches the statuses the SRS defines and doesn't leave alerts pending forever on networks that never report delivery.
+  - The direction marks are the standard way (Unicode UAX #9) to keep mixed-script text readable, and SMS apps support them.
+- SRS impact:
+  - FR-23: the SMS carries the newest location the phone has (kept for the emergency, or else the last one found), with its time, and never waits for a new one; "cellular service" means a ready SIM and a mobile network.
+  - FR-27: a successful SMS alert means the phone's network accepted it; delivery reports aren't used.
+  - CI-5: the alert text includes the time of the location; Urdu SMS use Unicode direction marks around the name, the time and the coordinates.
+
 ---
 
 ## D. SRS sections to complete or correct after development

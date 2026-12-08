@@ -1,0 +1,166 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:safetysystem/core/database/app_database.dart';
+import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/features/alerts/data/alert_store.dart';
+import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
+import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
+import 'package:safetysystem/features/emergency/data/incident_store.dart';
+
+import '../../../support/database_rows.dart';
+
+void main() {
+  late AppDatabase database;
+  late AlertStore store;
+
+  setUp(() async {
+    database = AppDatabase(NativeDatabase.memory());
+    store = AlertStore(database);
+    await database.into(database.users).insert(aUser());
+    await database.into(database.incidents).insert(anIncident());
+  });
+  tearDown(() => database.close());
+
+  Future<void> addContact(TrustedContactsCompanion contact) =>
+      database.into(database.trustedContacts).insert(contact);
+
+  /// [contactId]'s alert about incident-1, as the phone keeps it.
+  EmergencyAlert alert({
+    required String id,
+    String contactId = 'contact-1',
+    AlertChannel channel = AlertChannel.push,
+    AlertStatus status = AlertStatus.successful,
+    String? failureReason,
+  }) => EmergencyAlert(
+    id: id,
+    incidentId: 'incident-1',
+    trustedContactId: contactId,
+    channel: channel,
+    status: status,
+    attemptCount: 1,
+    createdAt: testTime,
+    lastAttemptAt: testTime,
+    failureReason: failureReason,
+  );
+
+  Future<List<EmergencyAlertRow>> rows() =>
+      database.select(database.emergencyAlerts).get();
+
+  group('AlertStore recipients (BR-6, BR-18)', () {
+    test("BR-6 BR-18 the incident's user's active contacts selected for SOS "
+        'sharing, in the order they were added', () async {
+      await database.into(database.users).insert(aUser(id: 'user-2'));
+      await addContact(
+        aContact(
+          id: 'contact-2',
+          phoneNumber: '+923002222222',
+          invitedAt: testTime.add(const Duration(minutes: 1)),
+        ),
+      );
+      await addContact(aContact(phoneNumber: '+923001111111'));
+      await addContact(
+        aContact(
+          id: 'contact-3',
+          phoneNumber: '+923003333333',
+          sosSharing: false,
+        ),
+      );
+      await addContact(
+        aContact(
+          id: 'contact-4',
+          phoneNumber: '+923004444444',
+          status: ContactStatus.invitePending,
+        ),
+      );
+      await addContact(aContact(id: 'contact-5', ownerUserId: 'user-2'));
+
+      expect(await store.recipientsOf('incident-1'), const [
+        AlertRecipient(
+          trustedContactId: 'contact-1',
+          phoneNumber: '+923001111111',
+        ),
+        AlertRecipient(
+          trustedContactId: 'contact-2',
+          phoneNumber: '+923002222222',
+        ),
+      ]);
+    });
+
+    test('FR-22 no one for an incident that is not on the phone', () async {
+      await addContact(aContact());
+
+      expect(await store.recipientsOf('incident-9'), isEmpty);
+    });
+  });
+
+  group('AlertStore alerts (FR-27, D-017)', () {
+    setUp(() async {
+      await addContact(aContact());
+      await addContact(aContact(id: 'contact-2', phoneNumber: '+923002222222'));
+    });
+
+    test('FR-27 keeps an alert with all its fields', () async {
+      await store.save(
+        alert(
+          id: 'sms-1',
+          channel: AlertChannel.sms,
+          status: AlertStatus.failed,
+          failureReason: SmsFailureReason.notSent,
+        ),
+      );
+
+      final row = (await rows()).single;
+      expect(row.id, 'sms-1');
+      expect(row.incidentId, 'incident-1');
+      expect(row.trustedContactId, 'contact-1');
+      expect(row.channel, AlertChannel.sms);
+      expect(row.status, AlertStatus.failed);
+      expect(row.attemptCount, 1);
+      expect(row.lastAttemptAt, testTime);
+      expect(row.failureReason, SmsFailureReason.notSent);
+      expect(row.createdAt, testTime);
+    });
+
+    test('D-017 a later alert for the same contact replaces the earlier one, '
+        'ID included, and the others stay', () async {
+      await store.save(alert(id: 'server-1', status: AlertStatus.failed));
+      await store.save(alert(id: 'server-2', contactId: 'contact-2'));
+
+      await store.save(alert(id: 'sms-1', channel: AlertChannel.sms));
+
+      final kept = {for (final row in await rows()) row.id: row};
+      expect(kept.keys, unorderedEquals(['sms-1', 'server-2']));
+      expect(kept['sms-1']?.channel, AlertChannel.sms);
+      expect(kept['sms-1']?.status, AlertStatus.successful);
+      expect(kept['server-2']?.trustedContactId, 'contact-2');
+    });
+
+    test('FR-27 saving the same alert again updates it', () async {
+      await store.save(
+        alert(
+          id: 'sms-1',
+          channel: AlertChannel.sms,
+          status: AlertStatus.pending,
+        ),
+      );
+
+      await store.save(alert(id: 'sms-1', channel: AlertChannel.sms));
+
+      expect((await rows()).single.status, AlertStatus.successful);
+    });
+
+    test('FR-27 the Emergency active screen shows the SMS in place of the '
+        'failed push', () async {
+      await store.save(alert(id: 'server-1', status: AlertStatus.failed));
+      await store.save(alert(id: 'sms-1', channel: AlertChannel.sms));
+
+      final overview = await IncidentStore(database)
+          .watchOverview(testUserId, 'incident-1')
+          .first;
+
+      final shown = overview.alerts.first;
+      expect(shown.channel, AlertChannel.sms);
+      expect(shown.status, AlertStatus.successful);
+    });
+  });
+}

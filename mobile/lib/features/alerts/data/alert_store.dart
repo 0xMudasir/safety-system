@@ -1,0 +1,56 @@
+import 'package:drift/drift.dart';
+import 'package:safetysystem/core/database/app_database.dart';
+import 'package:safetysystem/core/database/sos_recipients.dart';
+import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
+import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
+
+/// [LocalAlerts] in the encrypted database: the EmergencyAlerts rows, and the
+/// incident's user's contacts who get them.
+final class AlertStore implements LocalAlerts {
+  const AlertStore(this._database);
+
+  final AppDatabase _database;
+
+  @override
+  Future<List<AlertRecipient>> recipientsOf(String incidentId) async {
+    final incident = await (_database.select(
+      _database.incidents,
+    )..where((incident) => incident.id.equals(incidentId))).getSingleOrNull();
+    if (incident == null) {
+      return const [];
+    }
+    final contacts = await sosRecipientsOf(_database, incident.userId);
+    return [
+      for (final contact in contacts)
+        AlertRecipient(
+          trustedContactId: contact.id,
+          phoneNumber: contact.phoneNumber,
+        ),
+    ];
+  }
+
+  /// One row per contact and incident: a new alert for the contact replaces
+  /// the row, ID included.
+  @override
+  Future<void> save(EmergencyAlert alert) {
+    final row = EmergencyAlertsCompanion.insert(
+      id: alert.id,
+      incidentId: alert.incidentId,
+      trustedContactId: alert.trustedContactId,
+      channel: alert.channel,
+      status: alert.status,
+      attemptCount: Value(alert.attemptCount),
+      lastAttemptAt: Value(alert.lastAttemptAt),
+      failureReason: Value(alert.failureReason),
+      createdAt: alert.createdAt,
+    );
+    final alerts = _database.emergencyAlerts;
+    return alerts.insertOne(
+      row,
+      onConflict: DoUpdate(
+        (_) => row,
+        target: [alerts.incidentId, alerts.trustedContactId],
+      ),
+    );
+  }
+}

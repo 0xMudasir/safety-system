@@ -2,6 +2,7 @@ import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/core/ids/id_generator.dart';
 import 'package:safetysystem/core/logging/app_logger.dart';
+import 'package:safetysystem/core/logging/run_isolated.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/core/time/clock.dart';
 import 'package:safetysystem/features/account/domain/auth_service.dart';
@@ -9,7 +10,6 @@ import 'package:safetysystem/features/emergency/domain/emergency_overview.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_sources.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
-import 'package:safetysystem/features/emergency/domain/isolated_step.dart';
 import 'package:safetysystem/features/emergency/domain/safe_notice.dart';
 
 /// Starts and ends emergencies and keeps them on the phone (FR-1, FR-36,

@@ -1,0 +1,433 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/core/network/api_failure.dart';
+import 'package:safetysystem/core/platform/sms_sender.dart';
+import 'package:safetysystem/features/alerts/domain/alert_orchestrator.dart';
+import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
+import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
+import 'package:safetysystem/features/emergency/domain/incident.dart';
+
+import '../../../support/counting_ids.dart';
+import '../../../support/database_rows.dart';
+import '../../../support/fake_alert_channels.dart';
+import '../../../support/fake_clock.dart';
+import '../../../support/fake_connectivity_monitor.dart';
+import '../../../support/recording_local_alerts.dart';
+import '../../../support/recording_logger.dart';
+
+const _ali = AlertRecipient(
+  trustedContactId: 'contact-1',
+  phoneNumber: '+923001111111',
+);
+const _hina = AlertRecipient(
+  trustedContactId: 'contact-2',
+  phoneNumber: '+923002222222',
+);
+const _sara = AlertRecipient(
+  trustedContactId: 'contact-3',
+  phoneNumber: '+923003333333',
+);
+
+void main() {
+  final incident = Incident(
+    id: 'incident-1',
+    trigger: IncidentTrigger.manual,
+    startedAt: testTime,
+  );
+
+  late RecordingLocalAlerts local;
+  late FakeConnectivityMonitor connectivity;
+  late FakePushAlertChannel push;
+  late FakeSmsAlertChannel sms;
+  late FakeClock clock;
+  late RecordingLogger logger;
+  late AlertOrchestrator orchestrator;
+
+  setUp(() {
+    local = RecordingLocalAlerts()..recipients = const [_ali, _hina, _sara];
+    connectivity = FakeConnectivityMonitor(connected: true);
+    push = FakePushAlertChannel();
+    sms = FakeSmsAlertChannel();
+    clock = FakeClock(testTime);
+    logger = RecordingLogger();
+    orchestrator = AlertOrchestrator(
+      local: local,
+      connectivity: connectivity,
+      push: push,
+      sms: sms,
+      ids: CountingIds('alert'),
+      clock: clock,
+      logger: logger,
+    );
+  });
+  tearDown(() => connectivity.close());
+
+  /// The push alert the phone keeps for [recipient] after one attempt.
+  EmergencyAlert pushAlert(
+    AlertRecipient recipient, {
+    AlertStatus status = AlertStatus.successful,
+  }) => EmergencyAlert(
+    id: 'server-${recipient.trustedContactId}',
+    incidentId: incident.id,
+    trustedContactId: recipient.trustedContactId,
+    channel: AlertChannel.push,
+    status: status,
+    attemptCount: 1,
+    createdAt: testTime,
+    lastAttemptAt: testTime,
+  );
+
+  /// The SMS alert the phone keeps for [recipient] under [id], before it is
+  /// sent.
+  EmergencyAlert pendingSms(AlertRecipient recipient, String id) =>
+      EmergencyAlert(
+        id: id,
+        incidentId: incident.id,
+        trustedContactId: recipient.trustedContactId,
+        channel: AlertChannel.sms,
+        status: AlertStatus.pending,
+        attemptCount: 0,
+        createdAt: testTime,
+      );
+
+  /// The SMS alert the phone keeps for [recipient] under [id], once sent or
+  /// failed.
+  EmergencyAlert smsAlert(
+    AlertRecipient recipient,
+    String id, {
+    AlertStatus status = AlertStatus.successful,
+    String? failureReason,
+  }) => EmergencyAlert(
+    id: id,
+    incidentId: incident.id,
+    trustedContactId: recipient.trustedContactId,
+    channel: AlertChannel.sms,
+    status: status,
+    attemptCount: 1,
+    createdAt: testTime,
+    lastAttemptAt: testTime,
+    failureReason: failureReason,
+  );
+
+  List<(LogLevel, String)> logsAt(LogLevel level) =>
+      logger.entries.where((entry) => entry.$1 == level).toList();
+
+  group('With internet (FR-22, BR-5)', () {
+    test('FR-22 FR-26 one push request reaches all three selected contacts, '
+        'and no SMS goes', () async {
+      push.results = [
+        pushedTo('contact-1'),
+        pushedTo('contact-2'),
+        pushedTo('contact-3'),
+      ];
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(push.attempts, [(incident: incident, attemptId: 'alert-1')]);
+      expect(local.saved, [
+        pushAlert(_ali),
+        pushAlert(_hina),
+        pushAlert(_sara),
+      ]);
+      expect(sms.sentTo, isEmpty);
+      expect(logger.entries, [
+        (LogLevel.info, 'All 3 emergency alerts were pushed'),
+      ]);
+    });
+
+    test('FR-22 FR-26 a contact the push failed for gets an SMS, and the '
+        'others none', () async {
+      push.results = [
+        pushedTo('contact-1'),
+        pushedTo('contact-2', status: AlertStatus.failed),
+        pushedTo('contact-3'),
+      ];
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(sms.sentTo, [_hina]);
+      expect(local.saved, [
+        pushAlert(_ali),
+        pushAlert(_hina, status: AlertStatus.failed),
+        pushAlert(_sara),
+        pendingSms(_hina, 'alert-2'),
+        smsAlert(_hina, 'alert-2'),
+      ]);
+    });
+
+    test('FR-23 SEC-8 an SMS after a failed push that also fails is '
+        'counted among the SMS tried', () async {
+      push.results = [
+        pushedTo('contact-1'),
+        pushedTo('contact-2', status: AlertStatus.failed),
+        pushedTo('contact-3'),
+      ];
+      sms.outcomeOf['contact-2'] = SmsOutcome.failed;
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(logger.entries, [
+        (LogLevel.warn, '1 of 1 emergency alert SMS were not sent'),
+      ]);
+    });
+
+    test('FR-22 a contact the push has not reached yet also gets an SMS, as '
+        'does one missing from the answer', () async {
+      push.results = [
+        pushedTo('contact-1'),
+        pushedTo('contact-2', status: AlertStatus.pending),
+      ];
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(sms.sentTo, [_hina, _sara]);
+      expect(local.kept['contact-3'], smsAlert(_sara, 'alert-3'));
+    });
+
+    test('FR-22 FR-42 when the backend can\'t be reached, every contact gets '
+        'an SMS', () async {
+      push.failure = ApiUnreachable(Exception('No route to host.'));
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(sms.sentTo, [_ali, _hina, _sara]);
+      expect(local.kept.values, [
+        smsAlert(_ali, 'alert-2'),
+        smsAlert(_hina, 'alert-3'),
+        smsAlert(_sara, 'alert-4'),
+      ]);
+      expect(logsAt(LogLevel.error).single.$2, contains('pushed'));
+    });
+
+    test('BR-6 an answer for a contact not selected on the phone is not kept, '
+        'and gets no SMS', () async {
+      local.recipients = const [_ali];
+      push.results = [
+        pushedTo('contact-1'),
+        pushedTo('contact-9', status: AlertStatus.failed),
+      ];
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(local.saved, [pushAlert(_ali)]);
+      expect(sms.sentTo, isEmpty);
+    });
+  });
+
+  group('Without internet, by SMS (FR-23, BR-5)', () {
+    setUp(() => connectivity.disconnect());
+
+    test('FR-23 FR-27 each selected contact gets an SMS, kept as pending '
+        'while it goes and then as sent', () async {
+      local.recipients = const [_ali, _hina];
+      sms.whileSending = (_) async => clock.advance(const Duration(seconds: 2));
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(push.attempts, isEmpty);
+      expect(sms.sentTo, [_ali, _hina]);
+      final sentAt = testTime.add(const Duration(seconds: 2));
+      final secondAt = testTime.add(const Duration(seconds: 4));
+      expect(local.saved, [
+        pendingSms(_ali, 'alert-1'),
+        EmergencyAlert(
+          id: 'alert-1',
+          incidentId: incident.id,
+          trustedContactId: 'contact-1',
+          channel: AlertChannel.sms,
+          status: AlertStatus.successful,
+          attemptCount: 1,
+          createdAt: testTime,
+          lastAttemptAt: sentAt,
+        ),
+        EmergencyAlert(
+          id: 'alert-2',
+          incidentId: incident.id,
+          trustedContactId: 'contact-2',
+          channel: AlertChannel.sms,
+          status: AlertStatus.pending,
+          attemptCount: 0,
+          createdAt: sentAt,
+        ),
+        EmergencyAlert(
+          id: 'alert-2',
+          incidentId: incident.id,
+          trustedContactId: 'contact-2',
+          channel: AlertChannel.sms,
+          status: AlertStatus.successful,
+          attemptCount: 1,
+          createdAt: sentAt,
+          lastAttemptAt: secondAt,
+        ),
+      ]);
+      expect(logger.entries, isEmpty);
+    });
+
+    test('BR-5 a connection the phone can\'t read counts as none, so the '
+        'alerts go by SMS', () async {
+      connectivity
+        ..connect()
+        ..failReads();
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(push.attempts, isEmpty);
+      expect(sms.sentTo, [_ali, _hina, _sara]);
+      expect(logsAt(LogLevel.error), hasLength(1));
+    });
+
+    test('FR-23 FR-27 an SMS the phone could not send is kept as failed, with '
+        'why', () async {
+      sms.outcomeOf['contact-1'] = SmsOutcome.failed;
+      sms.outcomeOf['contact-2'] = SmsOutcome.cancelled;
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(local.kept.values, [
+        smsAlert(
+          _ali,
+          'alert-1',
+          status: AlertStatus.failed,
+          failureReason: SmsFailureReason.notSent,
+        ),
+        smsAlert(
+          _hina,
+          'alert-2',
+          status: AlertStatus.failed,
+          failureReason: SmsFailureReason.cancelled,
+        ),
+        smsAlert(_sara, 'alert-3'),
+      ]);
+      expect(logger.entries, [
+        (LogLevel.warn, '2 of 3 emergency alert SMS were not sent'),
+      ]);
+    });
+
+    test('FR-26 an SMS that throws for one contact doesn\'t stop the '
+        'others', () async {
+      sms.failureOf['contact-1'] = Exception('SMS service gone.');
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(sms.sentTo, [_ali, _hina, _sara]);
+      expect(local.kept.values, [
+        smsAlert(
+          _ali,
+          'alert-1',
+          status: AlertStatus.failed,
+          failureReason: SmsFailureReason.notSent,
+        ),
+        smsAlert(_hina, 'alert-2'),
+        smsAlert(_sara, 'alert-3'),
+      ]);
+      expect(logsAt(LogLevel.error), hasLength(1));
+      expect(logsAt(LogLevel.warn).single.$2, startsWith('1 of 3'));
+    });
+
+    test('FR-23 the SMS go one after another, as iOS shows one message at a '
+        'time', () async {
+      final firstAnswer = Completer<void>();
+      sms.whileSending = (recipient) async {
+        if (recipient == _ali) {
+          await firstAnswer.future;
+        }
+      };
+
+      final started = orchestrator.emergencyStarted(incident);
+      await pumpEventQueue();
+      expect(sms.sentTo, [_ali]);
+
+      firstAnswer.complete();
+      await started;
+      expect(sms.sentTo, [_ali, _hina, _sara]);
+    });
+
+    test(
+      'FR-23 when the phone can\'t tell if it can send SMS, it tries',
+      () async {
+        sms.availabilityFailure = Exception('No telephony state.');
+
+        await orchestrator.emergencyStarted(incident);
+
+        expect(sms.sentTo, [_ali, _hina, _sara]);
+        expect(logsAt(LogLevel.error), hasLength(1));
+      },
+    );
+  });
+
+  group('With no channel, the alerts wait (BR-5, FR-25)', () {
+    setUp(() => sms.available = false);
+
+    test('BR-5 FR-23 without internet or SMS nothing is sent, and every alert '
+        'waits as pending for a retry', () async {
+      connectivity.disconnect();
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(push.attempts, isEmpty);
+      expect(sms.sentTo, isEmpty);
+      expect(local.saved, isEmpty);
+      expect(logger.entries, [
+        (
+          LogLevel.warn,
+          '3 of 3 emergency alerts wait for a retry: no channel is available',
+        ),
+      ]);
+    });
+
+    test('BR-5 FR-27 a contact the push failed for keeps the failed push '
+        'when no SMS can go', () async {
+      push.results = [
+        pushedTo('contact-1'),
+        pushedTo('contact-2', status: AlertStatus.failed),
+        pushedTo('contact-3'),
+      ];
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(sms.sentTo, isEmpty);
+      expect(
+        local.kept['contact-2'],
+        pushAlert(_hina, status: AlertStatus.failed),
+      );
+      expect(logsAt(LogLevel.warn).single.$2, startsWith('1 of 3'));
+    });
+  });
+
+  group('Who is alerted (FR-26, BR-6)', () {
+    test('FR-22 FR-26 with no contact selected for SOS sharing, nothing is '
+        'sent', () async {
+      local.recipients = const [];
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(push.attempts, isEmpty);
+      expect(sms.sentTo, isEmpty);
+      expect(logsAt(LogLevel.warn), hasLength(1));
+    });
+
+    test('BR-14 an alert the phone can\'t keep is still sent', () async {
+      connectivity.disconnect();
+      local.failSaves = true;
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(sms.sentTo, [_ali, _hina, _sara]);
+      expect(logsAt(LogLevel.error), hasLength(6));
+    });
+
+    test('SEC-8 the log never holds a contact\'s phone number', () async {
+      push.failure = ApiUnreachable(Exception('No route to host.'));
+      sms.outcomeOf['contact-1'] = SmsOutcome.failed;
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(logger.entries, isNotEmpty);
+      for (final (_, message) in logger.entries) {
+        expect(message, isNot(contains('+92')));
+      }
+    });
+  });
+}

@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:safetysystem/core/database/app_database.dart';
+import 'package:safetysystem/core/database/sos_recipients.dart';
 import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
-import 'package:safetysystem/features/emergency/data/sos_recipients.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_overview.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_sources.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';

@@ -2,11 +2,11 @@ import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/core/ids/id_generator.dart';
 import 'package:safetysystem/core/logging/app_logger.dart';
+import 'package:safetysystem/core/logging/run_isolated.dart';
 import 'package:safetysystem/core/time/clock.dart';
 import 'package:safetysystem/features/account/domain/auth_service.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_service.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
-import 'package:safetysystem/features/emergency/domain/isolated_step.dart';
 import 'package:safetysystem/features/emergency/domain/safety_check.dart';
 import 'package:safetysystem/features/emergency/domain/safety_check_sources.dart';
 

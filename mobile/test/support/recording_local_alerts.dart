@@ -1,0 +1,32 @@
+import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
+import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
+
+/// Stands in for the alerts kept on the phone: answers [recipients] and keeps
+/// every save in order.
+final class RecordingLocalAlerts implements LocalAlerts {
+  /// The contacts selected for SOS sharing.
+  List<AlertRecipient> recipients = const [];
+
+  /// Every alert saved, in order.
+  final saved = <EmergencyAlert>[];
+
+  /// Each save throws, as when storage is full.
+  bool failSaves = false;
+
+  /// Each contact's alert as the phone keeps it: the latest saved.
+  Map<String, EmergencyAlert> get kept => {
+    for (final alert in saved) alert.trustedContactId: alert,
+  };
+
+  @override
+  Future<List<AlertRecipient>> recipientsOf(String incidentId) async =>
+      recipients;
+
+  @override
+  Future<void> save(EmergencyAlert alert) async {
+    if (failSaves) {
+      throw Exception('Storage full.');
+    }
+    saved.add(alert);
+  }
+}

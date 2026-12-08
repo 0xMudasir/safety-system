@@ -1,5 +1,5 @@
 import 'package:safetysystem/core/database/app_database.dart';
-import 'package:safetysystem/features/emergency/data/sos_recipients.dart';
+import 'package:safetysystem/core/database/sos_recipients.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_sources.dart';
 
 /// [LocalSafeAudience] from the encrypted database: the user's name and

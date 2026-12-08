@@ -1308,6 +1308,35 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - UC-02 flow 2a and SCR-09: the greeting is also the discreet SOS; nothing marks it.
   - Section D1 "FR-3 Discreet activation: name the action" is answered here.
 
+### D-039 · Alert orchestration (step C1)
+- Date: 2026-12-08 · Step: C1 · Decided by: developer
+- Decision:
+  - **Where:** a new M4 feature, `lib/features/alerts/`. `AlertOrchestrator` is the `EmergencyCommunicator` that E1 left as a placeholder. `EmergencyService.followUp` runs it right after the incident is saved and queued, next to the start location, so neither delays the other (PER-4).
+  - **Who (BR-6, BR-18):** the active contacts with SOS sharing on of the incident's user, as kept on the phone, in the order they were added (`sosRecipientsOf`, now in `core/database/`). With none, nothing is sent and one WARN is logged; SCR-13 already tells the user what is missing (FR-22 invalid input, D-035).
+  - **Channel (BR-5):**
+    - **Online:** one push request (`PushAlertChannel`, API-18 in C2) for all the contacts, with a new attempt ID from the phone (BR-13). Each contact's result is kept as their push alert: the backend's ID, its status, one attempt.
+    - **Online is the connection as the phone reads it.** One it can't read counts as offline, as for E2's "is safe" SMS; both now use `ConnectivityMonitor.isConnectedOrAssumeOffline`.
+    - **SMS for anyone the push didn't reach:** a contact whose result isn't `successful`, a contact missing from the answer, or every contact when the request fails (backend unreachable or refused). Offline, every contact.
+    - **SMS only when the phone can send one** (`SmsAlertChannel.isAvailable`: cellular service, the SMS permission, a phone that sends SMS; C3). When it can't tell, it tries: a failed SMS is kept and retried, while one held back might never go.
+    - **No channel:** nothing is sent and no alert row is made. The contacts show "Not sent yet · Pending" on SCR-13 (FR-27: a result not yet known is pending), one WARN is logged, and C4 retries them (FR-25). A contact whose push failed keeps "Push · Failed" when no SMS can go.
+  - **SMS one after another,** because iOS can show only one pre-filled message at a time. Each is kept as `pending` (no attempt yet, the phone's ID) before it goes, then as `successful` or `failed` with one attempt and a reason: `sms_not_sent`, or `sms_cancelled` when an iOS user closes the message. An SMS that throws counts as failed and doesn't stop the others (FR-26).
+  - **One alert per contact on the phone** (the table's unique key, D-017): a later alert for a contact replaces their row, ID included. The SMS after a failed push takes its place, so SCR-13 shows the channel and status now in use. The backend keeps the failed push, with its reason.
+  - **BR-14:** keeping an alert on the phone can't stop it: a save that fails is logged at ERROR, and the alert still goes.
+  - **Logs (SEC-8):** counts only, never a phone number: INFO when all were pushed; WARN for how many wait or weren't sent; ERROR for a failed push request, an SMS that threw, and a connection or SMS state the phone couldn't read.
+  - **Until C2 and C3:** the app's push and SMS channels are placeholders (`TODO(C2)`, `TODO(C3)` in `alerts_providers.dart`): the push reaches no one and no SMS can go, so every alert waits as pending, as now. C2 must make sure the incident has reached the backend before API-18, because API-18 answers 404 for an incident it doesn't have yet and every contact would then get an SMS. SMS alerts reach the backend with API-19 in C3.
+  - **Shared helpers moved to `core/`:** `runIsolated` (`core/logging/run_isolated.dart`) and `sosRecipientsOf` (`core/database/sos_recipients.dart`), because M1 and M4 both use them. No new dependency and no new texts.
+- Checked:
+  - 688 mobile tests pass (25 new); `flutter analyze` and `dart format` report nothing.
+  - The tests cover: online, three contacts pushed with one request and no SMS (FR-26); a contact the push failed for, one still pending, and one missing from the answer each get an SMS while the others don't; the backend unreachable, so all get an SMS; an answer for a contact not selected on the phone is ignored (BR-6); offline, each SMS kept as pending and then sent, with its times; an unreadable connection goes by SMS; SMS failed and cancelled kept with their reasons; an SMS that throws stops no other; the SMS go one at a time; SMS tried when its availability can't be read; the SMS log counting only the SMS tried; no channel, nothing sent or kept and a WARN; a failed push kept when no SMS can go; no contact selected; a failed save still sends (BR-14); no phone number in the log (SEC-8); the store's recipients (BR-6, BR-18) and its one-row-per-contact replace, also as SCR-13 shows it; and the wiring, with the placeholders leaving the alerts pending.
+  - Mutations: 32 tried, 31 caught. The one left was the total in the "n of m SMS were not sent" log line, which counted every contact; it now counts only the SMS tried, with a test. They covered: who is alerted; push or SMS by the connection; the not-reached rule (failed, pending, missing); the request failing; the attempt ID; each push field kept; SMS only when available, and tried when unknown; pending before sending; the SMS status, reasons and attempt time; a throwing SMS; one at a time; saves isolated; an unreadable connection; the store's replace target, fields and recipients; the placeholder SMS channel; and E2's SafeNotice on the shared connection check.
+  - No emulator check: nothing on the screen changes until C2 and C3 replace the placeholders.
+- Reason:
+  - One push request for all contacts matches API-18, and the backend already makes sure no contact gets the same alert twice (D-017).
+  - Falling back to SMS per contact, not all at once, means a contact who has the app but no push token still hears in time, without texting everyone the push already reached.
+  - Waiting with no row keeps "Not sent yet" true on SCR-13, and C4 can tell what is owed from the contacts and their alerts.
+- SRS impact:
+  - 5.1 Algorithms (alert channel choice): with internet, one push request; an SMS from the phone to every contact it didn't reach (or to all without internet) when the phone can send one; otherwise the alerts wait as pending for a retry.
+
 ---
 
 ## D. SRS sections to complete or correct after development

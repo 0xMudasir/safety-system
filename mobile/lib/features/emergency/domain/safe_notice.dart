@@ -27,7 +27,7 @@ final class SafeNotice {
   final AppLogger _logger;
 
   Future<void> send(String userId) async {
-    if (await _isOnline()) {
+    if (await _connectivity.isConnectedOrAssumeOffline(_logger)) {
       return;
     }
     final audience = await _audience.of(userId);
@@ -51,21 +51,6 @@ final class SafeNotice {
         '$notSent of ${audience.phoneNumbers.length} "user is safe" SMS '
         'were not sent',
       );
-    }
-  }
-
-  /// A connection the phone can't read counts as none, so the contacts are
-  /// told by SMS.
-  Future<bool> _isOnline() async {
-    try {
-      return await _connectivity.isConnected();
-    } on Exception catch (error, stackTrace) {
-      _logger.error(
-        'The phone could not tell if it is online',
-        error,
-        stackTrace,
-      );
-      return false;
     }
   }
 }

@@ -1453,6 +1453,53 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - FR-27: a successful SMS alert means the phone's network accepted it; delivery reports aren't used.
   - CI-5: the alert text includes the time of the location; Urdu SMS use Unicode direction marks around the name, the time and the coordinates.
 
+### D-042 · Alert retries and status (step C4)
+- Date: 2026-12-09 · Step: C4 · Decided by: developer; the SCR-13 note: team
+- Decision:
+  - **What is retried (FR-25):** while the emergency is active, each contact selected for SOS sharing whose alert hasn't reached them yet: no alert kept for them, or one that isn't `successful`. A contact reached once, by push or SMS, is never alerted again.
+  - **When (A5.8, FR-48):** `AlertRetryController` follows the emergency going on: its start, a restart with one going on, its end and sign-out.
+    - The first retry comes 5 s after the start, or after the app starts with an emergency going on. Each round that leaves a contact waiting doubles the wait, up to 5 min, with no limit on rounds (`retryWait`, as for the queue).
+    - When the connection comes back after being lost, the retry goes at once.
+    - The retries stop once no one waits or the emergency ends.
+  - **How (C1's rules, D-039):** each retry is a round like the first: one push request when online; then an SMS, one at a time and only when the phone can send, to the contacts the push didn't reach, or to all of them offline. Otherwise they keep waiting.
+    - Rounds run one at a time (`AlertOrchestrator`). A retry asked for during the first round waits for it, so no contact is alerted twice.
+    - An SMS tried again keeps its ID and counts the attempt (BR-13). A push tried again keeps the backend's alert ID, whose attempt count the backend raises (API-18). An SMS after a failed push, or a push after a failed SMS, takes the contact's place on the phone (D-017).
+  - **Statuses (FR-27):**
+    - While the emergency goes on, a failed attempt (push or SMS) is `retrying`, an SMS with its reason. An SMS shows `pending` while it goes.
+    - When the emergency ends, each `retrying` alert becomes `failed`; the SMS ones are also synced (API-19).
+    - An SMS whose result the phone never got (the app was closed while it went) stays `pending`, because its result isn't known, and is tried again while the emergency goes on.
+    - A contact never tried keeps "Not sent yet · Pending" (D-039).
+  - **No duplicates with the backend (FR-25, BR-13):** API-18 pushes to every selected contact the backend doesn't know as reached. A retry by push would therefore have pushed again to a contact the phone had already reached by SMS. So:
+    - **Backend:** a contact with a successful SMS alert gets no push, and API-18 answers that SMS alert as the contact's entry. The fields don't change; the OpenAPI description says so.
+    - **Phone:** before each push request, the phone sends the SMS alerts that reached their contacts (API-19), straight rather than through the queue, so the backend has them even when the queue hasn't sent them yet. If one can't be sent, no push is asked for, and the round goes on by SMS.
+  - **The end (FR-1, FR-25):** "I'm safe" stops the retries at once (no SMS goes after the one being sent). The phone waits for the round under way, records the failed alerts, and only then tells the contacts the user is safe (`EmergencyService.followUpEnd`, which replaces `tellContactsSafe`). So no "needs help" reaches a contact after "is safe". The backend also refuses a push for an ended emergency (400, D-040).
+  - **SCR-13 (FR-27, USE-6; the team chose a short note):** each contact's status shows as it changes. While a contact still waits after a retry, a note above the alerts says "Some contacts haven't got your alert yet. PINGO keeps trying. If you can, call them or emergency services." (1 new text in both ARB files; screen readers read it when it appears). It is FR-25's recovery instruction: with no limit on retries, an alert is marked failed only at the end.
+  - **Errors:** a retry round that fails (for example, the database can't be read) is logged at ERROR and counts as waiting, so the retries go on. A connection change the phone can't read is logged and passed over (`ConnectivityMonitor.readableChanges`).
+  - **iOS (paused, D-034):** on iOS each SMS retry would open the composer again; how often to ask is for when iOS resumes. Listed under "Paused: iOS" in CLAUDE.md §9.
+- Checked:
+  - Backend: 683 tests pass (5 new); `npm run lint` reports nothing. The tests cover API-18 with a contact reached by a successful SMS (no push, that SMS answered as the contact's entry), one whose SMS failed or is pending (pushed), and a mix of both.
+  - Mobile: 811 tests pass (40 new); `flutter analyze` and `dart format` report nothing. The tests cover:
+    - **The rounds:** only the contacts not reached; push then SMS by C1's rules; an SMS tried again keeps its ID and counts the attempt; a push tried again keeps the backend's ID; a push after a failed SMS, or an SMS after a failed push, is a new alert counted from one; no retry once everyone is reached; a retry during the first round waits for it; a failed round is logged and counts as waiting.
+    - **The SMS sent before a push:** synced first, in the request order; when one can't be sent, no push and the round goes on by SMS.
+    - **The statuses:** a failed attempt is `retrying`; at the end, `retrying` becomes `failed` (the SMS ones synced) and `pending` stays; no SMS goes after the end; the end waits for the round under way.
+    - **The controller:** the first retry after 5 s, the waits doubling to 5 min, at once on reconnection (not on a first reading or while offline), stopping once no one waits, at the end, at sign-out and for a new emergency; a restart with an emergency going on; a connection that can't be read.
+    - **The end:** "I'm safe" stops the alerts before the safe notice; the safe notice still goes when stopping them fails.
+    - **SCR-13:** the note shows only while a contact waits after a retry, in English and Urdu, at twice the text size, and is announced.
+  - Mutations: 45 tried. 43 were caught at once. 1 more is now caught by a new test (a push after a failed SMS counted as a second attempt). 1 didn't compile and was replaced by one that was caught.
+  - On two Android 16 emulators (owner on A, the contact B active with SOS sharing on), with the backend running this change:
+    - **Offline, then back:** in airplane mode, holding SOS showed "Bilal Contact · Not sent yet · Pending", and the note appeared after the first retry. 5 s after airplane mode went off, SCR-13 showed "Push alert · Delivered" and the note went away. The backend had one push alert for B (successful, 1 attempt) and no SMS alert, and B showed one "Sara Owner needs help" notification.
+    - **"I'm safe" during the retries:** in airplane mode, SOS, the note, then "I'm safe". Back online, the backend got the ended incident with no alert, and B got only "Sara Owner is safe" (SOS contacts are told, D-035), never "needs help".
+    - The test accounts and their rows, and both phones' app data, were deleted afterwards.
+- Reason:
+  - Retrying with C1's own rules keeps one path for every alert, so a retry never does something the first attempt wouldn't.
+  - The doubling wait (A5.8, as for the queue) keeps the battery and SMS cost low in a long outage. Retrying at once on reconnection reaches the contacts as soon as a push can work.
+  - With no limit on retries while the emergency goes on, marking an alert failed only at the end keeps FR-27's `retrying` honest. The note gives FR-25's recovery instruction without a new screen.
+  - Sending the SMS results before a push, and the backend skipping contacts an SMS reached, stop a contact being alerted twice across the two channels (BR-13).
+- SRS impact:
+  - FR-25: retries every 5 s, doubling up to 5 min, with no limit while the emergency is active, and at once when the connection returns; a contact reached once by either channel isn't alerted again; the retries stop when the emergency ends, and the alerts that still failed are then marked failed; the recovery instruction is a note on SCR-13 while a contact waits.
+  - FR-27: a failed attempt shows as `retrying` while the emergency is active, and `failed` once it ends; an SMS whose result the phone never got stays `pending`.
+  - API-18: a contact with a successful SMS alert gets no push, and that SMS alert is returned as the contact's entry.
+
 ---
 
 ## D. SRS sections to complete or correct after development

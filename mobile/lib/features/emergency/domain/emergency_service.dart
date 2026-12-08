@@ -19,8 +19,8 @@ import 'package:safetysystem/features/emergency/domain/safe_notice.dart';
 /// the incident is saved on the phone and queued for the backend. The alerts
 /// and the starting location follow in [followUp], so neither can delay the
 /// emergency (PER-1) or end it (BR-14). Ending works the same way: the end is
-/// saved and queued in [end], and the contacts are told in
-/// [tellContactsSafe].
+/// saved and queued in [end], and the alerts stop and the contacts are told
+/// in [followUpEnd].
 final class EmergencyService {
   EmergencyService({
     required this._auth,
@@ -134,12 +134,20 @@ final class EmergencyService {
     return ended;
   }
 
-  /// Tells the contacts selected for SOS sharing that the user is safe, by
-  /// SMS when the phone is offline (FR-1, BR-5). A failure is logged.
-  Future<void> tellContactsSafe() => _isolated(
-    () => _safeNotice.send(_signedInUserId()),
-    'The contacts could not be told that the user is safe',
-  );
+  /// What follows the end of [incident]: the alerts stop (M4, FR-25), then
+  /// the contacts selected for SOS sharing are told that the user is safe,
+  /// by SMS when the phone is offline (FR-1, BR-5), so no alert reaches them
+  /// after that. A failure in either is logged.
+  Future<void> followUpEnd(Incident incident) async {
+    await _isolated(
+      () => _communicator.emergencyEnded(incident),
+      'The alerts could not be stopped for an ended emergency',
+    );
+    await _isolated(
+      () => _safeNotice.send(_signedInUserId()),
+      'The contacts could not be told that the user is safe',
+    );
+  }
 
   /// Saves [incident] on the phone and queues it for the backend. Returns
   /// false when the phone couldn't save it; the emergency goes on (FR-37).

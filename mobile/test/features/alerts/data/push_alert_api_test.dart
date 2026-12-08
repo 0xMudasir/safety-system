@@ -5,6 +5,7 @@ import 'package:safetysystem/core/network/api_request.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/features/alerts/data/push_alert_api.dart';
 import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
+import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
 
 import '../../../support/database_rows.dart';
@@ -40,8 +41,27 @@ void main() {
     ];
   });
 
-  Future<List<PushAlertResult>> send({LocationFix? location}) =>
-      api.send(incident, attemptId: 'attempt-1', location: location);
+  Future<List<PushAlertResult>> send({
+    LocationFix? location,
+    List<EmergencyAlert> reachedBySms = const [],
+  }) => api.send(
+    incident,
+    attemptId: 'attempt-1',
+    location: location,
+    reachedBySms: reachedBySms,
+  );
+
+  /// An SMS alert the phone sent to [trustedContactId], kept under [id].
+  EmergencyAlert sentSms(String id, String trustedContactId) => EmergencyAlert(
+    id: id,
+    incidentId: incident.id,
+    trustedContactId: trustedContactId,
+    channel: AlertChannel.sms,
+    status: AlertStatus.successful,
+    attemptCount: 2,
+    createdAt: testTime,
+    lastAttemptAt: testTime.add(const Duration(seconds: 5)),
+  );
 
   group('PushAlertApi (FR-22, API-18)', () {
     test('API-18 the incident reaches the backend first, then the alert with '
@@ -69,6 +89,43 @@ void main() {
         'longitude': 73.0479,
         'accuracyMeters': 12.0,
       });
+    });
+
+    test('FR-25 API-19 the SMS alerts that reached their contacts reach the '
+        'backend before the push request, so it pushes to neither', () async {
+      await send(
+        reachedBySms: [sentSms('sms-1', 'contact-1'), sentSms('sms-2', 'c-2')],
+      );
+
+      expect(backend.receivedPaths, [
+        _incidentPath,
+        '/emergency-alerts/sms-1',
+        '/emergency-alerts/sms-2',
+        _alertsPath,
+      ]);
+      expect(backend.received[1].method, HttpMethod.put);
+      expect(backend.received[1].body, {
+        'incidentId': 'incident-1',
+        'trustedContactId': 'contact-1',
+        'channel': 'sms',
+        'status': 'successful',
+        'attemptCount': 2,
+        'lastAttemptAt': '2026-12-05T09:30:05.000Z',
+        'failureReason': null,
+      });
+    });
+
+    test("FR-25 when an SMS alert can't reach the backend, no push is asked "
+        'for', () async {
+      backend.failures['/emergency-alerts/sms-1'] = const ApiUnreachable(
+        'offline',
+      );
+
+      await expectLater(
+        send(reachedBySms: [sentSms('sms-1', 'contact-1')]),
+        throwsA(isA<ApiUnreachable>()),
+      );
+      expect(backend.receivedPaths, [_incidentPath]);
     });
 
     test('API-18 without a location, its fields are all null', () async {

@@ -130,9 +130,12 @@ void main() {
 
       await orchestrator.emergencyStarted(incident);
 
-      expect(push.attempts, [
-        (incident: incident, attemptId: 'alert-1', location: null),
-      ]);
+      final attempt = push.attempts.single;
+      expect(
+        (attempt.incident, attempt.attemptId, attempt.location),
+        (incident, 'alert-1', null),
+      );
+      expect(attempt.reachedBySms, isEmpty);
       expect(local.saved, [
         pushAlert(_ali),
         pushAlert(_hina),
@@ -145,8 +148,8 @@ void main() {
       ]);
     });
 
-    test('FR-22 FR-26 a contact the push failed for gets an SMS, and the '
-        'others none', () async {
+    test('FR-22 FR-26 FR-27 a contact the push failed for is retrying, gets '
+        'an SMS, and the others none', () async {
       push.results = [
         pushedTo('contact-1'),
         pushedTo('contact-2', status: AlertStatus.failed),
@@ -158,7 +161,7 @@ void main() {
       expect(sms.sentTo, [_hina]);
       expect(local.saved, [
         pushAlert(_ali),
-        pushAlert(_hina, status: AlertStatus.failed),
+        pushAlert(_hina, status: AlertStatus.retrying),
         pushAlert(_sara),
         pendingSms(_hina, 'alert-2'),
         smsAlert(_hina, 'alert-2'),
@@ -318,8 +321,8 @@ void main() {
       expect(logsAt(LogLevel.error), hasLength(1));
     });
 
-    test('FR-23 FR-27 an SMS the phone could not send is kept as failed, with '
-        'why', () async {
+    test('FR-23 FR-25 FR-27 an SMS the phone could not send is kept as '
+        'retrying, with why', () async {
       sms.outcomeOf['contact-1'] = SmsOutcome.failed;
       sms.outcomeOf['contact-2'] = SmsOutcome.cancelled;
 
@@ -329,13 +332,13 @@ void main() {
         smsAlert(
           _ali,
           'alert-1',
-          status: AlertStatus.failed,
+          status: AlertStatus.retrying,
           failureReason: SmsFailureReason.notSent,
         ),
         smsAlert(
           _hina,
           'alert-2',
-          status: AlertStatus.failed,
+          status: AlertStatus.retrying,
           failureReason: SmsFailureReason.cancelled,
         ),
         smsAlert(_sara, 'alert-3'),
@@ -378,7 +381,7 @@ void main() {
         smsAlert(
           _ali,
           'alert-1',
-          status: AlertStatus.failed,
+          status: AlertStatus.retrying,
           failureReason: SmsFailureReason.notSent,
         ),
         smsAlert(_hina, 'alert-2'),
@@ -439,7 +442,7 @@ void main() {
       ]);
     });
 
-    test('BR-5 FR-27 a contact the push failed for keeps the failed push '
+    test('BR-5 FR-27 a contact the push failed for keeps the push, retrying, '
         'when no SMS can go', () async {
       push.results = [
         pushedTo('contact-1'),
@@ -452,9 +455,25 @@ void main() {
       expect(sms.sentTo, isEmpty);
       expect(
         local.kept['contact-2'],
-        pushAlert(_hina, status: AlertStatus.failed),
+        pushAlert(_hina, status: AlertStatus.retrying),
       );
       expect(logsAt(LogLevel.warn).single.$2, startsWith('1 of 3'));
+    });
+
+    test("FR-27 a push whose result the backend doesn't know yet stays "
+        'pending', () async {
+      push.results = [
+        pushedTo('contact-1'),
+        pushedTo('contact-2', status: AlertStatus.pending),
+        pushedTo('contact-3'),
+      ];
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(
+        local.kept['contact-2'],
+        pushAlert(_hina, status: AlertStatus.pending),
+      );
     });
   });
 
@@ -490,6 +509,322 @@ void main() {
       for (final (_, message) in logger.entries) {
         expect(message, isNot(contains('+92')));
       }
+    });
+  });
+
+  group('Retries (FR-25, BR-13)', () {
+    /// What the phone kept for each contact before the retry.
+    void keptBefore(List<EmergencyAlert> alerts) => local.saved.addAll(alerts);
+
+    final tenSecondsLater = testTime.add(const Duration(seconds: 10));
+
+    test('FR-25 BR-13 a retry alerts only the contacts not reached yet, and a '
+        "push tried again counts the attempt on the backend's alert", () async {
+      keptBefore([
+        pushAlert(_ali),
+        pushAlert(_hina, status: AlertStatus.retrying),
+      ]);
+      push.results = [
+        pushedTo('contact-1'),
+        pushedTo('contact-2'),
+        pushedTo('contact-3'),
+      ];
+      clock.advance(const Duration(seconds: 10));
+
+      expect(await orchestrator.retry(incident), isFalse);
+
+      expect(local.saved.skip(2), [
+        EmergencyAlert(
+          id: 'server-contact-2',
+          incidentId: incident.id,
+          trustedContactId: 'contact-2',
+          channel: AlertChannel.push,
+          status: AlertStatus.successful,
+          attemptCount: 2,
+          createdAt: testTime,
+          lastAttemptAt: tenSecondsLater,
+        ),
+        EmergencyAlert(
+          id: 'server-contact-3',
+          incidentId: incident.id,
+          trustedContactId: 'contact-3',
+          channel: AlertChannel.push,
+          status: AlertStatus.successful,
+          attemptCount: 1,
+          createdAt: tenSecondsLater,
+          lastAttemptAt: tenSecondsLater,
+        ),
+      ]);
+      expect(sms.sentTo, isEmpty);
+      expect(logger.entries, [
+        (LogLevel.info, 'Retrying 2 emergency alerts'),
+        (LogLevel.info, 'All 2 emergency alerts were pushed'),
+      ]);
+    });
+
+    test('FR-25 the SMS alerts that reached their contacts go along with the '
+        'push, so the backend pushes to none of them', () async {
+      final sentToAli = smsAlert(_ali, 'sms-ali');
+      keptBefore([
+        sentToAli,
+        smsAlert(_hina, 'sms-hina', status: AlertStatus.retrying),
+      ]);
+      push.results = [pushedTo('contact-2'), pushedTo('contact-3')];
+
+      await orchestrator.retry(incident);
+
+      expect(push.attempts.single.reachedBySms, [sentToAli]);
+      expect(local.kept['contact-1'], sentToAli);
+    });
+
+    test('FR-25 BR-13 an SMS tried again keeps its ID, is pending while it '
+        'goes, and counts the attempt', () async {
+      connectivity.disconnect();
+      local.recipients = const [_hina];
+      final failedOnce = smsAlert(
+        _hina,
+        'sms-hina',
+        status: AlertStatus.retrying,
+        failureReason: SmsFailureReason.notSent,
+      );
+      keptBefore([failedOnce]);
+      clock.advance(const Duration(seconds: 10));
+
+      expect(await orchestrator.retry(incident), isFalse);
+
+      final sent = EmergencyAlert(
+        id: 'sms-hina',
+        incidentId: incident.id,
+        trustedContactId: 'contact-2',
+        channel: AlertChannel.sms,
+        status: AlertStatus.successful,
+        attemptCount: 2,
+        createdAt: testTime,
+        lastAttemptAt: tenSecondsLater,
+      );
+      expect(local.saved.skip(1), [
+        EmergencyAlert(
+          id: 'sms-hina',
+          incidentId: incident.id,
+          trustedContactId: 'contact-2',
+          channel: AlertChannel.sms,
+          status: AlertStatus.pending,
+          attemptCount: 1,
+          createdAt: testTime,
+          lastAttemptAt: testTime,
+        ),
+        sent,
+      ]);
+      expect(sync.queued, [sent]);
+    });
+
+    test('FR-25 BR-13 a push after an SMS that failed is a new alert, its '
+        'attempts counted from one', () async {
+      keptBefore([smsAlert(_hina, 'sms-hina', status: AlertStatus.retrying)]);
+      local.recipients = const [_hina];
+      push.results = [pushedTo('contact-2')];
+      clock.advance(const Duration(seconds: 10));
+
+      await orchestrator.retry(incident);
+
+      expect(
+        local.kept['contact-2'],
+        EmergencyAlert(
+          id: 'server-contact-2',
+          incidentId: incident.id,
+          trustedContactId: 'contact-2',
+          channel: AlertChannel.push,
+          status: AlertStatus.successful,
+          attemptCount: 1,
+          createdAt: tenSecondsLater,
+          lastAttemptAt: tenSecondsLater,
+        ),
+      );
+    });
+
+    test('FR-25 an SMS after a push that failed is a new alert', () async {
+      keptBefore([pushAlert(_hina, status: AlertStatus.retrying)]);
+      local.recipients = const [_hina];
+      push.failure = ApiUnreachable(Exception('No route to host.'));
+
+      await orchestrator.retry(incident);
+
+      expect(local.kept['contact-2'], smsAlert(_hina, 'alert-2'));
+    });
+
+    test('FR-25 FR-27 a retry that fails again leaves the contact retrying, '
+        'and says a contact still waits', () async {
+      connectivity.disconnect();
+      local.recipients = const [_hina];
+      keptBefore([smsAlert(_hina, 'sms-hina', status: AlertStatus.retrying)]);
+      sms.outcomeOf['contact-2'] = SmsOutcome.failed;
+
+      expect(await orchestrator.retry(incident), isTrue);
+
+      expect(local.kept['contact-2']?.status, AlertStatus.retrying);
+      expect(local.kept['contact-2']?.attemptCount, 2);
+    });
+
+    test('FR-25 BR-5 with no channel, a retry sends nothing and says the '
+        'contacts still wait', () async {
+      connectivity.disconnect();
+      sms.available = false;
+
+      expect(await orchestrator.retry(incident), isTrue);
+
+      expect(sms.sentTo, isEmpty);
+      expect(local.saved, isEmpty);
+      expect(logsAt(LogLevel.warn).single.$2, startsWith('3 of 3'));
+    });
+
+    test(
+      'FR-25 once every contact has been reached, a retry sends nothing',
+      () async {
+        keptBefore([
+          pushAlert(_ali),
+          smsAlert(_hina, 'sms-hina'),
+          pushAlert(_sara),
+        ]);
+
+        expect(await orchestrator.retry(incident), isFalse);
+
+        expect(push.attempts, isEmpty);
+        expect(sms.sentTo, isEmpty);
+        expect(logger.entries, isEmpty);
+      },
+    );
+
+    test('FR-25 a retry while the first round goes waits for it, and alerts '
+        'no contact twice', () async {
+      connectivity.disconnect();
+      final firstAnswer = Completer<void>();
+      sms.whileSending = (recipient) async {
+        if (recipient == _ali) {
+          await firstAnswer.future;
+        }
+      };
+
+      final started = orchestrator.emergencyStarted(incident);
+      final retried = orchestrator.retry(incident);
+      await pumpEventQueue();
+      expect(sms.sentTo, [_ali]);
+
+      firstAnswer.complete();
+      await started;
+      expect(await retried, isFalse);
+      expect(sms.sentTo, [_ali, _hina, _sara]);
+    });
+
+    test('FR-25 a retry that fails is logged and says the contacts still '
+        'wait, and the next round still runs', () async {
+      local.failReads = true;
+      expect(await orchestrator.retry(incident), isTrue);
+      expect(logger.entries, [
+        (LogLevel.error, 'The emergency alerts could not be retried'),
+      ]);
+
+      local.failReads = false;
+      connectivity.disconnect();
+      expect(await orchestrator.retry(incident), isFalse);
+      expect(sms.sentTo, [_ali, _hina, _sara]);
+    });
+
+    test('FR-25 a first round that fails passes its error to M1, and the next '
+        'round still runs', () async {
+      local.failReads = true;
+      await expectLater(
+        orchestrator.emergencyStarted(incident),
+        throwsException,
+      );
+
+      local.failReads = false;
+      connectivity.disconnect();
+      expect(await orchestrator.retry(incident), isFalse);
+      expect(sms.sentTo, [_ali, _hina, _sara]);
+    });
+  });
+
+  group('The end of the emergency (FR-25, FR-27)', () {
+    test('FR-25 FR-27 the alerts still waiting for a retry are kept as '
+        'failed, the SMS ones also for the backend, and one whose result '
+        "isn't known stays pending", () async {
+      final pendingForSara = pendingSms(_sara, 'sms-sara');
+      local.saved.addAll([
+        pushAlert(_ali, status: AlertStatus.retrying),
+        smsAlert(
+          _hina,
+          'sms-hina',
+          status: AlertStatus.retrying,
+          failureReason: SmsFailureReason.notSent,
+        ),
+        pendingForSara,
+      ]);
+
+      await orchestrator.emergencyEnded(incident);
+
+      final failedSms = smsAlert(
+        _hina,
+        'sms-hina',
+        status: AlertStatus.failed,
+        failureReason: SmsFailureReason.notSent,
+      );
+      expect(local.kept.values, [
+        pushAlert(_ali, status: AlertStatus.failed),
+        failedSms,
+        pendingForSara,
+      ]);
+      expect(sync.queued, [failedSms]);
+    });
+
+    test('FR-25 no retry goes after the end', () async {
+      await orchestrator.emergencyEnded(incident);
+
+      expect(await orchestrator.retry(incident), isFalse);
+      expect(push.attempts, isEmpty);
+      expect(sms.sentTo, isEmpty);
+    });
+
+    test('FR-25 the end stops the SMS under way after the one being sent, '
+        'and completes once that round has', () async {
+      connectivity.disconnect();
+      final firstAnswer = Completer<void>();
+      sms.whileSending = (recipient) async {
+        if (recipient == _ali) {
+          await firstAnswer.future;
+        }
+      };
+      final started = orchestrator.emergencyStarted(incident);
+      await pumpEventQueue();
+
+      var stopped = false;
+      final ending = orchestrator
+          .emergencyEnded(incident)
+          .then((_) => stopped = true);
+      await pumpEventQueue();
+      expect(stopped, isFalse);
+
+      firstAnswer.complete();
+      await started;
+      await ending;
+      expect(sms.sentTo, [_ali]);
+      expect(local.kept.keys, ['contact-1']);
+      expect(logsAt(LogLevel.info), [
+        (LogLevel.info, 'The emergency ended, so its alert SMS stopped'),
+      ]);
+    });
+
+    test('FR-25 a retry under way at the end says no contact waits', () async {
+      connectivity.disconnect();
+      local.recipients = const [_ali];
+      Future<void>? ending;
+      sms.whileSending = (_) async {
+        ending = orchestrator.emergencyEnded(incident);
+      };
+      sms.outcomeOf['contact-1'] = SmsOutcome.failed;
+
+      expect(await orchestrator.retry(incident), isFalse);
+      await ending;
+      expect(local.kept['contact-1']?.status, AlertStatus.failed);
     });
   });
 }

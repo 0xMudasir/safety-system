@@ -9,6 +9,9 @@ import 'package:safetysystem/features/account/account_providers.dart';
 import 'package:safetysystem/features/account/auth_providers.dart';
 import 'package:safetysystem/features/account/data/account_store.dart';
 import 'package:safetysystem/features/account/domain/account_service.dart';
+import 'package:safetysystem/features/alerts/alerts_providers.dart';
+import 'package:safetysystem/features/alerts/data/alert_store.dart';
+import 'package:safetysystem/features/alerts/domain/alert_orchestrator.dart';
 import 'package:safetysystem/features/emergency/data/incident_store.dart';
 import 'package:safetysystem/features/emergency/data/safe_audience_store.dart';
 import 'package:safetysystem/features/emergency/data/safety_check_store.dart';
@@ -25,6 +28,7 @@ import 'package:safetysystem/features/onboarding/onboarding_providers.dart';
 import 'counting_ids.dart';
 import 'database_rows.dart';
 import 'fake_account_backend.dart';
+import 'fake_alert_channels.dart';
 import 'fake_app_foreground.dart';
 import 'fake_auth_service.dart';
 import 'fake_clock.dart';
@@ -33,6 +37,7 @@ import 'fake_location_source.dart';
 import 'fake_phone_access.dart';
 import 'fake_power_button.dart';
 import 'fake_sms_sender.dart';
+import 'recording_alert_sync.dart';
 import 'recording_communicator.dart';
 import 'recording_consent_backend.dart';
 import 'recording_incident_sync.dart';
@@ -44,7 +49,7 @@ const testEmail = 'ayesha.khan@example.com';
 const testPassword = 'safe-journey-26';
 
 /// The account, onboarding and emergency features over fakes: Firebase
-/// Authentication, the backend, the queue, the alerts, the phone's
+/// Authentication, the backend, the queue, the alerts and their retries, the phone's
 /// permissions, connection, location, SMS, notifications and power button, and
 /// an in-memory database. The phone starts online, with every item allowed.
 final class AccountHarness {
@@ -126,6 +131,24 @@ final class AccountHarness {
   final notifications = RecordingNotifications();
   late final SafetyCheckService safetyChecks;
 
+  /// The retries of the alerts (FR-25): the real orchestrator over the
+  /// phone's database, with fakes for the backend's push, the phone's SMS
+  /// and the queue. The first round goes to [communicator]. A test may put
+  /// another orchestrator in its place before the app starts.
+  final pushAlerts = FakePushAlertChannel();
+  final smsAlerts = FakeSmsAlertChannel();
+  final alertSync = RecordingAlertSync();
+  late AlertOrchestrator alerts = AlertOrchestrator(
+    local: AlertStore(database),
+    connectivity: connectivity,
+    push: pushAlerts,
+    sms: smsAlerts,
+    sync: alertSync,
+    ids: CountingIds('alert'),
+    clock: clock,
+    logger: logger,
+  );
+
   /// The user with Firebase UID [userId] finished onboarding on this phone
   /// before.
   Future<void> confirmOnboardingHere(String userId) =>
@@ -143,6 +166,7 @@ final class AccountHarness {
     emergencyServiceProvider.overrideWithValue(emergency),
     safetyCheckServiceProvider.overrideWithValue(safetyChecks),
     powerButtonProvider.overrideWithValue(powerButton),
+    alertOrchestratorProvider.overrideWithValue(alerts),
   ];
 
   Future<void> close() async {

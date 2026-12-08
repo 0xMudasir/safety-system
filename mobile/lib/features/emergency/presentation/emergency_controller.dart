@@ -152,9 +152,9 @@ class EmergencyController extends Notifier<EmergencyState> {
     if (current is! EmergencyActive) {
       return;
     }
-    await _service.end(current.incident);
+    final ended = await _service.end(current.incident);
     state = const NoEmergency();
-    unawaited(_service.tellContactsSafe());
+    unawaited(_service.followUpEnd(ended));
   }
 
   Future<void> _startCheck(RiskEventReason reason, String? journeyId) async {

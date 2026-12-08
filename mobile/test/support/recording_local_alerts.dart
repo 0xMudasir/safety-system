@@ -4,7 +4,8 @@ import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
 import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
 
 /// Stands in for the alerts kept on the phone: answers [recipients] and
-/// [sender], and keeps every save in order.
+/// [sender], keeps every save in order, and answers the latest of each
+/// contact as their alert.
 final class RecordingLocalAlerts implements LocalAlerts {
   /// The user whose emergency it is; null when their profile isn't kept.
   AlertSender? sender = const AlertSender(
@@ -21,6 +22,10 @@ final class RecordingLocalAlerts implements LocalAlerts {
   /// Reading the location throws, as when the database can't be read.
   bool failLocation = false;
 
+  /// Reading the contacts or the alerts throws, as when the database can't
+  /// be read.
+  bool failReads = false;
+
   /// Every alert saved, in order.
   final saved = <EmergencyAlert>[];
 
@@ -36,8 +41,12 @@ final class RecordingLocalAlerts implements LocalAlerts {
   Future<AlertSender?> senderOf(String incidentId) async => sender;
 
   @override
-  Future<List<AlertRecipient>> recipientsOf(String incidentId) async =>
-      recipients;
+  Future<List<AlertRecipient>> recipientsOf(String incidentId) async {
+    if (failReads) {
+      throw Exception('Database locked.');
+    }
+    return recipients;
+  }
 
   @override
   Future<LocationFix?> latestLocationOf(String incidentId) async {
@@ -45,6 +54,17 @@ final class RecordingLocalAlerts implements LocalAlerts {
       throw Exception('Database locked.');
     }
     return location;
+  }
+
+  @override
+  Future<List<EmergencyAlert>> alertsOf(String incidentId) async {
+    if (failReads) {
+      throw Exception('Database locked.');
+    }
+    return [
+      for (final alert in kept.values)
+        if (alert.incidentId == incidentId) alert,
+    ];
   }
 
   @override

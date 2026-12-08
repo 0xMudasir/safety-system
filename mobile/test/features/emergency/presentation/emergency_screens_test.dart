@@ -24,6 +24,7 @@ import '../../../support/account_app.dart';
 import '../../../support/account_harness.dart';
 import '../../../support/account_stage.dart';
 import '../../../support/database_rows.dart';
+import '../../../support/fake_alert_channels.dart';
 
 /// The hold completes on the first frame after its 2 seconds.
 const _oneFrame = Duration(milliseconds: 16);
@@ -116,6 +117,18 @@ Future<void> _alert(
           status: status,
         ),
       );
+}
+
+/// The phone has neither internet nor SMS, so the alerts wait (BR-5).
+void _noChannel(AccountHarness harness) {
+  harness.connectivity.disconnect();
+  harness.smsAlerts.available = false;
+}
+
+/// Lets the first retry of the alerts run (FR-25, A5.8).
+Future<void> _waitForFirstRetry(WidgetTester tester) async {
+  await tester.pump(AppConstants.firstRetryWait);
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -564,6 +577,57 @@ void main() {
       expect(find.text(app.l10n.emergencyLocationUnavailable), findsOneWidget);
     });
 
+    testWidgets('FR-25 USE-6 while a contact waits for a retry, a note above '
+        'the alerts says PINGO keeps trying and what the user can do, until '
+        'the retry reaches them', (tester) async {
+      _usePhoneScreen(tester);
+      _noChannel(harness);
+      final app = await _openApp(
+        tester,
+        harness,
+        emergencyGoingOn: true,
+        contactNames: ['Ali'],
+      );
+      final note = find.text(app.l10n.emergencyAlertsWaiting);
+      expect(note, findsNothing);
+
+      await _waitForFirstRetry(tester);
+      expect(note, findsOneWidget);
+      expect(
+        tester.getRect(note).bottom,
+        lessThan(tester.getRect(find.text(app.l10n.emergencyAlertsTitle)).top),
+      );
+
+      harness.pushAlerts.results = [pushedTo('contact-0')];
+      harness.connectivity.connect();
+      await tester.pumpAndSettle();
+      expect(note, findsNothing);
+      expect(find.text(app.l10n.alertDelivered), findsOneWidget);
+    });
+
+    testWidgets('FR-25 with every contact reached, no note shows', (
+      tester,
+    ) async {
+      _usePhoneScreen(tester);
+      final app = await _openApp(
+        tester,
+        harness,
+        emergencyGoingOn: true,
+        contactNames: ['Ali'],
+      );
+      await _alert(
+        harness,
+        contactIndex: 0,
+        channel: AlertChannel.push,
+        status: AlertStatus.successful,
+      );
+
+      await _waitForFirstRetry(tester);
+
+      expect(find.text(app.l10n.emergencyAlertsWaiting), findsNothing);
+      expect(harness.pushAlerts.attempts, isEmpty);
+    });
+
     testWidgets('FR-1 UC-02 E1 with no contact getting the alerts, SCR-13 says '
         'what is missing and how to fix it', (tester) async {
       _usePhoneScreen(tester);
@@ -742,6 +806,40 @@ void main() {
       await app.tapButton(app.l10n.imSafe);
       expect(find.byType(EndEmergencyDialog), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('UI-3 UI-6 UI-7 the note while a contact waits fits at twice '
+        'the text size, in Urdu, and meets the contrast guideline', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(720, 1280)
+        ..devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final semantics = tester.ensureSemantics();
+      _noChannel(harness);
+      final app = await _openApp(
+        tester,
+        harness,
+        language: AppLanguage.urdu,
+        emergencyGoingOn: true,
+        contactNames: ['Ali', 'Hina'],
+      );
+
+      await _waitForFirstRetry(tester);
+      final note = find.text(app.l10n.emergencyAlertsWaiting);
+      await tester.dragUntilVisible(
+        note,
+        find.byType(Scrollable).first,
+        const Offset(0, -100),
+      );
+
+      expect(note, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      semantics.dispose();
     });
 
     testWidgets('UI-6 SCR-13 works in Urdu, right to left', (tester) async {

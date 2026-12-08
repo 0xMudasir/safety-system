@@ -312,5 +312,51 @@ void main() {
       expect(shown.channel, AlertChannel.sms);
       expect(shown.status, AlertStatus.successful);
     });
+
+    test("FR-25 FR-27 reads back each contact's alert about the incident as "
+        'kept, and none about another', () async {
+      final failed = alert(
+        id: 'sms-1',
+        channel: AlertChannel.sms,
+        status: AlertStatus.retrying,
+        failureReason: SmsFailureReason.notSent,
+      );
+      final pushed = alert(id: 'server-2', contactId: 'contact-2');
+      await store.save(failed);
+      await store.save(pushed);
+      await database
+          .into(database.incidents)
+          .insert(anIncident(id: 'incident-2'));
+      await database
+          .into(database.emergencyAlerts)
+          .insert(anAlert(id: 'other-1', incidentId: 'incident-2'));
+
+      expect(
+        await store.alertsOf('incident-1'),
+        unorderedEquals([failed, pushed]),
+      );
+      expect(await store.alertsOf('incident-9'), isEmpty);
+    });
+
+    test('FR-27 an alert saved in local time reads back in UTC', () async {
+      final local = DateTime(2026, 12, 9, 14, 30);
+      await store.save(
+        EmergencyAlert(
+          id: 'sms-1',
+          incidentId: 'incident-1',
+          trustedContactId: 'contact-1',
+          channel: AlertChannel.sms,
+          status: AlertStatus.successful,
+          attemptCount: 1,
+          createdAt: local,
+          lastAttemptAt: local,
+        ),
+      );
+
+      final kept = (await store.alertsOf('incident-1')).single;
+      expect(kept.createdAt.isUtc, isTrue);
+      expect(kept.lastAttemptAt?.isUtc, isTrue);
+      expect(kept.createdAt, local.toUtc());
+    });
   });
 }

@@ -14,14 +14,23 @@ final class QueuedAlertSync implements AlertSync {
 
   final SyncQueue _queue;
 
-  /// API-19 `PUT /emergency-alerts/{id}`. A later result of the same alert
-  /// takes the place of one still waiting (FR-44).
+  /// A later result of the same alert takes the place of one still waiting
+  /// (FR-44).
   @override
   Future<void> smsAlertChanged(EmergencyAlert alert) => _queue.enqueue(
     id: alertOperationId(alert.id),
     type: OperationType.sendAlert,
     priority: OperationPriority.emergency,
-    request: ApiRequest.put(ApiPath.emergencyAlert(alert.id), {
+    request: smsAlertRequest(alert),
+  );
+}
+
+/// The queue holds one operation per record (FR-44).
+String alertOperationId(String alertId) => 'alert:$alertId';
+
+/// API-19 `PUT /emergency-alerts/{id}`: the SMS alert as the phone keeps it.
+ApiRequest smsAlertRequest(EmergencyAlert alert) =>
+    ApiRequest.put(ApiPath.emergencyAlert(alert.id), {
       _Field.incidentId: alert.incidentId,
       _Field.trustedContactId: alert.trustedContactId,
       _Field.channel: _smsChannel,
@@ -29,12 +38,7 @@ final class QueuedAlertSync implements AlertSync {
       _Field.attemptCount: alert.attemptCount,
       _Field.lastAttemptAt: alert.lastAttemptAt?.toUtc().toIso8601String(),
       _Field.failureReason: alert.failureReason,
-    }),
-  );
-}
-
-/// The queue holds one operation per record (FR-44).
-String alertOperationId(String alertId) => 'alert:$alertId';
+    });
 
 /// SRS 4.4 EmergencyAlert.status as the backend names it (SRS 5.3).
 String _wireNameOf(AlertStatus status) => switch (status) {

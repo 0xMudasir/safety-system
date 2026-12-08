@@ -53,6 +53,9 @@ abstract interface class LocalAlerts {
   /// has one (FR-24).
   Future<LocationFix?> latestLocationOf(String incidentId);
 
+  /// Each contact's alert about [incidentId], as kept so far (FR-27).
+  Future<List<EmergencyAlert>> alertsOf(String incidentId);
+
   /// Keeps [alert] as its contact's alert for its incident, in place of any
   /// earlier one. Throws when the phone can't save it.
   Future<void> save(EmergencyAlert alert);
@@ -78,12 +81,16 @@ final class PushAlertResult {
 abstract interface class PushAlertChannel {
   /// One request for all the contacts, with one result each, carrying
   /// [location] when the phone has one. [attemptId] names this attempt, so
-  /// the backend never sends it twice (BR-13). Throws when the backend can't
-  /// be reached or refuses the request.
+  /// the backend never sends it twice (BR-13). The backend learns of
+  /// [reachedBySms], the SMS alerts that reached their contacts, first, so it
+  /// pushes to none of those contacts (FR-25). Throws when the backend can't
+  /// be reached or refuses the request, for example once the emergency has
+  /// ended.
   Future<List<PushAlertResult>> send(
     Incident incident, {
     required String attemptId,
     required LocationFix? location,
+    required List<EmergencyAlert> reachedBySms,
   });
 }
 

@@ -3,7 +3,9 @@ import 'package:safetysystem/core/network/api_client.dart';
 import 'package:safetysystem/core/network/api_paths.dart';
 import 'package:safetysystem/core/network/api_request.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
+import 'package:safetysystem/features/alerts/data/queued_alert_sync.dart';
 import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
+import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
 import 'package:safetysystem/features/emergency/data/queued_incident_sync.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
 
@@ -18,14 +20,21 @@ final class PushAlertApi implements PushAlertChannel {
   /// The backend answers API-18 with 404 for an incident it doesn't have
   /// yet. The queue sends the incident too, but it may not have done so yet,
   /// so it is sent here first as well: the backend stores it once (BR-13)
-  /// and keeps its end time if it already has one (D-016).
+  /// and keeps its end time if it already has one (D-016). The SMS alerts
+  /// that reached their contacts follow (API-19), for the same reason: the
+  /// queue may still hold them, and the backend pushes to no contact an SMS
+  /// it knows of has reached (FR-25).
   @override
   Future<List<PushAlertResult>> send(
     Incident incident, {
     required String attemptId,
     required LocationFix? location,
+    required List<EmergencyAlert> reachedBySms,
   }) async {
     await _client.send(incidentRequest(incident));
+    for (final alert in reachedBySms) {
+      await _client.send(smsAlertRequest(alert));
+    }
     final answer = await _client.send(
       ApiRequest.post(ApiPath.incidentAlerts(incident.id), {
         _Field.alertId: attemptId,

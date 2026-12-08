@@ -34,9 +34,12 @@ abstract interface class IncidentSync {
 }
 
 /// Where M1 hands a started emergency over to M4, which tells the user's
-/// trusted contacts (FR-22, FR-23).
+/// trusted contacts (FR-22, FR-23), and tells it when the emergency ends.
 abstract interface class EmergencyCommunicator {
   Future<void> emergencyStarted(Incident incident);
+
+  /// Completes once no alert about [incident] goes any more (FR-25).
+  Future<void> emergencyEnded(Incident incident);
 }
 
 /// Who is told by SMS that the user is safe, and in which language (FR-1,

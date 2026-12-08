@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -412,7 +414,15 @@ void main() {
     });
   });
 
-  group('Telling the contacts the user is safe (FR-1, BR-5)', () {
+  group('After the end: the alerts stop, then the contacts are told (FR-1, '
+      'FR-25, BR-5)', () {
+    final ended = Incident(
+      id: 'incident-9',
+      trigger: IncidentTrigger.manual,
+      startedAt: testTime,
+      endedAt: testTime.add(const Duration(minutes: 5)),
+    );
+
     setUp(() async {
       await database.into(database.users).insert(aUser(id: userId));
       await database
@@ -423,14 +433,43 @@ void main() {
     test('FR-1 BR-5 offline, the contacts are told by SMS', () async {
       connectivity.disconnect();
 
-      await serviceOver(store).tellContactsSafe();
+      await serviceOver(store).followUpEnd(ended);
 
       expect(sms.sent.single.phoneNumber, '+923001111111');
     });
 
+    test('FR-25 the alerts stop before the contacts are told, so no alert '
+        'reaches them after "is safe"', () async {
+      connectivity.disconnect();
+      final stopping = Completer<void>();
+      communicator.holdEnd = stopping;
+
+      final following = serviceOver(store).followUpEnd(ended);
+      await pumpEventQueue();
+      expect(communicator.ended, [ended]);
+      expect(sms.sent, isEmpty);
+
+      stopping.complete();
+      await following;
+      expect(sms.sent, hasLength(1));
+    });
+
+    test('BR-14 alerts that could not be stopped are logged, and the contacts '
+        'are still told', () async {
+      connectivity.disconnect();
+      communicator.endFailure = Exception('Database locked.');
+
+      await serviceOver(store).followUpEnd(ended);
+
+      expect(sms.sent, hasLength(1));
+      expect(errorsLogged(), [
+        'The alerts could not be stopped for an ended emergency',
+      ]);
+    });
+
     test('FR-1 online, the phone sends no SMS: the backend tells the contacts '
         'by push when the ended incident reaches it', () async {
-      await serviceOver(store).tellContactsSafe();
+      await serviceOver(store).followUpEnd(ended);
 
       expect(sms.sent, isEmpty);
     });
@@ -441,7 +480,7 @@ void main() {
       await serviceOver(
         store,
         audience: _UnreadableAudience(),
-      ).tellContactsSafe();
+      ).followUpEnd(ended);
 
       expect(errorsLogged(), [
         'The contacts could not be told that the user is safe',

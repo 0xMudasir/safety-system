@@ -78,6 +78,27 @@ final class AlertStore implements LocalAlerts {
     return null;
   }
 
+  @override
+  Future<List<EmergencyAlert>> alertsOf(String incidentId) async {
+    final rows = await (_database.select(
+      _database.emergencyAlerts,
+    )..where((alert) => alert.incidentId.equals(incidentId))).get();
+    return [
+      for (final row in rows)
+        EmergencyAlert(
+          id: row.id,
+          incidentId: row.incidentId,
+          trustedContactId: row.trustedContactId,
+          channel: row.channel,
+          status: row.status,
+          attemptCount: row.attemptCount,
+          createdAt: row.createdAt.toUtc(),
+          lastAttemptAt: row.lastAttemptAt?.toUtc(),
+          failureReason: row.failureReason,
+        ),
+    ];
+  }
+
   /// One row per contact and incident: a new alert for the contact replaces
   /// the row, ID included.
   @override

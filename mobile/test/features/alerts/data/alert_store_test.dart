@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/features/alerts/data/alert_store.dart';
 import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
@@ -47,6 +48,35 @@ void main() {
 
   Future<List<EmergencyAlertRow>> rows() =>
       database.select(database.emergencyAlerts).get();
+
+  group('AlertStore sender (CI-5)', () {
+    test("CI-5 the name and language of the incident's user", () async {
+      await database
+          .into(database.users)
+          .insert(
+            aUser(
+              id: 'user-2',
+              language: AppLanguage.urdu,
+            ).copyWith(name: const Value('Sara Malik')),
+          );
+      await database
+          .into(database.incidents)
+          .insert(
+            anIncident(id: 'incident-2')
+                .copyWith(userId: const Value('user-2')),
+          );
+
+      final sender = await store.senderOf('incident-2');
+
+      expect(sender?.userName, 'Sara Malik');
+      expect(sender?.language, AppLanguage.urdu);
+      expect((await store.senderOf('incident-1'))?.userName, 'Ayesha Khan');
+    });
+
+    test('CI-5 no one for an incident that is not on the phone', () async {
+      expect(await store.senderOf('incident-9'), isNull);
+    });
+  });
 
   group('AlertStore recipients (BR-6, BR-18)', () {
     test("BR-6 BR-18 the incident's user's active contacts selected for SOS "

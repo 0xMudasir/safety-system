@@ -35,4 +35,7 @@ abstract final class ApiPath {
   /// API-18 (POST): push the alert to the contacts selected for SOS sharing.
   static String incidentAlerts(String incidentId) =>
       '${incident(incidentId)}/alerts';
+
+  /// API-19 (PUT): the status of one SMS alert sent from the phone.
+  static String emergencyAlert(String alertId) => '/emergency-alerts/$alertId';
 }

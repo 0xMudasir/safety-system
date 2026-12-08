@@ -39,6 +39,10 @@ abstract interface class LocationSource {
   /// The phone's location now, or null when location services can't give one
   /// within [timeLimit], are off, or aren't allowed.
   Future<LocationFix?> current({required Duration timeLimit});
+
+  /// The last location the phone found, at once and however old, or null
+  /// when it has none or location isn't allowed.
+  Future<LocationFix?> lastKnown();
 }
 
 /// [LocationSource] over geolocator (DECISIONS A3.6).
@@ -48,21 +52,31 @@ final class GeolocatorLocationSource implements LocationSource {
   final AppLogger _logger;
 
   @override
-  Future<LocationFix?> current({required Duration timeLimit}) async {
+  Future<LocationFix?> current({required Duration timeLimit}) => _read(
+    () => Geolocator.getCurrentPosition(
+      locationSettings: LocationSettings(timeLimit: timeLimit),
+    ),
+  );
+
+  @override
+  Future<LocationFix?> lastKnown() => _read(Geolocator.getLastKnownPosition);
+
+  Future<LocationFix?> _read(Future<Position?> Function() position) async {
     try {
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: LocationSettings(timeLimit: timeLimit),
-      );
-      return LocationFix(
-        latitude: position.latitude,
-        longitude: position.longitude,
-        accuracyMeters: position.accuracy,
-        recordedAt: position.timestamp.toUtc(),
-      );
+      return _fixOf(await position());
     } on Exception catch (error) {
       // Only the kind of failure is logged, never a location (SEC-8).
       _logger.warn('No location from the phone: ${error.runtimeType}');
       return null;
     }
   }
+
+  LocationFix? _fixOf(Position? position) => position == null
+      ? null
+      : LocationFix(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          accuracyMeters: position.accuracy,
+          recordedAt: position.timestamp.toUtc(),
+        );
 }

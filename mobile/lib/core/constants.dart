@@ -90,4 +90,10 @@ abstract final class AppConstants {
   /// open: as often as the phone in the emergency shares it (FR-24, DECISIONS
   /// A5.7).
   static const receivedEmergencyRefresh = Duration(seconds: 15);
+
+  /// The start of the Google Maps link in an alert SMS: the location follows
+  /// as "latitude,longitude", encoded. Google Maps URLs need no API key (SRS
+  /// CI-5).
+  static const mapLinkPrefix =
+      'https://www.google.com/maps/search/?api=1&query=';
 }

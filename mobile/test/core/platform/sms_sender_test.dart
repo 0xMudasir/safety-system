@@ -100,6 +100,33 @@ void main() {
         expect(logger.entries.single.$1, LogLevel.error);
       },
     );
+
+    test('FR-23 asks the platform code whether an SMS can go now', () async {
+      for (final answer in [true, false]) {
+        answerWith(() => answer);
+
+        expect(await sender.canSend(), answer);
+      }
+      expect(calls.map((call) => call.method), [
+        SmsMethod.canSend,
+        SmsMethod.canSend,
+      ]);
+    });
+
+    test('FR-23 an answer that is not a yes or no, an error, or a phone '
+        'without the code throws, so the caller decides', () async {
+      answerWith(() => 'yes');
+      await expectLater(sender.canSend(), throwsFormatException);
+
+      answerWith(() => throw PlatformException(code: 'telephony'));
+      await expectLater(sender.canSend(), throwsA(isA<PlatformException>()));
+
+      messenger.setMockMethodCallHandler(smsChannel, null);
+      await expectLater(
+        sender.canSend(),
+        throwsA(isA<MissingPluginException>()),
+      );
+    });
   });
 
   group('The SMS platform code is wired on both platforms (A3.16)', () {
@@ -110,10 +137,12 @@ void main() {
         read('android/app/src/main/kotlin/com/fyp/safetysystem/AppEngine.kt'),
         contains('SmsChannel(context).register(messenger)'),
       );
-      expect(
-        read('android/app/src/main/kotlin/com/fyp/safetysystem/SmsChannel.kt'),
-        contains('"${smsChannel.name}"'),
+      final kotlin = read(
+        'android/app/src/main/kotlin/com/fyp/safetysystem/SmsChannel.kt',
       );
+      expect(kotlin, contains('"${smsChannel.name}"'));
+      expect(kotlin, contains('METHOD_CAN_SEND = "${SmsMethod.canSend}"'));
+      expect(kotlin, contains('METHOD_SEND = "${SmsMethod.send}"'));
       expect(
         read('android/app/src/main/AndroidManifest.xml'),
         contains('android.permission.SEND_SMS'),

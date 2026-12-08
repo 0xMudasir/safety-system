@@ -21,14 +21,16 @@ import 'package:safetysystem/features/emergency/domain/incident.dart';
 /// wait, shown as pending, for the retries (FR-25, step C4).
 ///
 /// Each contact's alert is kept on the phone as it changes, so the Emergency
-/// active screen shows it (FR-27). A failure for one contact never stops the
-/// others (FR-26), and an alert that can't be kept is still sent (BR-14).
+/// active screen shows it (FR-27), and each SMS result is queued for the
+/// backend (API-19). A failure for one contact never stops the others
+/// (FR-26), and an alert that can't be kept or queued is still sent (BR-14).
 final class AlertOrchestrator implements EmergencyCommunicator {
   const AlertOrchestrator({
     required this._local,
     required this._connectivity,
     required this._push,
     required this._sms,
+    required this._sync,
     required this._ids,
     required this._clock,
     required this._logger,
@@ -38,6 +40,7 @@ final class AlertOrchestrator implements EmergencyCommunicator {
   final ConnectivityMonitor _connectivity;
   final PushAlertChannel _push;
   final SmsAlertChannel _sms;
+  final AlertSync _sync;
   final IdGenerator _ids;
   final Clock _clock;
   final AppLogger _logger;
@@ -149,8 +152,8 @@ final class AlertOrchestrator implements EmergencyCommunicator {
     }
   }
 
-  /// Keeps the alert as pending while the SMS goes, then with its result.
-  /// Returns whether it was sent.
+  /// Keeps the alert as pending while the SMS goes, then keeps its result and
+  /// queues it for the backend. Returns whether it was sent.
   Future<bool> _smsToOne(Incident incident, AlertRecipient recipient) async {
     final createdAt = _clock.now();
     final pending = EmergencyAlert(
@@ -164,24 +167,28 @@ final class AlertOrchestrator implements EmergencyCommunicator {
     );
     await _keep(pending);
     final outcome = await _sendSms(incident, recipient);
-    await _keep(
-      EmergencyAlert(
-        id: pending.id,
-        incidentId: pending.incidentId,
-        trustedContactId: pending.trustedContactId,
-        channel: pending.channel,
-        status: outcome == SmsOutcome.sent
-            ? AlertStatus.successful
-            : AlertStatus.failed,
-        attemptCount: 1,
-        createdAt: createdAt,
-        lastAttemptAt: _clock.now(),
-        failureReason: switch (outcome) {
-          SmsOutcome.sent => null,
-          SmsOutcome.failed => SmsFailureReason.notSent,
-          SmsOutcome.cancelled => SmsFailureReason.cancelled,
-        },
-      ),
+    final result = EmergencyAlert(
+      id: pending.id,
+      incidentId: pending.incidentId,
+      trustedContactId: pending.trustedContactId,
+      channel: pending.channel,
+      status: outcome == SmsOutcome.sent
+          ? AlertStatus.successful
+          : AlertStatus.failed,
+      attemptCount: 1,
+      createdAt: createdAt,
+      lastAttemptAt: _clock.now(),
+      failureReason: switch (outcome) {
+        SmsOutcome.sent => null,
+        SmsOutcome.failed => SmsFailureReason.notSent,
+        SmsOutcome.cancelled => SmsFailureReason.cancelled,
+      },
+    );
+    await _keep(result);
+    await runIsolated(
+      _logger,
+      () => _sync.smsAlertChanged(result),
+      'An emergency alert SMS could not be queued for the backend',
     );
     return outcome == SmsOutcome.sent;
   }

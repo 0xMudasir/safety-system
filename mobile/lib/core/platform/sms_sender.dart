@@ -18,6 +18,11 @@ enum SmsOutcome {
 /// A3.16). Android sends the message straight away. iOS can't, so it opens a
 /// pre-filled message that the user taps to send (CLAUDE.md §7).
 abstract interface class SmsSender {
+  /// Whether an SMS can go now: the SMS permission, a phone that sends SMS,
+  /// a ready SIM and a mobile network (FR-23). Throws when the phone can't
+  /// tell.
+  Future<bool> canSend();
+
   Future<SmsOutcome> send({required String phoneNumber, required String text});
 }
 
@@ -27,6 +32,17 @@ final class PlatformSmsSender implements SmsSender {
   const PlatformSmsSender({required this._logger});
 
   final AppLogger _logger;
+
+  @override
+  Future<bool> canSend() async {
+    final answer = await smsChannel.invokeMethod<Object?>(SmsMethod.canSend);
+    if (answer is! bool) {
+      throw const FormatException(
+        'The phone answered canSend without a yes or no.',
+      );
+    }
+    return answer;
+  }
 
   @override
   Future<SmsOutcome> send({
@@ -59,6 +75,9 @@ const smsChannel = MethodChannel('com.fyp.safetysystem/sms');
 
 /// The methods on [smsChannel].
 abstract final class SmsMethod {
+  /// Answers whether an SMS can go now (FR-23).
+  static const canSend = 'canSend';
+
   /// Sends a text to a phone number and answers with an [SmsOutcome] name.
   static const send = 'send';
 }

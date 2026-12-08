@@ -27,7 +27,9 @@ void main() {
       );
 
       expect(text, contains('قابلِ اعتماد رابطہ'));
-      expect(text, contains('Ayesha Khan'));
+      // Isolated, so a name in English letters doesn't turn the right-to-left
+      // message around (UI-6).
+      expect(text, startsWith('\u2068Ayesha Khan\u2069 '));
       expect(text, contains('K7MP2XQ9'));
     });
   });

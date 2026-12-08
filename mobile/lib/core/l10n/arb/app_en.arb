@@ -723,7 +723,7 @@
   },
   "inviteSms": "{name} wants you as a trusted contact on PINGO, a personal safety app. Install PINGO, sign in, then go to Contacts, Invitations and enter the code {code}.",
   "@inviteSms": {
-    "description": "The SMS invite sent to a new trusted contact, in the inviting user's language.",
+    "description": "The SMS invite sent to a new trusted contact, in the inviting user's language. In a right-to-left language, keep {name} between the marks U+2068 and U+2069, so a name in another script doesn't turn the message around.",
     "placeholders": {
       "name": {
         "type": "String",
@@ -929,7 +929,40 @@
   },
   "userSafeSms": "{name} is safe. They ended their emergency on PINGO.",
   "@userSafeSms": {
-    "description": "SMS a trusted contact gets, without internet, when the person ends their emergency with I'm safe (FR-1). Sent in the person's language.",
+    "description": "SMS a trusted contact gets, without internet, when the person ends their emergency with I'm safe (FR-1). Sent in the person's language. In a right-to-left language, keep {name} between the marks U+2068 and U+2069, so a name in another script doesn't turn the message around.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ayesha Khan"
+      }
+    }
+  },
+  "emergencySms": "{name} needs help. They started an emergency on PINGO. Location at {time}: {coordinates} {mapLink}",
+  "@emergencySms": {
+    "description": "SMS alert a trusted contact gets, without internet, when the person starts an emergency (FR-23, CI-5). Sent in the person's language. The time is when the phone found the location; the coordinates and the Google Maps link are not translated. In a right-to-left language, keep {name} between the marks U+2068 and U+2069, so a name in another script doesn't turn the message around. Also keep {time} and {coordinates} each between U+2066 and U+2069, so they read left to right (\"33.6844, 73.0479\" would otherwise read as \"73.0479 ,33.6844\").",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ayesha Khan"
+      },
+      "time": {
+        "type": "DateTime",
+        "format": "jm",
+        "example": "10:29 PM"
+      },
+      "coordinates": {
+        "type": "String",
+        "example": "33.6844, 73.0479"
+      },
+      "mapLink": {
+        "type": "String",
+        "example": "https://www.google.com/maps/search/?api=1&query=33.6844%2C73.0479"
+      }
+    }
+  },
+  "emergencySmsNoLocation": "{name} needs help. They started an emergency on PINGO. Their location isn't available.",
+  "@emergencySmsNoLocation": {
+    "description": "SMS alert a trusted contact gets, without internet, when the person starts an emergency and their phone has no location to send (FR-23). Sent in the person's language. In a right-to-left language, keep {name} between the marks U+2068 and U+2069, so a name in another script doesn't turn the message around.",
     "placeholders": {
       "name": {
         "type": "String",

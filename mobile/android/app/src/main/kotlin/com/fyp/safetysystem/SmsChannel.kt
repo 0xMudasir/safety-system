@@ -1,13 +1,16 @@
 package com.fyp.safetysystem
 
+import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.Build
 import android.telephony.SmsManager
+import android.telephony.TelephonyManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -17,8 +20,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * Sends an SMS from the phone with Android's SmsManager, with no SMS gateway
  * (DEP-5, DECISIONS A3.16). A long or Urdu text goes in several parts (CI-5).
  * It answers "sent" once the network took every part, or "failed" if any part
- * failed, so the app can tell the user and offer to resend (FR-52). The Dart
- * side is `PlatformSmsSender`, through `lib/core/platform/`.
+ * failed, so the app can tell the user and offer to resend (FR-52). Before an
+ * emergency alert it also answers whether an SMS can go at all (FR-23). The
+ * Dart side is `PlatformSmsSender`, through `lib/core/platform/`.
  */
 class SmsChannel(private val context: Context) : MethodChannel.MethodCallHandler {
 
@@ -30,10 +34,35 @@ class SmsChannel(private val context: Context) : MethodChannel.MethodCallHandler
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        if (call.method != METHOD_SEND) {
-            result.notImplemented()
-            return
+        when (call.method) {
+            METHOD_CAN_SEND -> result.success(canSend())
+            METHOD_SEND -> onSend(call, result)
+            else -> result.notImplemented()
         }
+    }
+
+    /**
+     * The SMS fallback conditions of FR-23: the SMS permission, a phone that
+     * sends SMS, a ready SIM, and a mobile network the phone is registered on
+     * (no network operator means no service, as in airplane mode).
+     */
+    private fun canSend(): Boolean {
+        val telephony = context.getSystemService(TelephonyManager::class.java) ?: return false
+        return context.checkSelfPermission(Manifest.permission.SEND_SMS) ==
+            PackageManager.PERMISSION_GRANTED &&
+            context.packageManager.hasSystemFeature(smsFeature()) &&
+            telephony.simState == TelephonyManager.SIM_STATE_READY &&
+            telephony.networkOperator.isNotEmpty()
+    }
+
+    private fun smsFeature(): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            PackageManager.FEATURE_TELEPHONY_MESSAGING
+        } else {
+            PackageManager.FEATURE_TELEPHONY
+        }
+
+    private fun onSend(call: MethodCall, result: MethodChannel.Result) {
         val phoneNumber = call.argument<String>(ARGUMENT_PHONE_NUMBER)
         val text = call.argument<String>(ARGUMENT_TEXT)
         if (phoneNumber == null || text == null) {
@@ -105,6 +134,7 @@ class SmsChannel(private val context: Context) : MethodChannel.MethodCallHandler
 
     private companion object {
         const val CHANNEL = "com.fyp.safetysystem/sms"
+        const val METHOD_CAN_SEND = "canSend"
         const val METHOD_SEND = "send"
         const val ARGUMENT_PHONE_NUMBER = "phoneNumber"
         const val ARGUMENT_TEXT = "text"

@@ -15,6 +15,7 @@ import '../../../support/database_rows.dart';
 import '../../../support/fake_alert_channels.dart';
 import '../../../support/fake_clock.dart';
 import '../../../support/fake_connectivity_monitor.dart';
+import '../../../support/recording_alert_sync.dart';
 import '../../../support/recording_local_alerts.dart';
 import '../../../support/recording_logger.dart';
 
@@ -42,6 +43,7 @@ void main() {
   late FakeConnectivityMonitor connectivity;
   late FakePushAlertChannel push;
   late FakeSmsAlertChannel sms;
+  late RecordingAlertSync sync;
   late FakeClock clock;
   late RecordingLogger logger;
   late AlertOrchestrator orchestrator;
@@ -51,6 +53,7 @@ void main() {
     connectivity = FakeConnectivityMonitor(connected: true);
     push = FakePushAlertChannel();
     sms = FakeSmsAlertChannel();
+    sync = RecordingAlertSync();
     clock = FakeClock(testTime);
     logger = RecordingLogger();
     orchestrator = AlertOrchestrator(
@@ -58,6 +61,7 @@ void main() {
       connectivity: connectivity,
       push: push,
       sms: sms,
+      sync: sync,
       ids: CountingIds('alert'),
       clock: clock,
       logger: logger,
@@ -135,6 +139,7 @@ void main() {
         pushAlert(_sara),
       ]);
       expect(sms.sentTo, isEmpty);
+      expect(sync.queued, isEmpty);
       expect(logger.entries, [
         (LogLevel.info, 'All 3 emergency alerts were pushed'),
       ]);
@@ -296,6 +301,7 @@ void main() {
           lastAttemptAt: secondAt,
         ),
       ]);
+      expect(sync.queued, [local.saved[1], local.saved[3]]);
       expect(logger.entries, isEmpty);
     });
 
@@ -334,8 +340,30 @@ void main() {
         ),
         smsAlert(_sara, 'alert-3'),
       ]);
+      expect(sync.queued, local.kept.values.toList());
       expect(logger.entries, [
         (LogLevel.warn, '2 of 3 emergency alert SMS were not sent'),
+      ]);
+    });
+
+    test('API-19 BR-14 an SMS result that can\'t be queued for the backend '
+        'is still kept, and the others go', () async {
+      sync.fail = true;
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(sms.sentTo, [_ali, _hina, _sara]);
+      expect(local.kept.values, [
+        smsAlert(_ali, 'alert-1'),
+        smsAlert(_hina, 'alert-2'),
+        smsAlert(_sara, 'alert-3'),
+      ]);
+      expect(logger.entries, [
+        for (var i = 0; i < 3; i++)
+          (
+            LogLevel.error,
+            'An emergency alert SMS could not be queued for the backend',
+          ),
       ]);
     });
 

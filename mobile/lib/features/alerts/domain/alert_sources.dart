@@ -1,4 +1,5 @@
 import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/core/platform/sms_sender.dart';
 import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
@@ -27,9 +28,22 @@ final class AlertRecipient {
   int get hashCode => Object.hash(trustedContactId, phoneNumber);
 }
 
+/// The person whose emergency an alert SMS is about, as the SMS names them,
+/// in their language (CI-5, CLAUDE.md §4.16).
+final class AlertSender {
+  const AlertSender({required this.userName, required this.language});
+
+  final String userName;
+  final AppLanguage language;
+}
+
 /// The emergency alerts as the phone keeps them, in the encrypted database
 /// (FR-27).
 abstract interface class LocalAlerts {
+  /// The user whose emergency [incidentId] is, or null when the incident or
+  /// their profile isn't on the phone.
+  Future<AlertSender?> senderOf(String incidentId);
+
   /// The contacts who get the alerts about [incidentId], in the order they
   /// were added. Empty when its user has selected none, or the incident isn't
   /// on the phone.
@@ -80,4 +94,21 @@ abstract interface class SmsAlertChannel {
   Future<bool> isAvailable();
 
   Future<SmsOutcome> send(Incident incident, AlertRecipient recipient);
+}
+
+/// The alert SMS, in the user's language (CI-5, CLAUDE.md §4.16).
+abstract interface class AlertTexts {
+  /// That [userName] needs help, with [location] as coordinates, its time and
+  /// a Google Maps link, or saying it isn't available when null.
+  String emergency({
+    required AppLanguage language,
+    required String userName,
+    required LocationFix? location,
+  });
+}
+
+/// Sends the SMS alerts' results to the backend, through the queue, so they
+/// reach it once the phone is online (FR-23, FR-27, API-19).
+abstract interface class AlertSync {
+  Future<void> smsAlertChanged(EmergencyAlert alert);
 }

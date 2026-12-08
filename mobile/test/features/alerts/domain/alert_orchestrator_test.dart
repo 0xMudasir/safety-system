@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/core/network/api_failure.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/core/platform/sms_sender.dart';
 import 'package:safetysystem/features/alerts/domain/alert_orchestrator.dart';
 import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
@@ -125,7 +126,9 @@ void main() {
 
       await orchestrator.emergencyStarted(incident);
 
-      expect(push.attempts, [(incident: incident, attemptId: 'alert-1')]);
+      expect(push.attempts, [
+        (incident: incident, attemptId: 'alert-1', location: null),
+      ]);
       expect(local.saved, [
         pushAlert(_ali),
         pushAlert(_hina),
@@ -214,6 +217,37 @@ void main() {
       expect(local.saved, [pushAlert(_ali)]);
       expect(sms.sentTo, isEmpty);
     });
+  });
+
+  group('The location in the push (FR-24)', () {
+    setUp(() => push.results = [pushedTo('contact-1')]);
+
+    test('FR-24 the push carries the latest location the phone has for the '
+        'emergency', () async {
+      final fix = LocationFix(
+        latitude: 33.6844,
+        longitude: 73.0479,
+        accuracyMeters: 12,
+        recordedAt: testTime,
+      );
+      local.location = fix;
+
+      await orchestrator.emergencyStarted(incident);
+
+      expect(push.attempts.single.location, fix);
+    });
+
+    test(
+      "BR-14 a location the phone can't read doesn't hold the push back",
+      () async {
+        local.failLocation = true;
+
+        await orchestrator.emergencyStarted(incident);
+
+        expect(push.attempts.single.location, isNull);
+        expect(logsAt(LogLevel.error), hasLength(1));
+      },
+    );
   });
 
   group('Without internet, by SMS (FR-23, BR-5)', () {

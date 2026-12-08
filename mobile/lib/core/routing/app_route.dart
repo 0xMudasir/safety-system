@@ -53,6 +53,10 @@ enum AppRoute {
   /// SCR-19 Invitations: accepting someone else's invite.
   invitations('/invitations', AppStage.ready),
 
+  /// SCR-20 Emergency alert received, for the incident named by
+  /// [incidentIdParameter]: on a trusted contact's phone.
+  emergencyAlert('/emergency-alert', AppStage.ready),
+
   /// SCR-27 Safety settings, opened from SCR-26 Settings.
   safetySettings('/settings/safety', AppStage.ready),
 
@@ -84,6 +88,15 @@ enum AppRoute {
   static String contactDetailsOf(String contactId) => Uri(
     path: contactDetails.path,
     queryParameters: {contactIdParameter: contactId},
+  ).toString();
+
+  /// The query parameter of [emergencyAlert]: the incident's ID.
+  static const incidentIdParameter = 'incident';
+
+  /// Where SCR-20 shows the emergency [incidentId].
+  static String emergencyAlertOf(String incidentId) => Uri(
+    path: emergencyAlert.path,
+    queryParameters: {incidentIdParameter: incidentId},
   ).toString();
 
   /// The route at [path], or null when there is none.

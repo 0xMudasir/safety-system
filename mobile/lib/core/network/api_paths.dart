@@ -27,4 +27,12 @@ abstract final class ApiPath {
   /// API-13 (PUT): one piece of evidence for an incident.
   static String incidentEvidence(String incidentId, String evidenceId) =>
       '${incident(incidentId)}/evidence/$evidenceId';
+
+  /// API-21 (GET): the emergencies going on now that the user was selected
+  /// for, as a trusted contact.
+  static const emergencies = '/emergencies';
+
+  /// API-18 (POST): push the alert to the contacts selected for SOS sharing.
+  static String incidentAlerts(String incidentId) =>
+      '${incident(incidentId)}/alerts';
 }

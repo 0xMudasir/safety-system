@@ -3,6 +3,7 @@ import 'package:safetysystem/core/ids/id_generator.dart';
 import 'package:safetysystem/core/logging/app_logger.dart';
 import 'package:safetysystem/core/logging/run_isolated.dart';
 import 'package:safetysystem/core/platform/connectivity_monitor.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/core/platform/sms_sender.dart';
 import 'package:safetysystem/core/time/clock.dart';
 import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
@@ -65,16 +66,20 @@ final class AlertOrchestrator implements EmergencyCommunicator {
     await _smsTo(incident, notReached);
   }
 
-  /// Pushes the alert to [recipients] and keeps each one's result. Returns
-  /// the recipients it didn't reach: all of them when the backend can't be
-  /// reached.
+  /// Pushes the alert to [recipients], with the latest location the phone
+  /// has, and keeps each one's result. Returns the recipients it didn't
+  /// reach: all of them when the backend can't be reached.
   Future<List<AlertRecipient>> _pushTo(
     Incident incident,
     List<AlertRecipient> recipients,
   ) async {
     final List<PushAlertResult> results;
     try {
-      results = await _push.send(incident, attemptId: _ids.newId());
+      results = await _push.send(
+        incident,
+        attemptId: _ids.newId(),
+        location: await _latestLocationOf(incident),
+      );
     } on Exception catch (error, stackTrace) {
       _logger.error(
         'The emergency alerts could not be pushed',
@@ -109,6 +114,20 @@ final class AlertOrchestrator implements EmergencyCommunicator {
       }
     }
     return notReached;
+  }
+
+  /// A location the phone can't read never holds the alert back (BR-14).
+  Future<LocationFix?> _latestLocationOf(Incident incident) async {
+    try {
+      return await _local.latestLocationOf(incident.id);
+    } on Exception catch (error, stackTrace) {
+      _logger.error(
+        'The location for the emergency alerts could not be read',
+        error,
+        stackTrace,
+      );
+      return null;
+    }
   }
 
   /// Sends the SMS one after another, as iOS can show only one message to

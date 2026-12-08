@@ -30,7 +30,7 @@ final class ReceivedPush {
   final String ownerName;
 
   /// Reads [data]; null when it is not a push this app knows, so it is
-  /// ignored. The location in an emergency alert is read on SCR-20 (C2).
+  /// ignored. SCR-20 reads the latest location from the backend (API-21).
   static ReceivedPush? of(PushData data) {
     if (data case {
       _Field.event: final String eventName,

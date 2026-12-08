@@ -13,6 +13,7 @@ import 'package:safetysystem/features/account/presentation/sign_in_screen.dart';
 import 'package:safetysystem/features/account/presentation/sign_up_screen.dart';
 import 'package:safetysystem/features/account/presentation/verify_email_screen.dart';
 import 'package:safetysystem/features/account/presentation/welcome_screen.dart';
+import 'package:safetysystem/features/alerts/presentation/emergency_alert_screen.dart';
 import 'package:safetysystem/features/contacts/presentation/add_contact_screen.dart';
 import 'package:safetysystem/features/contacts/presentation/contact_details_screen.dart';
 import 'package:safetysystem/features/contacts/presentation/invitations_screen.dart';
@@ -70,6 +71,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       _route(AppRoute.invitations, const InvitationsScreen()),
+      GoRoute(
+        path: AppRoute.emergencyAlert.path,
+        name: AppRoute.emergencyAlert.name,
+        builder: (context, state) => EmergencyAlertScreen(
+          incidentId:
+              state.uri.queryParameters[AppRoute.incidentIdParameter] ?? '',
+        ),
+      ),
       _route(AppRoute.safetySettings, const SafetySettingsScreen()),
       _route(AppRoute.safetyCheck, const SafetyCheckScreen()),
       _route(AppRoute.emergencyActive, const EmergencyActiveScreen()),

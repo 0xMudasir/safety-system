@@ -12,7 +12,8 @@ abstract interface class PushNoticeTexts {
 }
 
 /// Shows the notification for each push from the backend, whether the app is
-/// on screen, in the background or closed (FR-22, CI-4).
+/// on screen, in the background or closed (FR-22, CI-4). Tapping it opens
+/// SCR-20 for the incident, whose ID it carries.
 final class PushNotifier {
   const PushNotifier({
     required this._notifications,
@@ -38,6 +39,7 @@ final class PushNotifier {
         channelDescription: _texts.channelDescription,
         title: _texts.title(push),
         body: _texts.body(push),
+        payload: push.incidentId,
       ),
     );
   }

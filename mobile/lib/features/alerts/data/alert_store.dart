@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/database/sos_recipients.dart';
+import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
 import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
 
@@ -27,6 +29,38 @@ final class AlertStore implements LocalAlerts {
           phoneNumber: contact.phoneNumber,
         ),
     ];
+  }
+
+  /// Location evidence that was unavailable has no coordinates, so it is
+  /// passed over for the latest one that has them.
+  @override
+  Future<LocationFix?> latestLocationOf(String incidentId) async {
+    final row =
+        await (_database.select(_database.evidence)
+              ..where(
+                (evidence) =>
+                    evidence.incidentId.equals(incidentId) &
+                    evidence.type.equalsValue(EvidenceType.location) &
+                    evidence.latitude.isNotNull() &
+                    evidence.longitude.isNotNull() &
+                    evidence.accuracyMeters.isNotNull(),
+              )
+              ..orderBy([(evidence) => OrderingTerm.desc(evidence.recordedAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    if (row case EvidenceRow(
+      latitude: final double latitude,
+      longitude: final double longitude,
+      accuracyMeters: final double accuracy,
+    )) {
+      return LocationFix(
+        latitude: latitude,
+        longitude: longitude,
+        accuracyMeters: accuracy,
+        recordedAt: row.recordedAt.toUtc(),
+      );
+    }
+    return null;
   }
 
   /// One row per contact and incident: a new alert for the contact replaces

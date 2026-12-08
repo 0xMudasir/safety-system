@@ -10,23 +10,27 @@ import 'package:safetysystem/features/emergency/domain/incident.dart';
 import 'package:safetysystem/features/emergency/emergency_providers.dart';
 
 import '../../support/database_rows.dart';
+import '../../support/fake_backend.dart';
 import '../../support/fake_connectivity_monitor.dart';
 import '../../support/recording_logger.dart';
 
 void main() {
   late AppDatabase database;
   late FakeConnectivityMonitor connectivity;
+  late FakeBackend backend;
   late RecordingLogger logger;
   late ProviderContainer container;
 
   setUp(() async {
     database = AppDatabase(NativeDatabase.memory());
     connectivity = FakeConnectivityMonitor(connected: true);
+    backend = FakeBackend();
     logger = RecordingLogger();
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(database),
         connectivityMonitorProvider.overrideWithValue(connectivity),
+        apiClientProvider.overrideWithValue(backend),
         appLoggerProvider.overrideWithValue(logger),
       ],
     );
@@ -48,18 +52,42 @@ void main() {
     );
   });
 
-  test('BR-5 FR-25 until the push (C2) and the SMS (C3) are built, the alerts '
-      'wait as pending', () async {
-    await container
-        .read(emergencyCommunicatorProvider)
-        .emergencyStarted(
-          Incident(
-            id: 'incident-1',
-            trigger: IncidentTrigger.manual,
-            startedAt: testTime,
-          ),
-        );
+  Future<void> startEmergency() => container
+      .read(emergencyCommunicatorProvider)
+      .emergencyStarted(
+        Incident(
+          id: 'incident-1',
+          trigger: IncidentTrigger.manual,
+          startedAt: testTime,
+        ),
+      );
 
+  test('FR-22 API-18 with internet, the alerts are pushed through the '
+      'backend', () async {
+    backend.answers['/incidents/incident-1/alerts'] = [
+      {
+        'trustedContactId': 'contact-1',
+        'emergencyAlertId': 'server-1',
+        'status': 'successful',
+      },
+    ];
+
+    await startEmergency();
+
+    final alert =
+        (await database.select(database.emergencyAlerts).get()).single;
+    expect(alert.id, 'server-1');
+    expect(alert.channel, AlertChannel.push);
+    expect(alert.status, AlertStatus.successful);
+  });
+
+  test('BR-5 FR-25 without internet, until the SMS (C3) is built, the alerts '
+      'wait as pending', () async {
+    connectivity.disconnect();
+
+    await startEmergency();
+
+    expect(backend.received, isEmpty);
     expect(await database.select(database.emergencyAlerts).get(), isEmpty);
     expect(logger.entries, [
       (

@@ -1,7 +1,9 @@
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/features/alerts/data/alert_store.dart';
 import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
 import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
@@ -90,6 +92,124 @@ void main() {
       await addContact(aContact());
 
       expect(await store.recipientsOf('incident-9'), isEmpty);
+    });
+  });
+
+  group('AlertStore latest location (FR-24)', () {
+    Future<void> addLocation(
+      String id, {
+      required Duration after,
+      String incidentId = 'incident-1',
+      double? latitude = 33.6844,
+    }) => database
+        .into(database.evidence)
+        .insert(
+          EvidenceCompanion.insert(
+            id: id,
+            incidentId: incidentId,
+            type: EvidenceType.location,
+            latitude: Value(latitude),
+            longitude: Value(latitude == null ? null : 73.0479),
+            accuracyMeters: Value(latitude == null ? null : 12),
+            locationAvailable: Value(latitude != null),
+            recordedAt: testTime.add(after),
+          ),
+        );
+
+    test('FR-24 the newest location the phone took for the incident', () async {
+      await addLocation('location-1', after: Duration.zero);
+      await addLocation(
+        'location-2',
+        after: const Duration(minutes: 1),
+        latitude: 33.7,
+      );
+
+      expect(
+        await store.latestLocationOf('incident-1'),
+        LocationFix(
+          latitude: 33.7,
+          longitude: 73.0479,
+          accuracyMeters: 12,
+          recordedAt: testTime.add(const Duration(minutes: 1)),
+        ),
+      );
+    });
+
+    test('FR-24 a newer location that was unavailable is passed over for the '
+        'latest one the phone had', () async {
+      await addLocation('location-1', after: Duration.zero);
+      await addLocation(
+        'location-2',
+        after: const Duration(minutes: 1),
+        latitude: null,
+      );
+
+      expect(
+        (await store.latestLocationOf('incident-1'))?.recordedAt,
+        testTime,
+      );
+    });
+
+    test(
+      'FR-24 a typed detail is not a location, even with coordinates',
+      () async {
+        await addLocation('location-1', after: Duration.zero);
+        await database
+            .into(database.evidence)
+            .insert(
+              EvidenceCompanion.insert(
+                id: 'detail-1',
+                incidentId: 'incident-1',
+                type: EvidenceType.textDetail,
+                latitude: const Value(33.7),
+                longitude: const Value(73.1),
+                accuracyMeters: const Value(5),
+                detailText: const Value('Typed detail'),
+                recordedAt: testTime.add(const Duration(minutes: 1)),
+              ),
+            );
+
+        expect(
+          (await store.latestLocationOf('incident-1'))?.recordedAt,
+          testTime,
+        );
+      },
+    );
+
+    test('FR-24 a location saved in local time reads back in UTC', () async {
+      await database
+          .into(database.evidence)
+          .insert(
+            EvidenceCompanion.insert(
+              id: 'location-1',
+              incidentId: 'incident-1',
+              type: EvidenceType.location,
+              latitude: const Value(33.6844),
+              longitude: const Value(73.0479),
+              accuracyMeters: const Value(12),
+              locationAvailable: const Value(true),
+              recordedAt: testTime.toLocal(),
+            ),
+          );
+
+      final recordedAt = (await store.latestLocationOf('incident-1'))
+          ?.recordedAt;
+      expect(recordedAt?.isUtc, isTrue);
+      expect(recordedAt, testTime);
+    });
+
+    test('FR-24 none before the phone has a location, and none from another '
+        'incident', () async {
+      await database
+          .into(database.incidents)
+          .insert(anIncident(id: 'incident-2'));
+      await addLocation(
+        'location-1',
+        after: Duration.zero,
+        incidentId: 'incident-2',
+      );
+
+      expect(await store.latestLocationOf('incident-1'), isNull);
     });
   });
 

@@ -1,3 +1,4 @@
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
 import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
 
@@ -6,6 +7,12 @@ import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
 final class RecordingLocalAlerts implements LocalAlerts {
   /// The contacts selected for SOS sharing.
   List<AlertRecipient> recipients = const [];
+
+  /// The latest location the phone has for the incident.
+  LocationFix? location;
+
+  /// Reading the location throws, as when the database can't be read.
+  bool failLocation = false;
 
   /// Every alert saved, in order.
   final saved = <EmergencyAlert>[];
@@ -21,6 +28,14 @@ final class RecordingLocalAlerts implements LocalAlerts {
   @override
   Future<List<AlertRecipient>> recipientsOf(String incidentId) async =>
       recipients;
+
+  @override
+  Future<LocationFix?> latestLocationOf(String incidentId) async {
+    if (failLocation) {
+      throw Exception('Database locked.');
+    }
+    return location;
+  }
 
   @override
   Future<void> save(EmergencyAlert alert) async {

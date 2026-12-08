@@ -89,6 +89,14 @@ abstract final class AppTextStyles {
     color: AppColors.ink,
   );
 
+  /// The value a card is about, such as the coordinates on SCR-20.
+  static const cardValue = TextStyle(
+    fontSize: 17,
+    fontWeight: _medium,
+    height: 22.1 / 17,
+    color: AppColors.ink,
+  );
+
   /// The line under a row's title.
   static const rowSubtitle = TextStyle(
     fontSize: 13,

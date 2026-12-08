@@ -76,6 +76,17 @@ void main() {
       expect(other.id, isNot(alert.id));
     });
 
+    test('FR-22 FR-24 tapping either notification gives the app the '
+        'incident, to open SCR-20', () async {
+      await notifier.show(_alert);
+      await notifier.show(_safe);
+
+      expect(notifications.shown.map((shown) => shown.payload), [
+        'incident-1',
+        'incident-1',
+      ]);
+    });
+
     test('CI-4 a push the app does not understand shows nothing, and is '
         'logged', () async {
       await notifier.show({'event': 'journey_shared'});

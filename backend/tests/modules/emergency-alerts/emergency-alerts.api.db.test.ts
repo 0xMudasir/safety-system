@@ -317,6 +317,33 @@ describe('API-18 POST /incidents/{id}/alerts', () => {
     expect(alertOf(stored, noor)).toMatchObject({ status: 'failed', attemptCount: 2 });
   });
 
+  it('FR-25 does not push to a contact an SMS from the phone already reached, and answers with that SMS alert', async () => {
+    const smsId = randomUUID();
+    await putSmsAlert(smsId, {
+      ...smsAlertTo(sara),
+      status: 'successful',
+      failureReason: null,
+    });
+
+    const response = await postAlerts(newAlert());
+
+    expect(response.status).toBe(200);
+    expect(phonesAlerted()).toEqual([BILAL_PHONE]);
+    expect(statuses(response).find(({ trustedContactId }) => trustedContactId === sara.id)).toEqual(
+      { trustedContactId: sara.id, emergencyAlertId: smsId, status: 'successful' },
+    );
+    const toSara = (await storedAlerts()).filter((alert) => alert.trustedContactId === sara.id);
+    expect(toSara.map((alert) => alert.channel)).toEqual(['sms']);
+  });
+
+  it('FR-25 still pushes to a contact whose SMS from the phone failed', async () => {
+    await putSmsAlert(randomUUID(), smsAlertTo(sara));
+
+    await postAlerts(newAlert());
+
+    expect(phonesAlerted()).toEqual([BILAL_PHONE, SARA_PHONE]);
+  });
+
   it('FR-24 sends the alert without a location when the phone has none yet', async () => {
     const response = await postAlerts(newAlert(NO_LOCATION));
 

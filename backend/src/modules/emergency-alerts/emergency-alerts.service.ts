@@ -74,9 +74,11 @@ export class EmergencyAlertsService {
 
   /**
    * API-18: pushes the alert to every active contact selected for SOS sharing, and to no
-   * one else (FR-22, FR-26, BR-6). A contact who has already received it, or a resent
-   * request (same alertId), gets nothing more. A push that fails is stored as failed with
-   * its reason and does not stop the others (FR-26, FR-27, SED-12).
+   * one else (FR-22, FR-26, BR-6). A contact who has already received it, by push or by
+   * an SMS the phone sent and synced (API-19), or a resent request (same alertId), gets
+   * nothing more (FR-25); such a contact's entry is the alert that reached them. A push
+   * that fails is stored as failed with its reason and does not stop the others (FR-26,
+   * FR-27, SED-12).
    */
   async sendPushAlerts(
     userId: string,
@@ -217,13 +219,16 @@ export class EmergencyAlertsService {
     incidentId: string,
     recipients: readonly SosRecipient[],
   ): Promise<ContactAlertStatus[]> {
-    const alerts = await this.alerts.listPushAlerts(
+    const alerts = await this.alerts.listContactAlerts(
       incidentId,
       recipients.map((recipient) => recipient.contactId),
     );
     const alertsByContact = new Map(alerts.map((alert) => [alert.trustedContactId, alert]));
     return recipients.map((recipient) => {
-      const alert = requireRow(alertsByContact.get(recipient.contactId), 'Reading the push alert');
+      const alert = requireRow(
+        alertsByContact.get(recipient.contactId),
+        "Reading the contact's alert",
+      );
       return {
         trustedContactId: recipient.contactId,
         emergencyAlertId: alert.id,

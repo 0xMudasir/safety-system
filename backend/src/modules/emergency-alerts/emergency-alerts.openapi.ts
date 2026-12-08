@@ -36,7 +36,9 @@ export const emergencyAlertsOperations: readonly ApiOperation[] = [
     request: postPushAlertsRequest,
     success: {
       status: HttpStatus.OK,
-      description: 'Where the alert to each contact stands. 400 NO_SELECTED_CONTACTS: none.',
+      description:
+        'Where the alert to each contact stands: their push alert, or the synced SMS alert ' +
+        'that already reached them (no push then). 400 NO_SELECTED_CONTACTS: none.',
       body: z.array(
         z.strictObject({
           trustedContactId: z.uuid(),

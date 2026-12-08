@@ -10,4 +10,17 @@ void main() {
       expect(coordinatesOf(0, 0), '0.0000, 0.0000');
     });
   });
+
+  group('mapLinkOf (CI-5)', () {
+    test('CI-5 a location links to Google Maps as LAT%2CLNG', () {
+      expect(
+        mapLinkOf(33.684422, 73.047882),
+        'https://www.google.com/maps/search/?api=1&query=33.6844%2C73.0479',
+      );
+      expect(
+        mapLinkOf(-33.8688, -151.2093),
+        'https://www.google.com/maps/search/?api=1&query=-33.8688%2C-151.2093',
+      );
+    });
+  });
 }

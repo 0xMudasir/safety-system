@@ -1,10 +1,17 @@
+import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
 import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
 
-/// Stands in for the alerts kept on the phone: answers [recipients] and keeps
-/// every save in order.
+/// Stands in for the alerts kept on the phone: answers [recipients] and
+/// [sender], and keeps every save in order.
 final class RecordingLocalAlerts implements LocalAlerts {
+  /// The user whose emergency it is; null when their profile isn't kept.
+  AlertSender? sender = const AlertSender(
+    userName: 'Sara Owner',
+    language: AppLanguage.english,
+  );
+
   /// The contacts selected for SOS sharing.
   List<AlertRecipient> recipients = const [];
 
@@ -24,6 +31,9 @@ final class RecordingLocalAlerts implements LocalAlerts {
   Map<String, EmergencyAlert> get kept => {
     for (final alert in saved) alert.trustedContactId: alert,
   };
+
+  @override
+  Future<AlertSender?> senderOf(String incidentId) async => sender;
 
   @override
   Future<List<AlertRecipient>> recipientsOf(String incidentId) async =>

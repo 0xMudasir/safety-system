@@ -14,6 +14,21 @@ final class AlertStore implements LocalAlerts {
   final AppDatabase _database;
 
   @override
+  Future<AlertSender?> senderOf(String incidentId) async {
+    final row = await (_database.select(_database.incidents).join([
+      innerJoin(
+        _database.users,
+        _database.users.id.equalsExp(_database.incidents.userId),
+      ),
+    ])..where(_database.incidents.id.equals(incidentId))).getSingleOrNull();
+    if (row == null) {
+      return null;
+    }
+    final user = row.readTable(_database.users);
+    return AlertSender(userName: user.name, language: user.language);
+  }
+
+  @override
   Future<List<AlertRecipient>> recipientsOf(String incidentId) async {
     final incident = await (_database.select(
       _database.incidents,

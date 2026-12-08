@@ -16,11 +16,13 @@ void main() {
   late RecordingLogger logger;
   late GeolocatorLocationSource source;
 
-  void phoneAnswers(Future<Object?> Function() answer) =>
-      messenger.setMockMethodCallHandler(channel, (call) {
-        expect(call.method, 'getCurrentPosition');
-        return answer();
-      });
+  void phoneAnswers(
+    Future<Object?> Function() answer, {
+    String method = 'getCurrentPosition',
+  }) => messenger.setMockMethodCallHandler(channel, (call) {
+    expect(call.method, method);
+    return answer();
+  });
 
   setUp(() {
     logger = RecordingLogger();
@@ -51,6 +53,25 @@ void main() {
       );
     });
 
+    test('FR-36 a location the phone gives without a time is timed in UTC, '
+        'when it arrives', () async {
+      phoneAnswers(
+        () async => {
+          'latitude': 33.6844,
+          'longitude': 73.0479,
+          'accuracy': 12.5,
+        },
+      );
+      final before = DateTime.now();
+
+      final recordedAt = (await source.current(timeLimit: timeLimit))!
+          .recordedAt;
+
+      expect(recordedAt.isUtc, isTrue);
+      expect(recordedAt.isBefore(before), isFalse);
+      expect(recordedAt.isAfter(DateTime.now()), isFalse);
+    });
+
     test('FR-36 no location when location services are off, or the '
         'permission is missing; the kind of failure is logged', () async {
       for (final code in ['LOCATION_SERVICES_DISABLED', 'PERMISSION_DENIED']) {
@@ -78,5 +99,43 @@ void main() {
         expect(logger.entries.single.$2, contains('TimeoutException'));
       },
     );
+
+    test('FR-23 the last location the phone found, at once, timed in '
+        'UTC', () async {
+      final takenAt = DateTime.utc(2026, 12, 7, 21, 5);
+      phoneAnswers(
+        method: 'getLastKnownPosition',
+        () async => {
+          'latitude': 33.7,
+          'longitude': 73.1,
+          'accuracy': 30.0,
+          'timestamp': takenAt.millisecondsSinceEpoch,
+        },
+      );
+
+      expect(
+        await source.lastKnown(),
+        LocationFix(
+          latitude: 33.7,
+          longitude: 73.1,
+          accuracyMeters: 30,
+          recordedAt: takenAt,
+        ),
+      );
+    });
+
+    test('FR-23 no last location when the phone has none, or location is '
+        'not allowed; the kind of failure is logged', () async {
+      phoneAnswers(method: 'getLastKnownPosition', () async => null);
+      expect(await source.lastKnown(), isNull);
+      expect(logger.entries, isEmpty);
+
+      phoneAnswers(
+        method: 'getLastKnownPosition',
+        () async => throw PlatformException(code: 'PERMISSION_DENIED'),
+      );
+      expect(await source.lastKnown(), isNull);
+      expect(logger.entries.single.$2, contains('PermissionDeniedException'));
+    });
   });
 }

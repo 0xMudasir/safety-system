@@ -1,6 +1,6 @@
 package com.fyp.safetysystem
 
-import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -13,7 +13,7 @@ import io.flutter.plugin.common.MethodChannel
  * off (FR-50) and permission_handler doesn't cover (DECISIONS A3.7). The Dart
  * side is `PluginPhoneAccess`, through `lib/core/platform/`.
  */
-class UnusedAppSettingChannel(private val activity: Activity) :
+class UnusedAppSettingChannel(private val context: Context) :
     MethodChannel.MethodCallHandler {
 
     fun register(messenger: BinaryMessenger) {
@@ -34,19 +34,23 @@ class UnusedAppSettingChannel(private val activity: Activity) :
     /** Null before Android 11, which has no such setting. */
     private fun isOff(): Boolean? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            activity.packageManager.isAutoRevokeWhitelisted
+            context.packageManager.isAutoRevokeWhitelisted
         } else {
             null
         }
 
-    /** The app's page in the phone's settings, where the switch is. */
+    /**
+     * The app's page in the phone's settings, where the switch is. The
+     * channel lives as long as the app's engine, not its screen, so the page
+     * opens as a task of its own (D-037).
+     */
     private fun openSettings() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            activity.startActivity(
+            context.startActivity(
                 Intent(
                     Intent.ACTION_AUTO_REVOKE_PERMISSIONS,
-                    Uri.fromParts(PACKAGE_SCHEME, activity.packageName, null),
-                ),
+                    Uri.fromParts(PACKAGE_SCHEME, context.packageName, null),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
     }

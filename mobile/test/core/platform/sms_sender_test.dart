@@ -107,10 +107,8 @@ void main() {
 
     test('A3.16 Android registers SmsChannel on the same channel name', () {
       expect(
-        read(
-          'android/app/src/main/kotlin/com/fyp/safetysystem/MainActivity.kt',
-        ),
-        contains('SmsChannel(applicationContext).register(messenger)'),
+        read('android/app/src/main/kotlin/com/fyp/safetysystem/AppEngine.kt'),
+        contains('SmsChannel(context).register(messenger)'),
       );
       expect(
         read('android/app/src/main/kotlin/com/fyp/safetysystem/SmsChannel.kt'),

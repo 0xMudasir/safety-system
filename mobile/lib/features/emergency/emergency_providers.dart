@@ -10,6 +10,7 @@ import 'package:safetysystem/features/emergency/data/safety_check_store.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_service.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_sources.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
+import 'package:safetysystem/features/emergency/domain/power_button_sos_service.dart';
 import 'package:safetysystem/features/emergency/domain/safe_notice.dart';
 import 'package:safetysystem/features/emergency/domain/safety_check_service.dart';
 import 'package:safetysystem/features/emergency/presentation/localized_safe_texts.dart';
@@ -50,6 +51,14 @@ final safetyCheckServiceProvider = Provider<SafetyCheckService>(
     emergencies: ref.watch(emergencyServiceProvider),
     ids: ref.watch(idGeneratorProvider),
     clock: ref.watch(clockProvider),
+    logger: ref.watch(appLoggerProvider),
+  ),
+);
+
+/// Power-button SOS on this phone (FR-2, D-037).
+final powerButtonSosServiceProvider = Provider<PowerButtonSosService>(
+  (ref) => PowerButtonSosService(
+    button: ref.watch(powerButtonProvider),
     logger: ref.watch(appLoggerProvider),
   ),
 );

@@ -24,6 +24,8 @@ import 'package:safetysystem/features/home/presentation/home_screen.dart';
 import 'package:safetysystem/features/home/presentation/main_shell.dart';
 import 'package:safetysystem/features/onboarding/presentation/app_blocked_screen.dart';
 import 'package:safetysystem/features/onboarding/presentation/before_you_start_screen.dart';
+import 'package:safetysystem/features/settings/presentation/safety_settings_screen.dart';
+import 'package:safetysystem/features/settings/presentation/settings_screen.dart';
 
 /// The app's navigation (DECISIONS A3.2). Each screen belongs to a stage, and
 /// whenever the stage changes the user is moved to the screens of the new one
@@ -47,8 +49,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           _tab(AppRoute.trustedContacts, const TrustedContactsScreen()),
           // TODO(I1): SCR-22 Incidents.
           _tab(AppRoute.incidents, const EmptyTabScreen(tab: AppTab.incidents)),
-          // TODO(P2): SCR-26 Settings.
-          _tab(AppRoute.settings, const EmptyTabScreen(tab: AppTab.settings)),
+          _tab(AppRoute.settings, const SettingsScreen()),
         ],
       ),
       _route(AppRoute.welcome, const WelcomeScreen()),
@@ -69,6 +70,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       _route(AppRoute.invitations, const InvitationsScreen()),
+      _route(AppRoute.safetySettings, const SafetySettingsScreen()),
       _route(AppRoute.safetyCheck, const SafetyCheckScreen()),
       _route(AppRoute.emergencyActive, const EmergencyActiveScreen()),
       // Left out of release builds, so the debug screens are never shipped.

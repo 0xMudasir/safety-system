@@ -988,5 +988,55 @@
         "example": "You've left your planned route."
       }
     }
+  },
+  "settingsSafety": "Safety settings",
+  "@settingsSafety": {
+    "description": "SCR-26 row that opens SCR-27 Safety settings, and SCR-27's title."
+  },
+  "settingsSafetyDetail": "Safety check, journey, battery",
+  "@settingsSafetyDetail": {
+    "description": "SCR-26: what Safety settings holds, under its title."
+  },
+  "safetySettingsOther": "Other",
+  "@safetySettingsOther": {
+    "description": "SCR-27 section label above power-button SOS."
+  },
+  "powerButtonSos": "Power-button SOS",
+  "@powerButtonSos": {
+    "description": "SCR-27 switch that turns power-button SOS on or off (FR-2)."
+  },
+  "powerButtonSosDetail": "Start SOS with the power button",
+  "@powerButtonSosDetail": {
+    "description": "SCR-27: what power-button SOS does, under its title (FR-2)."
+  },
+  "powerButtonSosFailed": "Power-button SOS couldn't be changed. Try again.",
+  "@powerButtonSosFailed": {
+    "description": "SCR-27: the phone refused to turn power-button SOS on or off."
+  },
+  "powerButtonNoticeTitle": "Power-button SOS is on",
+  "@powerButtonNoticeTitle": {
+    "description": "Title of the ongoing notification Android shows while power-button SOS is on (FR-2)."
+  },
+  "powerButtonNoticeText": "Press the power button {presses} times within {seconds} seconds to start SOS.",
+  "@powerButtonNoticeText": {
+    "description": "Text of the power-button SOS notification: the pattern that starts SOS (FR-2, A5.9).",
+    "placeholders": {
+      "presses": {
+        "type": "int",
+        "example": "3"
+      },
+      "seconds": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "powerButtonChannelName": "Power-button SOS",
+  "@powerButtonChannelName": {
+    "description": "Name of the notification channel for power-button SOS, shown in the phone's settings."
+  },
+  "powerButtonChannelDescription": "Shows while PINGO listens for the power button.",
+  "@powerButtonChannelDescription": {
+    "description": "Description of the power-button SOS notification channel, shown in the phone's settings."
   }
 }

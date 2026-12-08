@@ -13,6 +13,7 @@ import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/core/platform/phone_access.dart';
 import 'package:safetysystem/core/platform/phone_contacts.dart';
 import 'package:safetysystem/core/platform/plugin_phone_access.dart';
+import 'package:safetysystem/core/platform/power_button.dart';
 import 'package:safetysystem/core/platform/push_messaging.dart';
 import 'package:safetysystem/core/platform/sms_sender.dart';
 import 'package:safetysystem/core/time/clock.dart';
@@ -90,4 +91,9 @@ final phoneContactsProvider = Provider<PhoneContacts>(
 
 final locationSourceProvider = Provider<LocationSource>(
   (ref) => GeolocatorLocationSource(logger: ref.watch(appLoggerProvider)),
+);
+
+/// The phone's power button, for power-button SOS (FR-2, DECISIONS A5.9).
+final powerButtonProvider = Provider<PowerButton>(
+  (ref) => const PlatformPowerButton(),
 );

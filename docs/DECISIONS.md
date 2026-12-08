@@ -55,7 +55,7 @@ Platform plugins are added to SRS 5.2 once confirmed (5.2 note: *"If the team pi
 | A3.10 | Local notifications | `flutter_local_notifications` | Showing pushes in the foreground; the safety check over the lock screen | Confirmed |
 | A3.11 | IDs | `uuid` | IDs generated on the phone for idempotent sync | Confirmed |
 | A3.12 | Localization | `flutter_localizations` + `intl` (ARB files) | English and Urdu, right-to-left (UI-6) | Confirmed |
-| A3.13 | Background journey service | Decided at **J3** after a short test of two options: `geolocator`'s Android foreground notification, or a small Kotlin foreground service | ADR-13 needs an ongoing notification while a journey runs | Open (J3) |
+| A3.13 | Background journey service | A small Kotlin foreground service that keeps the app's Dart code running (`PowerButtonService`, D-037); J3 keeps a journey running the same way, adding the `location` service type | ADR-13 needs an ongoing notification while a journey runs; the team chose the Kotlin service at E4 | Confirmed (E4, D-037) |
 | A3.14 | Tests and lint | `flutter_test`, `mocktail`, `integration_test`; `flutter_lints` plus stricter rules | Standard Flutter tooling | Confirmed |
 | A3.15 | Phone numbers in international form | `phone_numbers_parser` | Phone contacts are often saved without the country code (0301 2345678); it converts them with the country of the user's own number and rejects invalid numbers (FR-52, CLAUDE.md §4.13) | Confirmed (team, F9) |
 | A3.16 | Sending SMS on the phone | No plugin: Kotlin `SmsManager` on Android (sends and reports sent or failed); on iOS the system message composer, pre-filled for the user to send (CLAUDE.md §7). Both behind one interface in `lib/core/platform/` | FR-52 invites, later FR-23 fallback (C3); the plugins that send directly are thinly maintained and most don't report the result | Confirmed (team, F9) |
@@ -1238,6 +1238,45 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - SCR-12: its own screen over a dimmed background, not a dialog over the journey screen.
   - FR-5, FR-6: a pressed SOS while a check waits answers it with "I need help".
   - 5.1 Algorithms (D1): safety check and escalation, as described above.
+
+### D-037 · Hardware SOS on Android (step E4)
+- Date: 2026-12-08 · Step: E4 · Decided by: team (listener, where the switch is kept, its default) and developer (the rest)
+- Decision:
+  - **The pattern (A5.9, FR-2):** the power button pressed **3 times within 3 seconds** (`AppConstants.powerButtonSosPresses`, `powerButtonSosWindow`). Android tells apps about the power button only as the screen turning on or off, so each of those counts as a press, with the time since the phone started. `PowerButtonPattern` (Dart) matches it: the third press no more than 3 s after the first; after a match the count starts again. Any other sequence starts nothing (UC-03 E2).
+  - **Same workflow as E1:** a match calls `EmergencyController.activateHardwareSos()`, which is the SOS button's code with trigger `hardware`: one emergency at a time, and while a safety check waits it answers the check with "I need help" (D-036).
+  - **When it starts nothing (UC-03 preconditions):** before sign-in, and before onboarding is done on this phone (the pattern is logged as ignored, WARN). While SCR-08 blocks the app (FR-55) it **does** start the emergency: FR-55 lets an emergency go on with the functions that still work, and a person in danger can't fix a setting first.
+  - **Listening with the app closed and the phone locked (team: Kotlin service):** while the switch is on, a small Kotlin foreground service, `PowerButtonService`, keeps the app's process and Dart code running, with an ongoing low-importance notification "Power-button SOS is on: Press the power button 3 times within 3 seconds to start SOS." on its own "Power-button SOS" channel; tapping it opens the app. Its type is `specialUse` (no other Android type fits listening for a button), with the reason in the manifest. The app now has **one Flutter engine per process** (`AppEngine`): the service starts the Dart app without a screen when needed, and `MainActivity` shows the same engine instead of making its own, and leaves it running when it closes. The app's platform channels are registered once, on that engine; `UnusedAppSettingChannel` now opens the phone's settings from the app's context.
+  - **After a restart or an update:** `PowerButtonBootReceiver` starts the service again on `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED`, so it works before the app is opened. (Android sends `BOOT_COMPLETED` only after the phone is first unlocked.)
+  - **The switch (team: phone only, off by default):** "Power-button SOS" on SCR-27 Safety settings. Kotlin keeps it in the app's own preferences, with the notification texts, so the boot receiver can read both before Dart runs. It is not synced and not in the backend; it starts **off**. Signing out turns it off. A refused turn-on (Android can refuse to start the service) leaves it off with a message under the switch. At start-up the app reads it and, if on, sends the notification texts again in the current language; if the service is already running (it may have started the app), only its notification text changes, as Android can refuse a second start from the background.
+  - **iOS (CLAUDE.md §7):** the switch is hidden; `PowerButton.isAvailable` is false, and nothing is asked of the phone.
+  - **SCR-26 and SCR-27 (Figma), only what E4 needs:** the Settings tab now opens SCR-26 with its Safety settings row ("Safety check, journey, battery"); SCR-27 has the "Other" section with the power-button row and switch. The profile card, Privacy, Profile backup, Language, Sign out, and the response time, route deviation, delay and low-battery rows come with P2 (`TODO(P2)`).
+  - **Code:** Dart reaches the Kotlin code only through `PowerButton` in `lib/core/platform/` (method channel `com.fyp.safetysystem/power_button`, event channel `…/presses`); `PowerButtonSosService` (domain) holds the rules and the logs; `PowerButtonSosController` (`powerButtonSosProvider`) holds the switch for SCR-27 and is started in `bootstrap.dart`. No new dependency.
+  - **Texts:** 10 new messages in both ARB files. The Urdu wording is reviewed in P3.
+  - **A3.13 settled early:** the team chose the Kotlin foreground service, so J3 keeps a journey running the same way (adding the `location` service type) rather than through geolocator's notification.
+- Checked:
+  - Tests and analysis:
+    - 638 mobile tests pass (58 new); `flutter analyze` and `dart format` report nothing; the debug APK builds.
+    - The tests cover: the pattern's boundaries (exactly 3 s matches, 3.001 s doesn't, old presses drop out, the count starts again); the platform code's methods, arguments, press times and failures; the Kotlin, manifest and engine wiring; start-up off, on, unreadable and on a phone without it; turning on and off, a refusal, two changes at once; sign-out; a new language; the pattern starting a `hardware` emergency, two presses, a non-matching sequence, the switch off, a second pattern during the emergency, before onboarding, while blocked, and while a safety check waits; SCR-26 and SCR-27's rows, switch, refusal message and the hidden switch on iOS, screen-reader labels and contrast (UI-7), twice the text size on a small phone (UI-3) and Urdu right to left (UI-6).
+    - Mutations: 33 tried, all caught. They covered the pattern's window, count and restart; each guard and log of the service (phone without it, listening again, read failure, sign-out, the pattern, the stage check); the controller's language update, one change at a time, stopping the presses, unknown state, sign-out, blocked and onboarding stages and the hardware trigger; the notice texts and language; the screen's row tap, hidden switch and error message; and the platform code's availability, arguments, press times and failures.
+  - On the Android 16 emulator, with a test account (and a contact) made by a script:
+    - SCR-26 and SCR-27 matched the Figma. With the switch **off**, three presses (`input keyevent 26`) with the screen off started nothing.
+    - Turned **on**: `PowerButtonService` ran in the foreground with the `specialUse` type, and the notification showed in the shade (Android shows a service's notification after a few seconds).
+    - **App swiped away from recents, screen off, three presses:** the backend had an incident with trigger `hardware`; opening the app showed SCR-13 with the start time and location. "I'm safe" ended it (end time on the backend).
+    - **Two presses** started nothing.
+    - **Reboot, app not opened:** the boot receiver started the service in the foreground and the Dart app ran with no screen; three presses started a `hardware` emergency on the backend; opening the app showed SCR-13 on the same engine, and the switch on SCR-27 showed on.
+    - **The shared engine:** Back on Home closed the screen and reopening worked; the tabs worked; with "Pause app activity" turned on, SCR-08 blocked the app and "Open phone settings" opened PINGO's "Unused app settings" page; turning it back off unblocked the app.
+    - Turned **off**: the service and its notification were gone, and three presses started nothing.
+    - Both test accounts were deleted from Firebase and the database, and the app's data from the emulator.
+  - Still to do by the team: the "Done when" check on a **real Android phone with the screen locked** (a PIN or pattern set), including after a restart.
+- Reason:
+  - A foreground service is the only way Android lets an app hear the screen turn on and off with the app closed and stay unfrozen (Android 14+ freezes cached apps, D-036). Running the one engine in it means the emergency starts through exactly the same Dart code as the SOS button, so there is no second implementation to keep in step.
+  - Keeping the switch on the phone keeps the backend and the API unchanged, and lets the boot receiver read it without the network or Dart.
+  - Off by default and an always-visible notification mean the app never listens to the power button without the user knowing.
+- SRS impact:
+  - FR-2, UC-03, HI-2: the configured pattern is 3 presses within 3 s, seen as screen on/off events; while the app is blocked (FR-55) the pattern still starts the emergency.
+  - SCR-27: the power-button switch is a setting of this phone (not in the 4.4 data or API-03), off until the user turns it on; while it is on, Android shows an ongoing notification. Hidden on iOS (development note, CLAUDE.md §7).
+  - ADR-13 / A3.13: the background service is the app's own Kotlin foreground service, decided at E4.
+  - For D4 (release): Google Play asks for a declaration of the `specialUse` foreground service.
 
 ---
 

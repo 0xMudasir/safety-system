@@ -74,4 +74,10 @@ abstract final class AppConstants {
 
   /// SCR-12's countdown shows the time left to the second (FR-5).
   static const safetyCheckTick = Duration(seconds: 1);
+
+  /// Power-button SOS starts an emergency when the power button is pressed
+  /// this many times within this long (FR-2, DECISIONS A5.9). Android's own
+  /// emergency SOS needs 5 presses, so the two don't meet.
+  static const powerButtonSosPresses = 3;
+  static const powerButtonSosWindow = Duration(seconds: 3);
 }

@@ -53,6 +53,9 @@ enum AppRoute {
   /// SCR-19 Invitations: accepting someone else's invite.
   invitations('/invitations', AppStage.ready),
 
+  /// SCR-27 Safety settings, opened from SCR-26 Settings.
+  safetySettings('/settings/safety', AppStage.ready),
+
   /// SCR-12 Safety check (FR-5, FR-6).
   safetyCheck('/safety-check', AppStage.safetyCheck),
 

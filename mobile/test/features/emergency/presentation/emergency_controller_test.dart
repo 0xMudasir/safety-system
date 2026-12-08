@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/database/app_database.dart';
+import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/features/account/domain/account_stage.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
@@ -73,6 +74,44 @@ void main() {
         hasLength(1),
       );
     });
+
+    test('FR-1 the SOS button starts a manual emergency, and FR-2 the '
+        'power-button pattern a hardware one', () async {
+      final container = newContainer();
+      final controller = container.read(emergencyProvider.notifier);
+
+      await controller.activateSos();
+      await endEveryEmergency();
+      await controller.restore();
+      await controller.activateHardwareSos();
+
+      final incidents = await harness.database
+          .select(harness.database.incidents)
+          .get();
+      expect(incidents.map((incident) => incident.trigger), [
+        IncidentTrigger.manual,
+        IncidentTrigger.hardware,
+      ]);
+      expect(container.read(emergencyProvider), isA<EmergencyActive>());
+    });
+
+    test(
+      'FR-2 the SOS button and the pattern at once start one emergency',
+      () async {
+        final container = newContainer();
+        final controller = container.read(emergencyProvider.notifier);
+
+        await Future.wait([
+          controller.activateSos(),
+          controller.activateHardwareSos(),
+        ]);
+
+        expect(
+          await harness.database.select(harness.database.incidents).get(),
+          hasLength(1),
+        );
+      },
+    );
 
     test(
       'FR-22 FR-36 after the start, the alerts and the location follow',

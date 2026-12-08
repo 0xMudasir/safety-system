@@ -385,7 +385,7 @@ mobile/lib/
 
 ### J3 · Location tracking during a journey
 - **SRS:** FR-15, FR-20; PER-2 (≤ 30 s interval); ADR-13 (Android foreground service with an ongoing notification); UI-5.
-- **Build:** a foreground location service while a journey is active (approach decided here, DECISIONS A3.13), at the interval in DECISIONS A5.6; location points stored on the phone (never synced, journey sync is summary only); continues offline and across app restarts.
+- **Build:** a foreground location service while a journey is active (the app's own Kotlin foreground service from E4, with the `location` type added; DECISIONS A3.13, D-037), at the interval in DECISIONS A5.6; location points stored on the phone (never synced, journey sync is summary only); continues offline and across app restarts.
 - **Done when:** a 15-minute real or simulated journey stores points at ≤ 30 s intervals with the screen off, and a safety check started during the journey escalates on time while other apps are in front (D-036: without the service, Android freezes the app and its timer).
 
 ### J4 · Deviation, ETA and delay detection

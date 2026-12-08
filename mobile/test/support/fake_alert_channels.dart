@@ -4,6 +4,7 @@ import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/core/platform/sms_sender.dart';
 import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
+import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
 
 /// The backend's answer for one contact the push reached: its alert ID is
@@ -22,6 +23,7 @@ typedef PushAttempt = ({
   Incident incident,
   String attemptId,
   LocationFix? location,
+  List<EmergencyAlert> reachedBySms,
 });
 
 /// Stands in for the backend's push alerts (API-18): answers [results], or
@@ -41,11 +43,13 @@ final class FakePushAlertChannel implements PushAlertChannel {
     Incident incident, {
     required String attemptId,
     required LocationFix? location,
+    required List<EmergencyAlert> reachedBySms,
   }) async {
     attempts.add((
       incident: incident,
       attemptId: attemptId,
       location: location,
+      reachedBySms: reachedBySms,
     ));
     final failure = this.failure;
     if (failure != null) {

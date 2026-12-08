@@ -49,4 +49,14 @@ extension EmergencyConnection on ConnectivityMonitor {
       return false;
     }
   }
+
+  /// Each change of the connection. One the phone can't read is logged and
+  /// passed over, so the emergency follows the next.
+  Stream<bool> readableChanges(AppLogger logger) => changes.handleError(
+    (Object error, StackTrace stackTrace) => logger.error(
+      'The phone could not tell if its connection changed',
+      error,
+      stackTrace,
+    ),
+  );
 }

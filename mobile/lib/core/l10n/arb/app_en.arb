@@ -907,6 +907,10 @@
   "@emergencyNoContacts": {
     "description": "Note on SCR-13 when no active trusted contact is selected for SOS sharing: what is missing and how to fix it (FR-1, UC-02 E1)."
   },
+  "emergencyAlertsWaiting": "Some contacts haven't got your alert yet. PINGO keeps trying. If you can, call them or emergency services.",
+  "@emergencyAlertsWaiting": {
+    "description": "Note on SCR-13 above the alerts while a trusted contact's alert waits for a retry: the app keeps trying, and what the user can do meanwhile (FR-25, USE-6)."
+  },
   "imSafe": "I'm safe",
   "@imSafe": {
     "description": "Green button on SCR-13 that ends the emergency after a confirmation (FR-1)."

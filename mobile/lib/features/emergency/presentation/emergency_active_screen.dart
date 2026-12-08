@@ -14,14 +14,17 @@ import 'package:safetysystem/core/widgets/app_header.dart';
 import 'package:safetysystem/core/widgets/banners.dart';
 import 'package:safetysystem/core/widgets/connection_chip.dart';
 import 'package:safetysystem/core/widgets/screen_body.dart';
+import 'package:safetysystem/features/alerts/presentation/alert_retry_controller.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_cards.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
 import 'package:safetysystem/features/emergency/presentation/end_emergency_dialog.dart';
 
 /// SCR-13 Emergency active: shown while an emergency is going on, with no
-/// back arrow and no bottom navigation (UC-02, USE-2). "I'm safe" asks to
-/// confirm on SCR-15, then ends the emergency (FR-1).
+/// back arrow and no bottom navigation (UC-02, USE-2). Each contact's alert
+/// shows as it changes, with a note while one waits for a retry (FR-27,
+/// FR-25). "I'm safe" asks to confirm on SCR-15, then ends the emergency
+/// (FR-1).
 class EmergencyActiveScreen extends ConsumerWidget {
   const EmergencyActiveScreen({super.key});
 
@@ -91,6 +94,14 @@ class _ActiveEmergency extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           EmergencyLocationCard(overview: overview),
           if (overview.alerts.isNotEmpty) ...[
+            if (ref.watch(alertRetryProvider)) ...[
+              const SizedBox(height: AppSpacing.md),
+              NoteBanner(
+                icon: TablerIcons.phone_call,
+                message: l10n.emergencyAlertsWaiting,
+                announce: true,
+              ),
+            ],
             const SizedBox(height: AppSpacing.md),
             EmergencyAlertsCard(alerts: overview.alerts),
           ],

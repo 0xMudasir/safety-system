@@ -72,9 +72,10 @@ export class EmergencyAlertsRepository {
   /**
    * Starts a push attempt to one contact for this request (alertId) and returns the
    * alert's ID; undefined when no push may be sent, because the contact has already
-   * received it (FR-25) or this request has already tried (API-18). It is one statement,
-   * so a resent request, or two at the same time, never sends twice. The server makes
-   * the ID of a new push alert, since it creates the alert (DECISIONS D-017).
+   * received the alert, by push or by an SMS the phone sent (FR-25), or this request has
+   * already tried (API-18). It is one statement, so a resent request, or two at the same
+   * time, never sends twice. The server makes the ID of a new push alert, since it
+   * creates the alert (DECISIONS D-017).
    */
   async startPushAttempt(
     incidentId: string,
@@ -86,9 +87,16 @@ export class EmergencyAlertsRepository {
         INSERT INTO emergency_alerts (
           id, incident_id, trusted_contact_id, channel, status, attempt_count, last_attempt_at,
           alert_id
-        ) VALUES (
+        )
+        SELECT
           gen_random_uuid(), ${incidentId}, ${trustedContactId}, ${AlertChannel.PUSH},
           ${AlertStatus.PENDING}, 1, now(), ${alertId}
+        WHERE NOT EXISTS (
+          SELECT 1 FROM emergency_alerts AS sms
+          WHERE sms.incident_id = ${incidentId}
+            AND sms.trusted_contact_id = ${trustedContactId}
+            AND sms.channel = ${AlertChannel.SMS}
+            AND sms.status = ${AlertStatus.SUCCESSFUL}
         )
         ON CONFLICT (incident_id, trusted_contact_id) WHERE channel = ${AlertChannel.PUSH}
         DO UPDATE SET
@@ -119,17 +127,25 @@ export class EmergencyAlertsRepository {
     `);
   }
 
-  /** The push alerts of the incident to these contacts. */
-  async listPushAlerts(
+  /**
+   * Each contact's alert of the incident, at most one per contact: the one that reached
+   * them (a push before an SMS), or else their push alert. A contact an SMS reached has
+   * no push alert when no push was due (FR-25).
+   */
+  async listContactAlerts(
     incidentId: string,
     trustedContactIds: readonly string[],
   ): Promise<EmergencyAlert[]> {
     const rows = await this.database.many(
       sql`
-        SELECT * FROM emergency_alerts
+        SELECT DISTINCT ON (trusted_contact_id) * FROM emergency_alerts
         WHERE incident_id = ${incidentId}
-          AND channel = ${AlertChannel.PUSH}
           AND trusted_contact_id = ANY(${trustedContactIds}::uuid[])
+          AND (channel = ${AlertChannel.PUSH} OR status = ${AlertStatus.SUCCESSFUL})
+        ORDER BY trusted_contact_id,
+          status = ${AlertStatus.SUCCESSFUL} DESC,
+          channel = ${AlertChannel.PUSH} DESC,
+          created_at DESC
       `,
       alertRow,
     );

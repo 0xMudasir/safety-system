@@ -186,6 +186,19 @@ void main() {
       },
     );
 
+    test('FR-25 once it has ended, its alerts stop', () async {
+      final container = newContainer();
+      final controller = container.read(emergencyProvider.notifier);
+      await controller.activateSos();
+
+      await controller.endEmergency();
+      await pumpEventQueue();
+
+      final stopped = harness.communicator.ended.single;
+      expect(stopped.id, harness.communicator.started.single.id);
+      expect(stopped.endedAt, harness.clock.now());
+    });
+
     test('FR-1 with no emergency going on, nothing ends', () async {
       final container = newContainer();
 

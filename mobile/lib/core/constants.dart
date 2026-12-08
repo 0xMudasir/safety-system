@@ -85,4 +85,9 @@ abstract final class AppConstants {
   /// this many times within this long (FR-3, D-038): a quick triple tap.
   static const discreetSosTaps = 3;
   static const discreetSosWindow = Duration(milliseconds: 1500);
+
+  /// SCR-20 asks the backend for the latest location this often while it is
+  /// open: as often as the phone in the emergency shares it (FR-24, DECISIONS
+  /// A5.7).
+  static const receivedEmergencyRefresh = Duration(seconds: 15);
 }

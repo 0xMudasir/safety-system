@@ -11,6 +11,7 @@ import 'package:safetysystem/core/database/encrypted_database.dart';
 import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/di/sync_providers.dart';
 import 'package:safetysystem/features/account/presentation/account_controller.dart';
+import 'package:safetysystem/features/alerts/presentation/alert_opener.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
 import 'package:safetysystem/features/emergency/presentation/power_button_sos_controller.dart';
 import 'package:safetysystem/features/onboarding/presentation/access_controller.dart';
@@ -53,4 +54,5 @@ Future<void> bootstrap() async {
   runApp(
     UncontrolledProviderScope(container: container, child: const PingoApp()),
   );
+  unawaited(container.read(alertOpenerProvider.notifier).start());
 }

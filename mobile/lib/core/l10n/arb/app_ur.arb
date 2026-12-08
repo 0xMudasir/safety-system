@@ -217,5 +217,11 @@
   "powerButtonNoticeTitle": "پاور بٹن SOS آن ہے",
   "powerButtonNoticeText": "SOS شروع کرنے کے لیے پاور بٹن {seconds} سیکنڈ کے اندر {presses} بار دبائیں۔",
   "powerButtonChannelName": "پاور بٹن SOS",
-  "powerButtonChannelDescription": "جب PINGO پاور بٹن کو سن رہا ہو تو دکھائی دیتا ہے۔"
+  "powerButtonChannelDescription": "جب PINGO پاور بٹن کو سن رہا ہو تو دکھائی دیتا ہے۔",
+  "emergencyAlertTitle": "ایمرجنسی الرٹ",
+  "emergencyAlertLatestLocation": "تازہ ترین مقام",
+  "emergencyAlertRecordedAt": "{time} پر ریکارڈ ہوا",
+  "emergencyAlertNoLocation": "ابھی کوئی مقام شیئر نہیں ہوا",
+  "emergencyAlertOffline": "کنکشن نہیں ہے۔ آن لائن ہونے پر مقام اپ ڈیٹ ہو جائے گا۔",
+  "emergencyAlertOver": "یہ ایمرجنسی ختم ہو چکی ہے، یا اب آپ کے ساتھ شیئر نہیں ہو رہی۔"
 }

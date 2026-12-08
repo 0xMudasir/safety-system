@@ -3,20 +3,30 @@ import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/di/sync_providers.dart';
 import 'package:safetysystem/core/platform/sms_sender.dart';
 import 'package:safetysystem/features/alerts/data/alert_store.dart';
+import 'package:safetysystem/features/alerts/data/emergencies_api.dart';
+import 'package:safetysystem/features/alerts/data/push_alert_api.dart';
 import 'package:safetysystem/features/alerts/domain/alert_orchestrator.dart';
 import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
+import 'package:safetysystem/features/alerts/domain/received_emergency.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
 
-/// The push alerts through the backend (FR-22).
+/// The push alerts through the backend (FR-22, API-18).
 final pushAlertChannelProvider = Provider<PushAlertChannel>(
-  // TODO(C2): API-18 with the attempt ID and the latest location.
-  (ref) => const _NoPushAlertsYet(),
+  (ref) => PushAlertApi(ref.watch(apiClientProvider)),
 );
 
 /// The SMS alerts from the phone (FR-23).
 final smsAlertChannelProvider = Provider<SmsAlertChannel>(
   // TODO(C3): the SMS with the location and a Google Maps link (CI-5).
   (ref) => const _NoSmsAlertsYet(),
+);
+
+/// What SCR-20 shows of an emergency this user was alerted to (API-21).
+final receivedEmergencyReaderProvider = Provider<ReceivedEmergencyReader>(
+  (ref) => ReceivedEmergencyReader(
+    emergencies: EmergenciesApi(ref.watch(apiClientProvider)),
+    logger: ref.watch(appLoggerProvider),
+  ),
 );
 
 /// Alerts the contacts selected for SOS sharing when an emergency starts
@@ -32,17 +42,6 @@ final alertOrchestratorProvider = Provider<AlertOrchestrator>(
     logger: ref.watch(appLoggerProvider),
   ),
 );
-
-/// Until C2 calls API-18, a push reaches no one.
-final class _NoPushAlertsYet implements PushAlertChannel {
-  const _NoPushAlertsYet();
-
-  @override
-  Future<List<PushAlertResult>> send(
-    Incident incident, {
-    required String attemptId,
-  }) async => const [];
-}
 
 /// Until C3 writes the SMS, none can go, so the alerts wait as pending.
 final class _NoSmsAlertsYet implements SmsAlertChannel {

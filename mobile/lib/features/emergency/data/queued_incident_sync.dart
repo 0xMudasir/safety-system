@@ -19,11 +19,7 @@ final class QueuedIncidentSync implements IncidentSync {
     id: incidentOperationId(incident.id),
     type: OperationType.syncIncident,
     priority: OperationPriority.emergency,
-    request: ApiRequest.put(ApiPath.incident(incident.id), {
-      _Field.trigger: _wireNameOf(incident.trigger),
-      _Field.startedAt: _utc(incident.startedAt),
-      _Field.endedAt: incident.endedAt?.toUtc().toIso8601String(),
-    }),
+    request: incidentRequest(incident),
   );
 
   @override
@@ -47,6 +43,15 @@ final class QueuedIncidentSync implements IncidentSync {
     );
   }
 }
+
+/// API-12 `PUT /incidents/{id}`. The backend keeps an end time once it has
+/// one, so sending an earlier copy of the incident never clears it (D-016).
+ApiRequest incidentRequest(Incident incident) =>
+    ApiRequest.put(ApiPath.incident(incident.id), {
+      _Field.trigger: _wireNameOf(incident.trigger),
+      _Field.startedAt: _utc(incident.startedAt),
+      _Field.endedAt: incident.endedAt?.toUtc().toIso8601String(),
+    });
 
 /// The queue holds one operation per record (FR-44).
 String incidentOperationId(String incidentId) => 'incident:$incidentId';

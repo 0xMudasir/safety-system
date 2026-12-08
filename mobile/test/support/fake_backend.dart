@@ -15,6 +15,9 @@ final class FakeBackend implements ApiClient {
   /// While true, every request fails as if there were no connection.
   bool unreachable = false;
 
+  /// What the backend answers a GET or POST to each path; null for the others.
+  final answers = <String, Object?>{};
+
   /// The failure each path gets, every time it is sent.
   final failures = <String, ApiFailure>{};
 
@@ -40,7 +43,7 @@ final class FakeBackend implements ApiClient {
         records.remove(request.path);
         return null;
       case HttpMethod.get || HttpMethod.post:
-        return null;
+        return answers[request.path];
     }
   }
 

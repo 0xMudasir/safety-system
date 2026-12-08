@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// The kinds of notification the app shows. On Android each is a channel the
@@ -26,6 +28,7 @@ final class AppNotification {
     required this.channelDescription,
     required this.title,
     required this.body,
+    this.payload,
   });
 
   /// A later notification with the same ID replaces this one.
@@ -35,6 +38,10 @@ final class AppNotification {
   final String channelDescription;
   final String title;
   final String body;
+
+  /// What the app is given when the user taps the notification; null when a
+  /// tap only opens the app.
+  final String? payload;
 }
 
 /// Shows notifications on the phone (DECISIONS A3.10).
@@ -43,6 +50,13 @@ abstract interface class LocalNotifications {
 
   /// Takes away the notification [id], if it is still shown.
   Future<void> cancel(int id);
+
+  /// The payload of each notification the user taps while the app is
+  /// running.
+  Stream<String> get taps;
+
+  /// The payload of the notification whose tap started the app, if any.
+  Future<String?> launchTap();
 }
 
 /// One notification per record, such as an incident: a later notification
@@ -69,15 +83,17 @@ final class PluginLocalNotifications implements LocalNotifications {
   static const _androidIcon = 'ic_notification';
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final _taps = StreamController<String>.broadcast();
   Future<void>? _initialized;
 
   @override
   Future<void> show(AppNotification notification) async {
-    await (_initialized ??= _initialize());
+    await _ready();
     await _plugin.show(
       id: notification.id,
       title: notification.title,
       body: notification.body,
+      payload: notification.payload,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           notification.channel.id,
@@ -97,13 +113,39 @@ final class PluginLocalNotifications implements LocalNotifications {
 
   @override
   Future<void> cancel(int id) async {
-    await (_initialized ??= _initialize());
+    await _ready();
     await _plugin.cancel(id: id);
   }
 
+  /// Taps reach the app only once the plugin is set up, so asking for them
+  /// sets it up.
+  @override
+  Stream<String> get taps {
+    unawaited(_ready());
+    return _taps.stream;
+  }
+
+  @override
+  Future<String?> launchTap() async {
+    await _ready();
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    return (launch?.didNotificationLaunchApp ?? false)
+        ? launch?.notificationResponse?.payload
+        : null;
+  }
+
+  Future<void> _ready() => _initialized ??= _initialize();
+
+  void _tapped(NotificationResponse response) {
+    final payload = response.payload;
+    if (payload != null) {
+      _taps.add(payload);
+    }
+  }
+
   /// The permission is asked for during onboarding (FR-50), never here.
-  // TODO(C2): open SCR-20 when an emergency notification is tapped.
   Future<void> _initialize() => _plugin.initialize(
+    onDidReceiveNotificationResponse: _tapped,
     settings: const InitializationSettings(
       android: AndroidInitializationSettings(_androidIcon),
       iOS: DarwinInitializationSettings(

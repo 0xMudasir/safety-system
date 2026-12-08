@@ -1,4 +1,5 @@
 import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/core/platform/sms_sender.dart';
 import 'package:safetysystem/features/alerts/domain/emergency_alert.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
@@ -34,6 +35,10 @@ abstract interface class LocalAlerts {
   /// on the phone.
   Future<List<AlertRecipient>> recipientsOf(String incidentId);
 
+  /// The latest location the phone took for [incidentId], or null before it
+  /// has one (FR-24).
+  Future<LocationFix?> latestLocationOf(String incidentId);
+
   /// Keeps [alert] as its contact's alert for its incident, in place of any
   /// earlier one. Throws when the phone can't save it.
   Future<void> save(EmergencyAlert alert);
@@ -57,12 +62,14 @@ final class PushAlertResult {
 /// Alerts the contacts over the internet: the backend pushes the alert to
 /// each contact the user selected for SOS sharing (FR-22, API-18).
 abstract interface class PushAlertChannel {
-  /// One request for all the contacts, with one result each. [attemptId]
-  /// names this attempt, so the backend never sends it twice (BR-13). Throws
-  /// when the backend can't be reached or refuses the request.
+  /// One request for all the contacts, with one result each, carrying
+  /// [location] when the phone has one. [attemptId] names this attempt, so
+  /// the backend never sends it twice (BR-13). Throws when the backend can't
+  /// be reached or refuses the request.
   Future<List<PushAlertResult>> send(
     Incident incident, {
     required String attemptId,
+    required LocationFix? location,
   });
 }
 

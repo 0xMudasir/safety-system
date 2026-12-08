@@ -1038,5 +1038,35 @@
   "powerButtonChannelDescription": "Shows while PINGO listens for the power button.",
   "@powerButtonChannelDescription": {
     "description": "Description of the power-button SOS notification channel, shown in the phone's settings."
+  },
+  "emergencyAlertTitle": "Emergency alert",
+  "@emergencyAlertTitle": {
+    "description": "SCR-20 header before the backend has answered, and once the emergency is no longer shown (FR-22)."
+  },
+  "emergencyAlertLatestLocation": "Latest location",
+  "@emergencyAlertLatestLocation": {
+    "description": "SCR-20 location card: the label above the latest location of the person in the emergency (FR-24)."
+  },
+  "emergencyAlertRecordedAt": "Recorded {time}",
+  "@emergencyAlertRecordedAt": {
+    "description": "SCR-20 location card: when the latest location was taken, in the phone's time format (FR-24).",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "10:32 PM"
+      }
+    }
+  },
+  "emergencyAlertNoLocation": "No location shared yet",
+  "@emergencyAlertNoLocation": {
+    "description": "SCR-20 location card: the person's phone hasn't shared a location yet (FR-24)."
+  },
+  "emergencyAlertOffline": "No connection. The location updates when you're back online.",
+  "@emergencyAlertOffline": {
+    "description": "SCR-20: the strip shown when the latest location can't be asked for (FR-42)."
+  },
+  "emergencyAlertOver": "This emergency has ended, or is no longer shared with you.",
+  "@emergencyAlertOver": {
+    "description": "SCR-20: the backend no longer shows the emergency to this contact (FR-1, BR-7)."
   }
 }

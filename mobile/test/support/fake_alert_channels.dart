@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/core/platform/sms_sender.dart';
 import 'package:safetysystem/features/alerts/domain/alert_sources.dart';
 import 'package:safetysystem/features/emergency/domain/incident.dart';
@@ -17,7 +18,11 @@ PushAlertResult pushedTo(
 );
 
 /// One push request the app made.
-typedef PushAttempt = ({Incident incident, String attemptId});
+typedef PushAttempt = ({
+  Incident incident,
+  String attemptId,
+  LocationFix? location,
+});
 
 /// Stands in for the backend's push alerts (API-18): answers [results], or
 /// throws [failure].
@@ -35,8 +40,13 @@ final class FakePushAlertChannel implements PushAlertChannel {
   Future<List<PushAlertResult>> send(
     Incident incident, {
     required String attemptId,
+    required LocationFix? location,
   }) async {
-    attempts.add((incident: incident, attemptId: attemptId));
+    attempts.add((
+      incident: incident,
+      attemptId: attemptId,
+      location: location,
+    ));
     final failure = this.failure;
     if (failure != null) {
       throw failure;

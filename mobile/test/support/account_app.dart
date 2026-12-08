@@ -13,6 +13,7 @@ import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
 import 'package:safetysystem/core/widgets/app_text_field.dart';
 import 'package:safetysystem/core/widgets/prompt_link.dart';
 import 'package:safetysystem/features/account/presentation/account_controller.dart';
+import 'package:safetysystem/features/alerts/presentation/alert_opener.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
 import 'package:safetysystem/features/emergency/presentation/power_button_sos_controller.dart';
 import 'package:safetysystem/features/onboarding/presentation/access_controller.dart';
@@ -64,6 +65,16 @@ final class AccountApp {
     await _container.read(emergencyProvider.notifier).restore();
     await _container.read(accessProvider.notifier).refresh();
     await _container.read(powerButtonSosProvider.notifier).start();
+    await tester.pumpAndSettle();
+  }
+
+  /// What `bootstrap.dart` does once the app is drawn: SCR-20 opens from a
+  /// notification tap, the tap that started the app included, and from an
+  /// emergency alert push. Needs the `ReceivedAlerts` overrides.
+  Future<void> startAlertOpener() async {
+    final starting = _container.read(alertOpenerProvider.notifier).start();
+    await tester.pumpAndSettle();
+    await starting;
     await tester.pumpAndSettle();
   }
 

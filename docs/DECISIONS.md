@@ -1590,6 +1590,43 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - FR-13: the destination is found by name or address; when none is found, the user is told to check the name or try a nearby place.
   - SCR-13: the location card also shows the shared location on a small map.
 
+### D-045 · Route at journey start (step J2)
+- Date: 2026-12-09 · Step: J2 · Decided by: developer (within FR-13, FR-17, ADR-9 and the Figma frame "10. Start journey")
+- Decision:
+  - **The route (FR-13, ADR-9, SRS 5.2):** Mapbox's Directions API, driving profile only, with the app's public token and the place search's own HTTP client (`createMapboxDio`), so the user's ID token never goes to Mapbox. It asks for the full path (`overview=full`) in `polyline6`.
+  - **When it is asked for:** once a destination is chosen, so SCR-10 can show the route, its distance and travel time, as in the Figma. **Start monitoring asks again** and starts the journey with that answer: FR-13 says the route is obtained when the user starts monitoring, so going offline after choosing still stops the start, and the journey keeps the route as it is at its start. This costs one more Directions request per journey.
+  - **Kept on the phone (SRS 4.4 Journey):** `plannedRoute` holds the route exactly as Mapbox sent it (`polyline6` text, 6 decimal places), decoded on the phone by `decodePolyline6` (`lib/core/geo/`), with no new dependency. `expectedArrivalAt` is the start plus Mapbox's travel time (FR-17), both in UTC. The route's distance and travel time aren't columns of 4.4 Journey; J4 works them out again from the route. Nothing is synced yet (J5 syncs the summary only, never the route).
+  - **From where:** the user's location shown on the map, or found now (10 s, `mapLocationTimeLimit`) when none is known yet.
+  - **When there is no route (FR-13, USE-6), the journey doesn't start and SCR-10 says what to do;** Start monitoring stays available and tries again:
+    - no connection: "You're offline. Connect to the internet to get the route, then try again.";
+    - no location: "Your location isn't known yet. Turn on location, then try again.";
+    - no road to the place, or too far to drive (Mapbox answers 422 "InvalidInput", or no routes): "There's no driving route to this place. Choose another destination.";
+    - any other error answer, or an answer the app can't read (also a broken path): "The route service isn't working right now. Try again in a few minutes.", logged at ERROR, as it means the app is set up wrongly.
+  - **One journey at a time:** while one is active, no other starts (the service checks the phone's database), and Start monitoring can't be pressed again while a journey starts. With a journey already active, Start monitoring starts nothing and goes to it. Typing again, clearing the field or leaving the screen while it starts starts nothing.
+  - **After the start:** the app goes to Home for now; J5 opens SCR-11 Active journey instead (`TODO(J5)`) and fills Home's journey card.
+  - **SCR-10 (Figma frame 10):** the route as a black line (4 points wide, round joins) under the markers, framed with them; a card with "Driving route" and the distance (whole metres under 1 km, else km to one decimal place) and, at its end, "Arrival" and the drive's time (minutes rounded up; hours and minutes from an hour), as the Figma shows ("25 min"; the arrival clock time comes on SCR-11); the grey note that the route is kept on the phone; and the black Start monitoring button with a play icon, grey until a destination is chosen and while the route is found or the journey starts. Screen readers read the card as one item and each status note when it appears.
+  - **Texts:** 14 new messages in both ARB files (the card's labels, the note, the button, the five route notes, and the distance and travel-time formats); the map's label now mentions the route. The Urdu wording is reviewed in P3.
+- Checked:
+  - Mobile: 986 tests pass (79 new); `flutter analyze` and `dart format` report nothing; the debug APK builds. The tests cover:
+    - **`polyline6`:** Google's example path at 6 decimal places, an empty path, a path cut short, a point without its longitude (also a lone last value), characters just outside the format, the lowest and highest characters; places and routes equal only with the same values.
+    - **The Directions request:** the path (driving, longitude before latitude, from then to), `polyline6`, the full path, the public token and no ID token; the first route read (path, metres, seconds, whole numbers too); no routes and 422 as no route; 401, 403, 429 and 500 as unavailable; answers missing the path, distance or time, a broken path or a path of the wrong kind; no connection.
+    - **The service and the store:** the route asked for from the user to the destination; a refused route logged, the user's own failures not; the journey kept active with its route and arrival time, in UTC; no second journey, another user's journey not counted, an ended one not counted; nothing while signed out.
+    - **SCR-10:** the route shown when a destination is chosen; each failure note; the location found now when none was known, and a location arriving later keeping the route and the start under way; the route dropped on typing again, clearing, or choosing another place, and after the screen closed, and none asked for once it closed; Start monitoring taking the route again and starting the journey; offline at the start; trying again after a failure; no start without a destination or while the route is found; a second press while starting; typing again or leaving while starting; a journey already active; the card's texts, its reading as one item, and its end alignment, also for a wrapped line; the same map kept when the route comes; a small phone at twice the text size; Urdu. In the whole app, Start monitoring keeps the journey and opens Home.
+  - Mutations: 75 tried; 64 caught at once, 8 more after new or stronger tests (a lone last value and a character just above the format in a path; places and routes differing in one value; a location arriving after the route was found or once the screen closed; the card's text alignment), 1 settled by simpler code (Start monitoring no longer takes a new request number, as anything that changes the destination already takes one), and 2 written wrongly and caught once fixed.
+  - On an Android 16 emulator (a test account near G-9/4, Islamabad), with the backend running:
+    - "Air University" showed the route along 9th Avenue (4.6 km, 10 min; Mapbox's path of 99 points never strays more than 164 m from the straight line, so it looks straight), and "Faisal Mosque" a route with its turns (7.4 km, 17 min), framed with both markers, with the card and the note as in the Figma.
+    - In airplane mode, Start monitoring showed "You're offline. Connect to the internet to get the route, then try again.", dropped the route and stayed on SCR-10.
+    - Back online, Start monitoring opened Home. Turning off the contacts permission then didn't block the app, which happens only while a journey or an emergency is active (FR-50): the journey was kept in the encrypted database.
+    - The test account and its rows, and the phone's app data, were deleted afterwards.
+- Reason:
+  - FR-13 asks for the route at the moment monitoring starts, and the Figma shows the route before it starts; asking twice gives both, and an offline start never begins a journey with a route the user didn't get at its start.
+  - Keeping Mapbox's own `polyline6` text keeps every point Mapbox sent, takes little space, and needs no new package to read.
+- SRS impact:
+  - FR-13: the route is shown once the destination is chosen, and obtained again when the user starts monitoring; list the messages when there is no route (offline, no location, no road, service failing).
+  - 4.4 Journey: `plannedRoute` is the route in Mapbox's `polyline6` format; `expectedArrivalAt` is the start time plus the route's travel time.
+  - 5.1 Algorithms: decoding the stored route (`polyline6`), for J4's deviation and ETA.
+  - SCR-10: the route card shows the distance and the drive's time.
+
 ---
 
 ## D. SRS sections to complete or correct after development

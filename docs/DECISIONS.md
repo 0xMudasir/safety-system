@@ -1550,6 +1550,46 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - SEC-6, PRV-3: no reading is recorded or kept after the emergency ends, including one under way.
   - For D4 (release): Google Play asks for a declaration of the `location` foreground service.
 
+### D-044 · Map and destination (step J1)
+- Date: 2026-12-09 · Step: J1 · Decided by: team (mapbox_maps_flutter 3.36.1, B-3 = (a), the public token only) and developer (the rest)
+- Decision:
+  - **Mapbox version (team, A1.1):** mapbox_maps_flutter **3.36.1**, with its three parts (`_mobile`, `_platform_interface`, `_web`) pinned to the same release. 3.33.x to 3.35.x load Kotlin's Gradle plugin 1.8.22, which doesn't build with Flutter 3.50.2's built-in Kotlin; 3.33.0 also accepts newer parts, which don't compile with it. `turf` comes with the plugin, so nothing new is added.
+  - **Public token only (team):** the Android build needs no secret token and no Maven credentials: Mapbox's releases Maven repository downloads without them (checked: the Maps SDK 11.36.1 downloaded, no 401 or 403). The app has only the public token (`pk.`), from `MAPBOX_ACCESS_TOKEN` in the git-ignored `env/dev.json`; `AppConfig` refuses any other token, so a secret one can't end up in the app. `bootstrap.dart` gives it to Mapbox at start-up.
+  - **Destination search (B-3 = (a), FR-13, UC-05):** Mapbox's Search Box API (forward search), which finds named places as well as addresses, with their coordinates, in one request.
+    - It searches once the user stops typing for 400 ms (`destinationSearchPause`), or at once on the keyboard's search key; text shorter than 3 letters (`destinationSearchMinLength`) isn't searched, and an answer to an older search is dropped.
+    - Up to 5 places (`destinationSearchResults`), in the app's language, near the phone's last known location (never waiting for a new one).
+    - It has its own HTTP client, so the user's ID token never goes to Mapbox.
+    - The user is told what to do: no place found ("Check the name, or try a nearby place", FR-13), offline ("Connect to the internet", USE-6), or the service answering with an error ("Try again in a few minutes"; logged at ERROR, as it means the app is set up wrongly).
+  - **SCR-10 Start journey (FR-13), from the Figma frame "10. Start journey"** (read from the team's screenshots, as the Figma connection had reached its plan's limit): the search field with a clear button (`AppTextField.onClear`, shared), the places found as a list, and the map below. Choosing a place puts its name in the field and the destination on the map; typing again drops it. The route on the map, its distance and arrival time, the note that it is kept on the phone, and Start monitoring come with J2's Directions call (`TODO(J2)`).
+  - **The map (SI-3):** Mapbox's light style, close to the Figma's grey map, with rounded corners. It can't be moved by hand (the screen scrolls instead), and has no scale bar or compass; Mapbox's logo and attribution stay, as its terms require.
+    - Markers as in the Figma: the user, a black dot with a white ring and a grey halo; the destination, a hollow black ring; a shared location, a black pin with a grey halo.
+    - SCR-10 shows the phone's last known location at once, then its location now (10 s, `mapLocationTimeLimit`).
+    - The app frames the markers itself (`MapCamera.framing`, Web Mercator): one marker close up (zoom 15, `mapZoom`), several together 40 points inside the edges and never closer than one alone. On the emulator, Mapbox's own `viewport` sometimes missed a map's first camera (the map showed New York); setting the camera once the map exists fixed it.
+    - The map is reached only through `mapViewProvider` in `lib/core/platform/`: Mapbox in the app, a fake in widget tests, which can't show a native map. Screen readers read a label for it.
+  - **SCR-13 and SCR-20 (FR-24):** the owner's location card on SCR-13 shows a small map (108 points high) with the location shared, once one is known. The contact's SCR-20 shows the map (248 points) above the latest location, and it follows each new location.
+  - **Texts:** 8 new messages in both ARB files (the search field, its clear button, the three search notes, "Searching…", and the two map labels). The Urdu wording is reviewed in P3.
+- Checked:
+  - Mobile: 907 tests pass (66 new); `flutter analyze` and `dart format` report nothing; the debug APK builds. The tests cover:
+    - **The token:** read from the config; anything but a public token refused (empty, `pk.` alone, a secret `sk.` token, any other text).
+    - **The search:** the request (path, text, limit, language, proximity as longitude then latitude, the public token, no ID token); the places read from the answer, without the address when there is none, a place without a name or coordinates left out; an unexpected answer, an error answer and no connection; short text not searched, the text trimmed, the last known location used, a refusal logged.
+    - **SCR-10:** the user's location at once and then now, also after a search or a choice, and none after the screen closed; the pause (cancelled when the screen closes), the search key, short and 3-letter text, an older answer dropped, choosing and clearing, typing again; the notes, without an empty list; a place without an address; the field filled and the keyboard closed on choosing; the map's scene and its size; the same map kept while places and notes come and go; a small phone at twice the text size; Urdu, right to left.
+    - **The framing:** none, one and several markers, Web Mercator, the narrower fit, the zoom limit, a side shorter than the padding, never below zoom 0.
+    - **SCR-13 and SCR-20:** the map with the shared location, and none without one; the clear button's size and Urdu tooltip; the map's label and size.
+  - Mutations: 60 tried; 45 caught at once, 14 more after new or stronger tests (the framing at exactly twice the padding; trimmed and 3-letter text; the pause cancelled when the screen closes; a location arriving after a search, a choice or the screen closing; the search key; the field filled and the keyboard closed on choosing; no empty list; a place without an address; the map sizes), and 1 settled by simplifying the code: the search reports "unavailable" whenever Mapbox answered, as Dio attaches an answer only then.
+  - On two Android 16 emulators (owner on A near Air University, the contact B), with the backend running:
+    - **SCR-10:** the map loaded with the public token and showed A's location. "Air University" found "Air University, Islamabad Capital Territory, Pakistan"; choosing it showed both markers framed together. The clear button emptied the field and showed A alone again. A made-up name showed "No places found…"; with Wi-Fi and mobile data off, "You're offline…".
+    - **SCR-13:** holding SOS showed the location card with the map and the pin (108 points high).
+    - **SCR-20:** with B's app open, the alert opened "Sara Owner needs help" with the map and the latest location; after A moved, the map and the coordinates followed within 30 s; "I'm safe" showed the emergency ended.
+    - Only one native map was made for SCR-10 while searching and choosing. Neither phone logged a map or search error, and the backend logged no warnings or errors. The test accounts and their rows, and both phones' app data, were deleted afterwards.
+- Reason:
+  - Mapbox stays the only map provider (ADR-9), and the Search Box API finds the named places people travel to (a university, a market) with their coordinates, which a plain address search can miss.
+  - A public token is safe in an app by design; keeping secret tokens out of the app and the build removes a key that could leak.
+  - Framing the camera in the app gives the same view every time, whatever the order in which Mapbox reports the map ready, and can be tested.
+- SRS impact:
+  - SI-3, 5.2 and the external interfaces table: add Mapbox's Search Box API (forward search) for the destination search (B-3 = (a)), and pin mapbox_maps_flutter 3.36.1 (A1.1).
+  - FR-13: the destination is found by name or address; when none is found, the user is told to check the name or try a nearby place.
+  - SCR-13: the location card also shows the shared location on a small map.
+
 ---
 
 ## D. SRS sections to complete or correct after development

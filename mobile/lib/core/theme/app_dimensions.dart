@@ -136,6 +136,9 @@ abstract final class AppSizes {
   static const mapYouHalo = 16.0;
   static const mapPin = 32.0;
   static const mapPinHalo = 32.0;
+
+  /// The width of a route's line on a map.
+  static const mapRouteWidth = 4.0;
   static const navigationIcon = 22.0;
   static const tileIcon = 22.0;
   static const dialogIcon = 40.0;

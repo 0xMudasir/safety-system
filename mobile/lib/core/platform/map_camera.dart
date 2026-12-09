@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:safetysystem/core/constants.dart';
-import 'package:safetysystem/core/platform/map_view.dart';
+import 'package:safetysystem/core/geo/geo_point.dart';
 
 /// Where a map looks and how close: the place at its centre, in degrees, and
 /// the zoom level.
@@ -13,24 +13,24 @@ final class MapCamera {
     required this.zoom,
   });
 
-  /// The camera that shows every one of [markers] on a map of [size], at
+  /// The camera that shows every one of [points] on a map of [size], at
   /// least [padding] inside its edges, and never closer than [maxZoom], so
-  /// one marker alone is shown at [maxZoom]. A side too short for the padding
-  /// is framed without it. Null without markers.
+  /// one point alone is shown at [maxZoom]. A side too short for the padding
+  /// is framed without it. Null without points.
   ///
   /// The map is Web Mercator, as Mapbox's (SRS 5.2), with a world
   /// [AppConstants.mapTileSize] logical pixels wide at zoom 0.
   static MapCamera? framing(
-    List<MapMarker> markers, {
+    List<GeoPoint> points, {
     required Size size,
     required double padding,
     required double maxZoom,
   }) {
-    if (markers.isEmpty) {
+    if (points.isEmpty) {
       return null;
     }
-    final xs = [for (final marker in markers) _xOf(marker.longitude)];
-    final ys = [for (final marker in markers) _yOf(marker.latitude)];
+    final xs = [for (final point in points) _xOf(point.longitude)];
+    final ys = [for (final point in points) _yOf(point.latitude)];
     final left = xs.reduce(math.min);
     final right = xs.reduce(math.max);
     final top = ys.reduce(math.min);

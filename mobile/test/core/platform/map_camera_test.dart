@@ -2,33 +2,28 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safetysystem/core/geo/geo_point.dart';
 import 'package:safetysystem/core/platform/map_camera.dart';
-import 'package:safetysystem/core/platform/map_view.dart';
 
 const _size = Size(400, 400);
 const _padding = 40.0;
 const _maxZoom = 15.0;
 
-MapMarker _at(double latitude, double longitude) =>
-    MapMarker(MapMarkerKind.you, latitude: latitude, longitude: longitude);
+GeoPoint _at(double latitude, double longitude) =>
+    GeoPoint(latitude, longitude);
 
-MapCamera? _framing(List<MapMarker> markers, {Size size = _size}) =>
-    MapCamera.framing(
-      markers,
-      size: size,
-      padding: _padding,
-      maxZoom: _maxZoom,
-    );
+MapCamera? _framing(List<GeoPoint> points, {Size size = _size}) =>
+    MapCamera.framing(points, size: size, padding: _padding, maxZoom: _maxZoom);
 
 double _log2(double value) => math.log(value) / math.ln2;
 
 void main() {
   group('MapCamera.framing (FR-13, FR-24)', () {
-    test('FR-13 a map without markers keeps its own camera', () {
+    test('FR-13 a map with nothing to show keeps its own camera', () {
       expect(_framing(const []), isNull);
     });
 
-    test('FR-24 one marker is shown at its place, close up', () {
+    test('FR-24 one place is shown where it is, close up', () {
       final camera = _framing([_at(33.6844, 73.0479)])!;
 
       expect(camera.latitude, closeTo(33.6844, 1e-9));

@@ -14,8 +14,9 @@ import 'package:safetysystem/core/theme/app_dimensions.dart';
 
 /// A Mapbox map (SRS 5.2) in its light style, close to the Figma's grey map.
 /// It frames its markers by itself and can't be moved by hand, so it never
-/// takes a scroll meant for the screen. Mapbox's logo and attribution stay,
-/// as its terms require. A marker that can't be drawn is logged.
+/// takes a scroll meant for the screen. A route is drawn as a black line
+/// under the markers. Mapbox's logo and attribution stay, as its terms
+/// require. A marker or route that can't be drawn is logged.
 ///
 /// The camera is set here once the map exists, not through Mapbox's
 /// `viewport`, which a map can miss when it is created before its size is
@@ -32,6 +33,7 @@ class MapboxMapView extends StatefulWidget {
 
 class _MapboxMapViewState extends State<MapboxMapView> {
   MapboxMap? _map;
+  PolylineAnnotationManager? _lines;
   CircleAnnotationManager? _circles;
   PointAnnotationManager? _pins;
   Uint8List? _pinImage;
@@ -66,6 +68,8 @@ class _MapboxMapViewState extends State<MapboxMapView> {
       await map.gestures.updateSettings(_noGestures);
       await map.scaleBar.updateSettings(ScaleBarSettings(enabled: false));
       await map.compass.updateSettings(CompassSettings(enabled: false));
+      // In this order, so the route lies under the markers.
+      _lines = await map.annotations.createPolylineAnnotationManager();
       _circles = await map.annotations.createCircleAnnotationManager();
       _pins = await map.annotations.createPointAnnotationManager();
       _pinImage = await _pinImageAt(pixelRatio);
@@ -94,15 +98,36 @@ class _MapboxMapViewState extends State<MapboxMapView> {
 
   Future<void> _showNow(MapScene scene) async {
     final map = _map;
+    final lines = _lines;
     final circles = _circles;
     final pins = _pins;
     final pinImage = _pinImage;
-    if (map == null || circles == null || pins == null || pinImage == null) {
+    if (map == null ||
+        lines == null ||
+        circles == null ||
+        pins == null ||
+        pinImage == null) {
       return;
     }
     await _frame(map, scene);
+    await lines.deleteAll();
     await circles.deleteAll();
     await pins.deleteAll();
+    if (scene.route.length > 1) {
+      await lines.create(
+        PolylineAnnotationOptions(
+          geometry: LineString(
+            coordinates: [
+              for (final point in scene.route)
+                Position(point.longitude, point.latitude),
+            ],
+          ),
+          lineColor: AppColors.ink.toARGB32(),
+          lineWidth: AppSizes.mapRouteWidth,
+          lineJoin: LineJoin.ROUND,
+        ),
+      );
+    }
     for (final marker in scene.markers) {
       final point = _pointOf(marker);
       switch (marker.kind) {
@@ -140,11 +165,11 @@ class _MapboxMapViewState extends State<MapboxMapView> {
     }
   }
 
-  /// Turns [map] to show every marker of [scene]; a map without markers
-  /// stays where it is.
+  /// Turns [map] to show all of [scene]; a map with nothing to show stays
+  /// where it is.
   Future<void> _frame(MapboxMap map, MapScene scene) async {
     final camera = MapCamera.framing(
-      scene.markers,
+      scene.points,
       size: _size,
       padding: AppSpacing.mapFrame,
       maxZoom: AppConstants.mapZoom,

@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:safetysystem/core/geo/geo_point.dart';
 
 /// What a marker on a map stands for, each drawn as in the Figma.
 enum MapMarkerKind {
@@ -22,6 +23,8 @@ final class MapMarker {
   final double latitude;
   final double longitude;
 
+  GeoPoint get point => GeoPoint(latitude, longitude);
+
   @override
   bool operator ==(Object other) =>
       other is MapMarker &&
@@ -36,25 +39,37 @@ final class MapMarker {
   String toString() => 'MapMarker(${kind.name}, $latitude, $longitude)';
 }
 
-/// What a map shows: its markers, framed so every one is in view. With none,
-/// the map shows the whole world.
+/// What a map shows: its markers and a route drawn as a line under them,
+/// framed so all of it is in view. With nothing, the map stays where it is.
 final class MapScene {
-  const MapScene(this.markers);
+  const MapScene(this.markers, {this.route = const []});
 
   final List<MapMarker> markers;
 
+  /// A driving route, from its start to its end; empty when there is none.
+  final List<GeoPoint> route;
+
+  /// Every place the map shows.
+  List<GeoPoint> get points => [
+    for (final marker in markers) marker.point,
+    ...route,
+  ];
+
   @override
   bool operator ==(Object other) =>
-      other is MapScene && _sameMarkers(other.markers, markers);
+      other is MapScene &&
+      _samePoints(other.markers, markers) &&
+      _samePoints(other.route, route);
 
   @override
-  int get hashCode => Object.hashAll(markers);
+  int get hashCode =>
+      Object.hash(Object.hashAll(markers), Object.hashAll(route));
 
   @override
-  String toString() => 'MapScene($markers)';
+  String toString() => 'MapScene($markers, route of ${route.length} points)';
 }
 
-bool _sameMarkers(List<MapMarker> first, List<MapMarker> second) {
+bool _samePoints<T>(List<T> first, List<T> second) {
   if (first.length != second.length) {
     return false;
   }

@@ -807,9 +807,99 @@
   "@destinationSearchUnavailable": {
     "description": "Shown on SCR-10 when the search service answers with an error (FR-13)."
   },
-  "journeyMapLabel": "Map of your location and the destination",
+  "journeyMapLabel": "Map of your location, the destination and the route",
   "@journeyMapLabel": {
     "description": "Screen-reader label of the map on SCR-10 Start journey (UI-7)."
+  },
+  "drivingRouteLabel": "Driving route",
+  "@drivingRouteLabel": {
+    "description": "SCR-10 Start journey: the label above the route's distance (FR-13)."
+  },
+  "arrivalLabel": "Arrival",
+  "@arrivalLabel": {
+    "description": "SCR-10 Start journey: the label above how long the drive takes (FR-17)."
+  },
+  "routeSavedNote": "The route is saved on your phone, so monitoring keeps working without internet.",
+  "@routeSavedNote": {
+    "description": "SCR-10 Start journey: the note under the route (ADR-9)."
+  },
+  "startMonitoring": "Start monitoring",
+  "@startMonitoring": {
+    "description": "SCR-10 Start journey: the button that starts the journey (FR-13)."
+  },
+  "routeFinding": "Finding the driving route…",
+  "@routeFinding": {
+    "description": "SCR-10 Start journey: while the route to the chosen destination is found."
+  },
+  "routeNoLocation": "Your location isn't known yet. Turn on location, then try again.",
+  "@routeNoLocation": {
+    "description": "SCR-10 Start journey: no route without the user's location; Start monitoring tries again."
+  },
+  "routeOffline": "You're offline. Connect to the internet to get the route, then try again.",
+  "@routeOffline": {
+    "description": "SCR-10 Start journey: the journey doesn't start without internet (FR-13, USE-6); Start monitoring tries again."
+  },
+  "routeUnavailable": "The route service isn't working right now. Try again in a few minutes.",
+  "@routeUnavailable": {
+    "description": "SCR-10 Start journey: the route service answered with an error."
+  },
+  "routeNotFound": "There's no driving route to this place. Choose another destination.",
+  "@routeNotFound": {
+    "description": "SCR-10 Start journey: no road leads to the destination, or it is too far to drive (FR-13)."
+  },
+  "distanceMeters": "{meters} m",
+  "@distanceMeters": {
+    "description": "A distance under 1 km, in metres.",
+    "placeholders": {
+      "meters": {
+        "type": "int",
+        "example": "850"
+      }
+    }
+  },
+  "distanceKilometers": "{kilometers} km",
+  "@distanceKilometers": {
+    "description": "A distance in kilometres, to one decimal place.",
+    "placeholders": {
+      "kilometers": {
+        "type": "String",
+        "example": "12.4"
+      }
+    }
+  },
+  "travelMinutes": "{minutes} min",
+  "@travelMinutes": {
+    "description": "How long a drive takes, under an hour.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "25"
+      }
+    }
+  },
+  "travelHours": "{hours} h",
+  "@travelHours": {
+    "description": "How long a drive takes, in whole hours.",
+    "placeholders": {
+      "hours": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "travelHoursMinutes": "{hours} h {minutes} min",
+  "@travelHoursMinutes": {
+    "description": "How long a drive takes, in hours and minutes.",
+    "placeholders": {
+      "hours": {
+        "type": "int",
+        "example": "1"
+      },
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
   },
   "sharedLocationMapLabel": "Map of the shared location",
   "@sharedLocationMapLabel": {

@@ -164,6 +164,7 @@ npm install && npm run migrate && npm run dev   # http://localhost:3000/api/v1/h
 # first put the team's Firebase app files in place (never commit them):
 #   mobile/android/app/google-services.json and mobile/ios/Runner/GoogleService-Info.plist
 cd mobile && cp env/dev.example.json env/dev.json   # 10.0.2.2 is this computer, seen from the emulator
+# then set MAPBOX_ACCESS_TOKEN in env/dev.json to the team's Mapbox public token (pk.)
 flutter pub get
 flutter run --dart-define-from-file=env/dev.json
 ```

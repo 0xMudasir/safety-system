@@ -180,7 +180,7 @@ Other notes:
 |---|---|---|
 | `infra/` | Docker Compose (dev: PostgreSQL 18 on 127.0.0.1:5433 + coturn on 3478); settings in `infra/.env` | first `cp .env.example .env`, then `docker compose up -d --wait` |
 | `backend/` | API + Socket.IO; settings in `backend/.env` (DB URLs use the `infra/.env` user and password; `TURN_SHARED_SECRET` is the `infra/.env` value; `ADMIN_DASHBOARD_ORIGIN` is the admin dashboard address for CORS) | first `cp .env.example .env`, then `npm run migrate` · `npm run dev` · `npm test` (unit + database tests; needs the infra PostgreSQL) · `npm run test:coverage` (what CI runs; fails below 70 % of service lines, MNT-2) · `npm run lint` (typecheck + ESLint + Prettier) · `npm run format` · `npm run migrate:down` (reverts the latest migration) |
-| `mobile/` | Flutter app **PINGO** (`com.fyp.safetysystem`), Flutter 3.50.2 (D-024); settings in `mobile/env/dev.json` (`API_BASE_URL`; `10.0.2.2` is this computer seen from the emulator) | first `cp env/dev.example.json env/dev.json`, then `flutter run --dart-define-from-file=env/dev.json` · widget gallery (debug builds only): add `--route /dev/widgets` · `flutter test` · `flutter analyze` · `dart format lib test` · `dart run build_runner build` (after changing a table; commit the regenerated `app_database.g.dart`, CI checks it) |
+| `mobile/` | Flutter app **PINGO** (`com.fyp.safetysystem`), Flutter 3.50.2 (D-024); settings in `mobile/env/dev.json` (`API_BASE_URL`; `10.0.2.2` is this computer seen from the emulator; `MAPBOX_ACCESS_TOKEN`: the team's Mapbox public token, `pk.` only) | first `cp env/dev.example.json env/dev.json`, then `flutter run --dart-define-from-file=env/dev.json` · widget gallery (debug builds only): add `--route /dev/widgets` · `flutter test` · `flutter analyze` · `dart format lib test` · `dart run build_runner build` (after changing a table; commit the regenerated `app_database.g.dart`, CI checks it) |
 | `admin/` | Admin dashboard | `npm run dev` · `npm test` |
 | `.github/workflows/ci.yml` | CI: repository checks, then lint + tests per app once it exists | runs on every PR and push to `main` |
 | `.githooks/commit-msg` | Commit message rule `<type>(<scope>): <text> [<step ID>]` | once per clone: `git config core.hooksPath .githooks` |
@@ -232,7 +232,7 @@ Other notes:
 
 **Overall: 54 %** · **Checkpoint target: 60 %**
 
-**▶ NEXT STEP: J1 · Map and destination.** Start from an up-to-date `main` (`git switch main && git pull`). Before it starts, it needs from the team: a Mapbox account's public access token (`pk.`, for the app, kept in the git-ignored `mobile/env/dev.json`) and, if the Mapbox Flutter SDK's Android install still asks for it, a secret token with the Downloads:Read scope (kept in `~/.gradle/gradle.properties`, never committed); and the answer to DECISIONS B-3 (destination search: (a) add Mapbox's search/geocoding API, or (b) the user taps the destination on the map). Build SCR-10 Start journey with the destination, the map and the route preview (FR-13); the `TODO(J1)` maps on SCR-13 and SCR-20 come with it. Done when a destination can be chosen and shown on the map.
+**▶ NEXT STEP: J1 · Map and destination** (in progress on branch `feat/j1-map-destination`, see §9). The Mapbox public token (`pk.`) is in the git-ignored `mobile/env/dev.json` (`MAPBOX_ACCESS_TOKEN`); the Android build needs no secret token, because Mapbox's releases Maven repository needs no credentials. B-3 is decided: (a) Mapbox's Search Box API. Build SCR-10 Start journey from the Figma frame "10. Start journey" (node `11:488`) with the destination search and the map showing the chosen destination (FR-13); the `TODO(J1)` maps on SCR-13 and SCR-20 come with it; the driving route, distance and arrival time come with J2's Directions call. Done when a destination can be chosen and shown on the map.
 
 **Still to do on real phones (team, two Android phones with SIM cards):**
 - F8 (D-030): signed in as a contact, a push from the backend shows in the foreground, in the background and after the app is closed, and "is safe" replaces "needs help"; also sign out (once P2 adds the button) and confirm alerts stop.
@@ -298,7 +298,8 @@ Other notes:
 - [x] C5 Emergency location sharing *(in the background through the Kotlin `location` service, D-043)*
 
 ### Phase 5 · M3 Smart Journey Monitoring (6 % → 60 %)
-- [ ] J1 Map and destination *(needs Mapbox; decide B-3)*
+- [ ] J1 Map and destination *(B-3: (a) Mapbox's Search Box API)*
+  - IN PROGRESS: done: mapbox_maps_flutter 3.36.1 (A1.1 changed by the team: 3.33.x doesn't build with Flutter 3.50.2), the public token in `AppConfig` (only `pk.` accepted) and given to Mapbox in `bootstrap.dart`, the destination search (`lib/features/journey`: `Destination`, `PlaceSearch`, `DestinationSearch`, `MapboxPlaceSearch`, `journey_providers.dart`) with tests; the debug APK builds / left: SCR-10 from the Figma (the Figma MCP hit its Starter plan limit), the map widget, the `TODO(J1)` maps on SCR-13 and SCR-20, D-044, the emulator check.
 - [ ] J2 Route at journey start
 - [ ] J3 Location tracking (foreground service)
 - [ ] J4 Deviation, ETA, delay detection

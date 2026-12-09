@@ -55,7 +55,7 @@ Claude Code **stops and asks** the team before the step that needs an item it do
 | F1 | Firebase **Android and iOS app registrations** (`google-services.json`, `GoogleService-Info.plist`) | Firebase in the mobile app | Free |
 | F2 | **Final Figma file link** | Building the UI exactly as designed | — |
 | F8 | Two **Android phones with SIM cards** | Push and SMS testing between a safety user and a contact | — |
-| J1 | **Mapbox account** and access token(s), as the Mapbox Flutter SDK's install guide requires | Maps, routes and destination search | Free tier; check current limits |
+| J1 | **Mapbox account** and its public access token (`pk.`); no secret token, as the Android build downloads the SDK without credentials | Maps, routes and destination search | Free tier; check current limits |
 | E/C/J iOS checks, D4 | **Apple Developer Program** membership, an **APNs key** uploaded to Firebase, an **iPhone** | Running on iPhones, iOS push notifications, TestFlight | USD 99 per year |
 | E/C/J iOS checks, D4 | **Codemagic account** | Building the iOS app without a Mac | Free tier minutes |
 | D1 | **Cloud VM provider** (still to be chosen), a **domain name**, HTTPS certificate source | Production deployment | Paid |

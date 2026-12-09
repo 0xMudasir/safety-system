@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:safetysystem/core/geo/geo_point.dart';
 import 'package:safetysystem/core/platform/map_view.dart';
 import 'package:safetysystem/core/theme/app_dimensions.dart';
 import 'package:safetysystem/core/widgets/app_map.dart';
@@ -97,6 +98,36 @@ void main() {
         ]),
         isNot(_scene),
       );
+    });
+
+    test('FR-13 two scenes are equal only with the same route', () {
+      const route = [GeoPoint(33.6844, 73.0479), GeoPoint(33.7138, 73.0247)];
+      final withRoute = MapScene(_scene.markers, route: route);
+
+      expect(MapScene(_scene.markers, route: route), withRoute);
+      expect(
+        MapScene(_scene.markers, route: route).hashCode,
+        withRoute.hashCode,
+      );
+      expect(withRoute, isNot(_scene));
+      expect(
+        MapScene(_scene.markers, route: route.reversed.toList()),
+        isNot(withRoute),
+      );
+      expect(MapScene(_scene.markers, route: [route.first]), isNot(withRoute));
+    });
+
+    test('FR-13 the map frames the markers and the whole route', () {
+      const scene = MapScene(
+        [MapMarker(MapMarkerKind.you, latitude: 33.6844, longitude: 73.0479)],
+        route: [GeoPoint(33.6844, 73.0479), GeoPoint(33.75, 73.1)],
+      );
+
+      expect(scene.points, const [
+        GeoPoint(33.6844, 73.0479),
+        GeoPoint(33.6844, 73.0479),
+        GeoPoint(33.75, 73.1),
+      ]);
     });
   });
 }

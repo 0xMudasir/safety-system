@@ -1,9 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:safetysystem/core/formatting/route_lengths.dart';
 import 'package:safetysystem/core/l10n/l10n.dart';
+import 'package:safetysystem/core/routing/app_route.dart';
 import 'package:safetysystem/core/theme/app_colors.dart';
 import 'package:safetysystem/core/theme/app_dimensions.dart';
+import 'package:safetysystem/core/theme/app_text_styles.dart';
+import 'package:safetysystem/core/widgets/app_button.dart';
 import 'package:safetysystem/core/widgets/app_card.dart';
 import 'package:safetysystem/core/widgets/app_header.dart';
 import 'package:safetysystem/core/widgets/app_map.dart';
@@ -11,10 +16,12 @@ import 'package:safetysystem/core/widgets/app_text_field.dart';
 import 'package:safetysystem/core/widgets/banners.dart';
 import 'package:safetysystem/core/widgets/screen_body.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
+import 'package:safetysystem/features/journey/domain/planned_route.dart';
 import 'package:safetysystem/features/journey/presentation/start_journey_controller.dart';
 
-/// SCR-10 Start journey (FR-13): the destination search, the places it finds
-/// and the map with the user and the chosen destination.
+/// SCR-10 Start journey (FR-13): the destination search, the places it finds,
+/// the map with the user, the chosen destination and the driving route, the
+/// route's distance and travel time, and Start monitoring.
 class StartJourneyScreen extends ConsumerStatefulWidget {
   const StartJourneyScreen({super.key});
 
@@ -65,13 +72,46 @@ class _StartJourneyScreenState extends ConsumerState<StartJourneyScreen> {
             label: l10n.journeyMapLabel,
             height: AppSizes.journeyMapHeight,
           ),
-          // TODO(J2): the driving route on the map, its distance and arrival
-          // time, the note that the route is kept on the phone, and Start
-          // monitoring.
+          ..._routeResult(context, journey),
         ],
-        actions: const [],
+        actions: [
+          AppButton(
+            label: l10n.startMonitoring,
+            icon: TablerIcons.player_play,
+            onPressed: journey.canStart ? _startMonitoring : null,
+          ),
+        ],
       ),
     );
+  }
+
+  List<Widget> _routeResult(BuildContext context, StartJourneyState journey) {
+    final l10n = context.l10n;
+    final route = journey.route;
+    final note = switch (journey.routeStatus) {
+      RouteStatus.none || RouteStatus.found => null,
+      RouteStatus.finding => l10n.routeFinding,
+      RouteStatus.noLocation => l10n.routeNoLocation,
+      RouteStatus.unreachable => l10n.routeOffline,
+      RouteStatus.unavailable => l10n.routeUnavailable,
+      RouteStatus.notFound => l10n.routeNotFound,
+    };
+    return [
+      if (route != null) ...[
+        const SizedBox(height: AppSpacing.md),
+        _RouteCard(route: route),
+        const SizedBox(height: AppSpacing.md),
+        NoteBanner(icon: TablerIcons.info_circle, message: l10n.routeSavedNote),
+      ],
+      if (note != null) ...[
+        const SizedBox(height: AppSpacing.md),
+        NoteBanner(
+          icon: TablerIcons.info_circle,
+          message: note,
+          announce: true,
+        ),
+      ],
+    ];
   }
 
   List<Widget> _searchResult(BuildContext context, StartJourneyState journey) {
@@ -115,5 +155,79 @@ class _StartJourneyScreenState extends ConsumerState<StartJourneyScreen> {
     _search.text = place.name;
     FocusScope.of(context).unfocus();
     ref.read(startJourneyProvider.notifier).choose(place);
+  }
+
+  Future<void> _startMonitoring() async {
+    final started = await ref
+        .read(startJourneyProvider.notifier)
+        .startMonitoring();
+    if (started && mounted) {
+      // TODO(J5): open SCR-11 Active journey instead.
+      context.go(AppRoute.home.path);
+    }
+  }
+}
+
+/// The route's distance and how long the drive takes (FR-13, FR-17). Screen
+/// readers read it as one item.
+class _RouteCard extends StatelessWidget {
+  const _RouteCard({required this.route});
+
+  final PlannedRoute route;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return MergeSemantics(
+      child: AppCard(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _RouteFigure(
+                label: l10n.drivingRouteLabel,
+                value: distanceOf(l10n, route.distanceMeters),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: _RouteFigure(
+                label: l10n.arrivalLabel,
+                value: travelTimeOf(l10n, route.travelTime),
+                atEnd: true,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A label with its value under it, at the card's start or, as in the
+/// Figma, at its end.
+class _RouteFigure extends StatelessWidget {
+  const _RouteFigure({
+    required this.label,
+    required this.value,
+    this.atEnd = false,
+  });
+
+  final String label;
+  final String value;
+  final bool atEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final textAlign = atEnd ? TextAlign.end : TextAlign.start;
+    return Column(
+      crossAxisAlignment: atEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AppTextStyles.rowSubtitle, textAlign: textAlign),
+        Text(value, style: AppTextStyles.cardValue, textAlign: textAlign),
+      ],
+    );
   }
 }

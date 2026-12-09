@@ -2,29 +2,19 @@ import 'package:dio/dio.dart';
 import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
+import 'package:safetysystem/features/journey/data/mapbox_dio.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
 import 'package:safetysystem/features/journey/domain/place_search.dart';
 
 /// [PlaceSearch] over Mapbox's Search Box API, which finds named places as
 /// well as addresses, each with its coordinates in one request (DECISIONS
-/// B-3). It has its own `dio`, so the user's ID token never goes to Mapbox;
-/// the public access token goes with each search, as Mapbox requires.
+/// B-3), over [createMapboxDio].
 final class MapboxPlaceSearch implements PlaceSearch {
   MapboxPlaceSearch(this._dio, {required this._accessToken});
 
   /// A search against Mapbox's API with the app's public [accessToken].
   factory MapboxPlaceSearch.create({required String accessToken}) =>
-      MapboxPlaceSearch(
-        Dio(
-          BaseOptions(
-            baseUrl: AppConstants.mapboxApiBaseUrl,
-            connectTimeout: AppConstants.apiConnectTimeout,
-            sendTimeout: AppConstants.apiTransferTimeout,
-            receiveTimeout: AppConstants.apiTransferTimeout,
-          ),
-        ),
-        accessToken: accessToken,
-      );
+      MapboxPlaceSearch(createMapboxDio(), accessToken: accessToken);
 
   final Dio _dio;
   final String _accessToken;

@@ -112,6 +112,61 @@ void main() {
     );
   });
 
+  group('Locations while the emergency goes on (FR-24, PRV-3)', () {
+    LocationEvidence reading(String id, LocationFix? fix, DateTime at) =>
+        LocationEvidence(id: id, incidentId: 'i-1', fix: fix, recordedAt: at);
+
+    test('PRV-3 a location is kept only while its emergency goes on', () async {
+      await store.save(testUserId, _incident('i-1', startedAt: testTime));
+
+      expect(await store.saveLocation(reading('e-1', _fix, testTime)), isTrue);
+      await store.end('i-1', testTime.add(const Duration(minutes: 3)));
+
+      expect(await store.saveLocation(reading('e-2', _fix, testTime)), isFalse);
+      expect(await store.saveLocation(reading('e-3', null, testTime)), isFalse);
+      expect(
+        (await database.select(database.evidence).get()).map((row) => row.id),
+        ['e-1'],
+      );
+    });
+
+    test('PRV-3 no location is kept for an emergency the phone does not '
+        'have', () async {
+      expect(await store.saveLocation(reading('e-1', _fix, testTime)), isFalse);
+      expect(await database.select(database.evidence).get(), isEmpty);
+    });
+
+    test('FR-24 the newest reading, and the newest the phone had', () async {
+      await store.save(testUserId, _incident('i-1', startedAt: testTime));
+      await store.save(
+        testUserId,
+        _incident('i-2', startedAt: testTime.add(const Duration(hours: 1))),
+      );
+      expect(await store.latestLocation('i-1'), isNull);
+      expect(await store.latestKnownLocation('i-1'), isNull);
+
+      final known = reading('e-1', _fix, _fix.recordedAt);
+      final unavailable = reading(
+        'e-2',
+        null,
+        _fix.recordedAt.add(const Duration(seconds: 15)),
+      );
+      await store.saveLocation(known);
+      await store.saveLocation(unavailable);
+      await store.saveLocation(
+        LocationEvidence(
+          id: 'e-3',
+          incidentId: 'i-2',
+          fix: _fix,
+          recordedAt: _fix.recordedAt.add(const Duration(hours: 2)),
+        ),
+      );
+
+      expect(await store.latestLocation('i-1'), unavailable);
+      expect(await store.latestKnownLocation('i-1'), known);
+    });
+  });
+
   group('Ending (FR-1, CLAUDE.md §4.4)', () {
     test('FR-1 the end time is recorded on the incident, which is no longer '
         'active', () async {

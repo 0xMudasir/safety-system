@@ -50,17 +50,14 @@ class PowerButtonChannel(private val context: Context) :
     private fun withNotice(
         call: MethodCall,
         result: MethodChannel.Result,
-        use: (PowerButtonNotice) -> Unit,
+        use: (OngoingNotice) -> Unit,
     ) {
-        val title = call.argument<String>(ARGUMENT_TITLE)
-        val text = call.argument<String>(ARGUMENT_TEXT)
-        val channelName = call.argument<String>(ARGUMENT_CHANNEL_NAME)
-        val channelDescription = call.argument<String>(ARGUMENT_CHANNEL_DESCRIPTION)
-        if (title == null || text == null || channelName == null || channelDescription == null) {
-            result.error(ERROR_MISSING_ARGUMENT, MESSAGE_MISSING_ARGUMENT, null)
+        val notice = OngoingNotice.of(call)
+        if (notice == null) {
+            result.error(OngoingNotice.ERROR_MISSING_ARGUMENT, OngoingNotice.MESSAGE_MISSING_ARGUMENT, null)
             return
         }
-        use(PowerButtonNotice(title, text, channelName, channelDescription))
+        use(notice)
     }
 
     /**
@@ -68,7 +65,7 @@ class PowerButtonChannel(private val context: Context) :
      * screen, only its notification changes: Android may refuse a new start
      * from the background.
      */
-    private fun keepListening(notice: PowerButtonNotice, result: MethodChannel.Result) {
+    private fun keepListening(notice: OngoingNotice, result: MethodChannel.Result) {
         when {
             !settings.isOn -> result.success(null)
             PowerButtonService.isRunning -> {
@@ -130,12 +127,6 @@ class PowerButtonChannel(private val context: Context) :
         const val METHOD_TURN_ON = "turnOn"
         const val METHOD_KEEP_LISTENING = "keepListening"
         const val METHOD_TURN_OFF = "turnOff"
-        const val ARGUMENT_TITLE = "title"
-        const val ARGUMENT_TEXT = "text"
-        const val ARGUMENT_CHANNEL_NAME = "channelName"
-        const val ARGUMENT_CHANNEL_DESCRIPTION = "channelDescription"
-        const val ERROR_MISSING_ARGUMENT = "missing_argument"
-        const val MESSAGE_MISSING_ARGUMENT = "title, text, channelName and channelDescription are required"
         const val ERROR_NOT_STARTED = "not_started"
     }
 }

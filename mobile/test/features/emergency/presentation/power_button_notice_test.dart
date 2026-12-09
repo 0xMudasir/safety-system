@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/l10n/generated/app_localizations.dart';
 import 'package:safetysystem/core/l10n/language_controller.dart';
-import 'package:safetysystem/core/platform/power_button.dart';
+import 'package:safetysystem/core/platform/ongoing_notice.dart';
 import 'package:safetysystem/features/emergency/presentation/power_button_notice.dart';
 
 void main() {
@@ -11,7 +11,7 @@ void main() {
     test('A5.9 it says the pattern that starts SOS', () {
       expect(
         powerButtonNoticeOf(lookupAppLocalizations(AppLanguage.english.locale)),
-        const PowerButtonNotice(
+        const OngoingNotice(
           title: 'Power-button SOS is on',
           text: 'Press the power button 3 times within 3 seconds to start SOS.',
           channelName: 'Power-button SOS',

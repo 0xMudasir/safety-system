@@ -7,6 +7,7 @@ import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/ids/id_generator.dart';
 import 'package:safetysystem/core/logging/app_logger.dart';
 import 'package:safetysystem/core/platform/app_foreground.dart';
+import 'package:safetysystem/core/platform/background_location.dart';
 import 'package:safetysystem/core/platform/device_details.dart';
 import 'package:safetysystem/core/platform/local_notifications.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
@@ -91,6 +92,12 @@ final phoneContactsProvider = Provider<PhoneContacts>(
 
 final locationSourceProvider = Provider<LocationSource>(
   (ref) => GeolocatorLocationSource(logger: ref.watch(appLoggerProvider)),
+);
+
+/// Keeps the app running with the location while an emergency goes on and
+/// the app is in the background or closed (FR-24, D-043).
+final backgroundLocationProvider = Provider<BackgroundLocation>(
+  (ref) => const PlatformBackgroundLocation(),
 );
 
 /// The phone's power button, for power-button SOS (FR-2, DECISIONS A5.9).

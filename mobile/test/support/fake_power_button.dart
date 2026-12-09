@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:safetysystem/core/platform/ongoing_notice.dart';
 import 'package:safetysystem/core/platform/power_button.dart';
 
 /// [PowerButton] over a switch kept in memory: Android's by default, or a
@@ -15,7 +16,7 @@ final class FakePowerButton implements PowerButton {
   bool on;
 
   /// Each notice sent with `turnOn` or `keepListening`, in order.
-  final notices = <PowerButtonNotice>[];
+  final notices = <OngoingNotice>[];
 
   /// Each method called, by its [PowerButtonMethod] name.
   final calls = <String>[];
@@ -44,7 +45,7 @@ final class FakePowerButton implements PowerButton {
   }
 
   @override
-  Future<void> turnOn(PowerButtonNotice notice) async {
+  Future<void> turnOn(OngoingNotice notice) async {
     await holdAnswer?.future;
     _answer(PowerButtonMethod.turnOn);
     notices.add(notice);
@@ -52,7 +53,7 @@ final class FakePowerButton implements PowerButton {
   }
 
   @override
-  Future<void> keepListening(PowerButtonNotice notice) async {
+  Future<void> keepListening(OngoingNotice notice) async {
     _answer(PowerButtonMethod.keepListening);
     notices.add(notice);
   }

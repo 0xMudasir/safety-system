@@ -1,33 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-
-/// What the ongoing notification says while power-button SOS is on, in the
-/// user's language: Android shows it from the platform code, which has no
-/// texts of its own.
-final class PowerButtonNotice {
-  const PowerButtonNotice({
-    required this.title,
-    required this.text,
-    required this.channelName,
-    required this.channelDescription,
-  });
-
-  final String title;
-  final String text;
-  final String channelName;
-  final String channelDescription;
-
-  @override
-  bool operator ==(Object other) =>
-      other is PowerButtonNotice &&
-      other.title == title &&
-      other.text == text &&
-      other.channelName == channelName &&
-      other.channelDescription == channelDescription;
-
-  @override
-  int get hashCode => Object.hash(title, text, channelName, channelDescription);
-}
+import 'package:safetysystem/core/platform/ongoing_notice.dart';
 
 /// The phone refused to turn power-button SOS on, or has no code for it.
 final class PowerButtonFailure implements Exception {
@@ -53,11 +26,11 @@ abstract interface class PowerButton {
 
   /// Turns it on: the phone keeps listening, with [notice] showing, also
   /// with the app closed and after a restart. Throws [PowerButtonFailure].
-  Future<void> turnOn(PowerButtonNotice notice);
+  Future<void> turnOn(OngoingNotice notice);
 
   /// Listens again if it is on, for example after the app was stopped, with
   /// [notice] in the user's current language. Throws [PowerButtonFailure].
-  Future<void> keepListening(PowerButtonNotice notice);
+  Future<void> keepListening(OngoingNotice notice);
 
   Future<void> turnOff();
 
@@ -78,12 +51,12 @@ final class PlatformPowerButton implements PowerButton {
       await _call<bool>(PowerButtonMethod.isOn) ?? false;
 
   @override
-  Future<void> turnOn(PowerButtonNotice notice) =>
-      _call<void>(PowerButtonMethod.turnOn, _argumentsOf(notice));
+  Future<void> turnOn(OngoingNotice notice) =>
+      _call<void>(PowerButtonMethod.turnOn, notice.arguments);
 
   @override
-  Future<void> keepListening(PowerButtonNotice notice) =>
-      _call<void>(PowerButtonMethod.keepListening, _argumentsOf(notice));
+  Future<void> keepListening(OngoingNotice notice) =>
+      _call<void>(PowerButtonMethod.keepListening, notice.arguments);
 
   @override
   Future<void> turnOff() => _call<void>(PowerButtonMethod.turnOff);
@@ -102,13 +75,6 @@ final class PlatformPowerButton implements PowerButton {
       throw PowerButtonFailure(error);
     }
   }
-
-  Map<String, String> _argumentsOf(PowerButtonNotice notice) => {
-    PowerButtonArgument.title: notice.title,
-    PowerButtonArgument.text: notice.text,
-    PowerButtonArgument.channelName: notice.channelName,
-    PowerButtonArgument.channelDescription: notice.channelDescription,
-  };
 }
 
 /// The switch of power-button SOS (FR-2).
@@ -125,13 +91,4 @@ abstract final class PowerButtonMethod {
   static const turnOn = 'turnOn';
   static const keepListening = 'keepListening';
   static const turnOff = 'turnOff';
-}
-
-/// The arguments of [PowerButtonMethod.turnOn] and
-/// [PowerButtonMethod.keepListening]: the [PowerButtonNotice].
-abstract final class PowerButtonArgument {
-  static const title = 'title';
-  static const text = 'text';
-  static const channelName = 'channelName';
-  static const channelDescription = 'channelDescription';
 }

@@ -66,6 +66,8 @@ void main() {
       expect(times.where((time) => time <= _per1Limit), hasLength(20));
       harness.location.holdAnswer!.complete();
       harness.communicator.holdAnswer!.complete();
+      // The held readings finish before the database closes.
+      await pumpEventQueue();
     });
 
     test('FR-1 two holds at once start one emergency', () async {

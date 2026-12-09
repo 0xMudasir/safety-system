@@ -62,10 +62,15 @@ abstract final class AppConstants {
   /// a brush against it does nothing (FR-1, CLAUDE.md §4.3).
   static const sosHoldDuration = Duration(seconds: 2);
 
-  /// How long the phone may take to find the user's location when an
-  /// emergency starts; after that the location is recorded as unavailable and
-  /// the emergency goes on (FR-36).
-  static const startLocationTimeLimit = Duration(seconds: 10);
+  /// While an emergency goes on, the user's location is recorded and shared
+  /// this often, after the reading at its start (FR-24, DECISIONS A5.7).
+  static const emergencyLocationInterval = Duration(seconds: 15);
+
+  /// How long the phone may take to find the user's location for one
+  /// reading of an emergency, shorter than [emergencyLocationInterval]; after
+  /// that the last known location is shared, or the location is recorded as
+  /// unavailable, and the emergency goes on (FR-24, FR-36).
+  static const emergencyLocationTimeLimit = Duration(seconds: 10);
 
   /// How long the user has to answer a safety check when the phone can't
   /// read their own preference, which always comes first (BR-2): the default
@@ -89,7 +94,7 @@ abstract final class AppConstants {
   /// SCR-20 asks the backend for the latest location this often while it is
   /// open: as often as the phone in the emergency shares it (FR-24, DECISIONS
   /// A5.7).
-  static const receivedEmergencyRefresh = Duration(seconds: 15);
+  static const receivedEmergencyRefresh = emergencyLocationInterval;
 
   /// The start of the Google Maps link in an alert SMS: the location follows
   /// as "latitude,longitude", encoded. Google Maps URLs need no API key (SRS

@@ -3,9 +3,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safetysystem/core/platform/ongoing_notice.dart';
 import 'package:safetysystem/core/platform/power_button.dart';
 
-const _notice = PowerButtonNotice(
+const _notice = OngoingNotice(
   title: 'Power-button SOS is on',
   text: 'Press the power button 3 times within 3 seconds to start SOS.',
   channelName: 'Power-button SOS',
@@ -72,11 +73,11 @@ void main() {
         PowerButtonMethod.turnOff,
       ]);
       const arguments = {
-        PowerButtonArgument.title: 'Power-button SOS is on',
-        PowerButtonArgument.text:
+        OngoingNoticeArgument.title: 'Power-button SOS is on',
+        OngoingNoticeArgument.text:
             'Press the power button 3 times within 3 seconds to start SOS.',
-        PowerButtonArgument.channelName: 'Power-button SOS',
-        PowerButtonArgument.channelDescription:
+        OngoingNoticeArgument.channelName: 'Power-button SOS',
+        OngoingNoticeArgument.channelDescription:
             'Shows while PINGO listens for the power button.',
       };
       expect(calls[0].arguments, arguments);
@@ -131,13 +132,10 @@ void main() {
         PowerButtonMethod.turnOn,
         PowerButtonMethod.keepListening,
         PowerButtonMethod.turnOff,
-        PowerButtonArgument.title,
-        PowerButtonArgument.text,
-        PowerButtonArgument.channelName,
-        PowerButtonArgument.channelDescription,
       ]) {
         expect(channel, contains('"$method"'), reason: method);
       }
+      expect(channel, contains('OngoingNotice.of(call)'));
     });
 
     test('D-037 the screen shows the engine the service keeps running', () {
@@ -161,7 +159,11 @@ void main() {
       }
       expect(manifest, contains('android:name=".PowerButtonService"'));
       expect(manifest, contains('android:foregroundServiceType="specialUse"'));
-      expect(manifest, contains('android:name=".PowerButtonBootReceiver"'));
+      expect(manifest, contains('android:name=".BootReceiver"'));
+      expect(
+        _read('$_kotlin/BootReceiver.kt'),
+        contains('start(context, PowerButtonService::class.java)'),
+      );
       expect(manifest, contains('android.intent.action.BOOT_COMPLETED'));
       expect(manifest, contains('android.intent.action.MY_PACKAGE_REPLACED'));
     });

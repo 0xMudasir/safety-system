@@ -251,6 +251,8 @@ void main() {
 
       expect(times.where((time) => time <= _per4Limit), hasLength(10));
       harness.location.holdAnswer!.complete();
+      // The held readings finish before the database closes.
+      await pumpEventQueue();
     });
   });
 

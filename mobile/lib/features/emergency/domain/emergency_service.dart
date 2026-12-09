@@ -18,9 +18,10 @@ import 'package:safetysystem/features/emergency/domain/safe_notice.dart';
 /// Starting does only what must happen before the user is in the emergency:
 /// the incident is saved on the phone and queued for the backend. The alerts
 /// and the starting location follow in [followUp], so neither can delay the
-/// emergency (PER-1) or end it (BR-14). Ending works the same way: the end is
-/// saved and queued in [end], and the alerts stop and the contacts are told
-/// in [followUpEnd].
+/// emergency (PER-1) or end it (BR-14); the location is then recorded with
+/// [recordLocation] every 15 s while it goes on (A5.7). Ending works the same
+/// way: the end is saved and queued in [end], and the alerts stop and the
+/// contacts are told in [followUpEnd].
 final class EmergencyService {
   EmergencyService({
     required this._auth,
@@ -85,12 +86,22 @@ final class EmergencyService {
         () => _communicator.emergencyStarted(incident),
         'The alerts could not be started for an emergency',
       ),
-      _isolated(
-        () => _recordStartLocation(incident),
-        'The starting location of an emergency could not be kept',
-      ),
+      recordLocation(incident),
     ]);
   }
+
+  /// One reading of the user's location while [incident] goes on, kept on
+  /// the phone and queued for the backend, where the contacts see the newest
+  /// one (FR-24, FR-36): the phone's location now. When the phone can't give
+  /// one in time, the last location it found, if newer than any kept, with
+  /// the time it was taken (UC-08 E1); and the location is recorded as
+  /// unavailable, once until one is found again (UC-11 E1). Nothing is kept
+  /// or sent once the emergency has ended (SEC-6, PRV-3). A failure is
+  /// logged, and the emergency goes on (BR-14).
+  Future<void> recordLocation(Incident incident) => _isolated(
+    () => _recordLocation(incident),
+    'The location of an emergency could not be kept',
+  );
 
   /// What SCR-13 shows about the emergency [incidentId], again each time it
   /// changes (USE-2, FR-27). A read that fails is logged, and the screen
@@ -165,21 +176,45 @@ final class EmergencyService {
     return true;
   }
 
-  /// Where the user is when the emergency starts, or that the phone can't
-  /// tell (FR-36).
-  Future<void> _recordStartLocation(Incident incident) async {
-    // TODO(C5): keep recording the location while the emergency is active.
+  Future<void> _recordLocation(Incident incident) async {
     final fix = await _location.current(
-      timeLimit: AppConstants.startLocationTimeLimit,
+      timeLimit: AppConstants.emergencyLocationTimeLimit,
     );
+    if (fix != null) {
+      await _keepLocation(incident, fix, fix.recordedAt);
+      return;
+    }
+    final known = await _location.lastKnown();
+    final kept = await _local.latestKnownLocation(incident.id);
+    if (known != null &&
+        (kept == null || known.recordedAt.isAfter(kept.recordedAt)) &&
+        !await _keepLocation(incident, known, known.recordedAt)) {
+      return;
+    }
+    final latest = await _local.latestLocation(incident.id);
+    if (latest == null || latest.isAvailable) {
+      await _keepLocation(incident, null, _clock.now().toUtc());
+    }
+  }
+
+  /// Keeps [fix], or that the location is unavailable when null, and queues
+  /// it. Returns false when the emergency has ended, and nothing is kept.
+  Future<bool> _keepLocation(
+    Incident incident,
+    LocationFix? fix,
+    DateTime recordedAt,
+  ) async {
     final evidence = LocationEvidence(
       id: _ids.newId(),
       incidentId: incident.id,
       fix: fix,
-      recordedAt: fix?.recordedAt ?? _clock.now().toUtc(),
+      recordedAt: recordedAt,
     );
-    await _local.saveLocation(evidence);
+    if (!await _local.saveLocation(evidence)) {
+      return false;
+    }
     await _sync.putLocation(evidence);
+    return true;
   }
 
   Future<void> _isolated(Future<void> Function() step, String failure) =>

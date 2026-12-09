@@ -101,4 +101,13 @@ abstract final class AppConstants {
   /// CI-5).
   static const mapLinkPrefix =
       'https://www.google.com/maps/search/?api=1&query=';
+
+  /// Mapbox's web APIs: the destination search (DECISIONS B-3) and the driving
+  /// route (SRS 5.2).
+  static const mapboxApiBaseUrl = 'https://api.mapbox.com';
+
+  /// The destination search starts once this many letters are typed, and
+  /// shows at most [destinationSearchResults] places (FR-13, DECISIONS B-3).
+  static const destinationSearchMinLength = 3;
+  static const destinationSearchResults = 5;
 }

@@ -40,12 +40,18 @@ abstract final class AppSpacing {
   /// Between a small marker and its text: the emergency dot and the header's
   /// title, and the pin and the text of SCR-13's location card.
   static const marker = 10.0;
+
+  /// Around the markers a map frames, so none sits on its edge.
+  static const mapFrame = 40.0;
 }
 
 abstract final class AppRadii {
   static const field = 14.0;
   static const note = 14.0;
   static const card = 18.0;
+
+  /// A map's corners, as on SCR-10 and SCR-13.
+  static const map = 16.0;
   static const iconTile = 12.0;
   static const compactIconTile = 10.0;
   static const dialogIconTile = 24.0;
@@ -116,6 +122,20 @@ abstract final class AppSizes {
 
   /// The pin on SCR-13's location card.
   static const cardIcon = 22.0;
+
+  /// The map of SCR-10 Start journey, and the smaller one inside SCR-13's and
+  /// SCR-20's location cards.
+  static const journeyMapHeight = 248.0;
+  static const cardMapHeight = 108.0;
+
+  /// A map's markers, as in the Figma: a dot or ring and its line, the soft
+  /// circle around the user's dot, and the pin of a shared location with its
+  /// circle. Circles are given by their radius.
+  static const mapMarkerRadius = 6.0;
+  static const mapMarkerStroke = 3.0;
+  static const mapYouHalo = 16.0;
+  static const mapPin = 32.0;
+  static const mapPinHalo = 32.0;
   static const navigationIcon = 22.0;
   static const tileIcon = 22.0;
   static const dialogIcon = 40.0;

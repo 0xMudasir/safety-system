@@ -35,6 +35,7 @@ import 'fake_background_location.dart';
 import 'fake_clock.dart';
 import 'fake_connectivity_monitor.dart';
 import 'fake_location_source.dart';
+import 'fake_map.dart';
 import 'fake_phone_access.dart';
 import 'fake_power_button.dart';
 import 'fake_sms_sender.dart';
@@ -161,6 +162,8 @@ final class AccountHarness {
 
   /// For a test app that uses these fakes.
   List<Override> get overrides => [
+    fakeMapOverride,
+    locationSourceProvider.overrideWithValue(location),
     authServiceProvider.overrideWithValue(auth),
     accountServiceProvider.overrideWithValue(service),
     appDatabaseProvider.overrideWithValue(database),

@@ -6,10 +6,12 @@ import 'package:safetysystem/core/formatting/clock_time.dart';
 import 'package:safetysystem/core/formatting/coordinates.dart';
 import 'package:safetysystem/core/l10n/l10n.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
+import 'package:safetysystem/core/platform/map_view.dart';
 import 'package:safetysystem/core/theme/app_dimensions.dart';
 import 'package:safetysystem/core/theme/app_text_styles.dart';
 import 'package:safetysystem/core/widgets/app_card.dart';
 import 'package:safetysystem/core/widgets/app_header.dart';
+import 'package:safetysystem/core/widgets/app_map.dart';
 import 'package:safetysystem/core/widgets/banners.dart';
 import 'package:safetysystem/core/widgets/screen_body.dart';
 import 'package:safetysystem/features/alerts/domain/received_emergency.dart';
@@ -53,10 +55,23 @@ class EmergencyAlertScreen extends ConsumerWidget {
                 ReceivedEmergencyLoading() => const [
                   Center(child: CircularProgressIndicator()),
                 ],
-                // TODO(J1): the map with the latest location, above the card.
                 // TODO(V3): the SOS voice status, under the card.
                 // TODO(V2): Hold to talk, under the SOS voice status.
                 ReceivedEmergencyOngoing(:final emergency) => [
+                  if (emergency.latestLocation case final location?) ...[
+                    AppMap(
+                      scene: MapScene([
+                        MapMarker(
+                          MapMarkerKind.sharedLocation,
+                          latitude: location.latitude,
+                          longitude: location.longitude,
+                        ),
+                      ]),
+                      label: l10n.sharedLocationMapLabel,
+                      height: AppSizes.journeyMapHeight,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                   _LocationCard(location: emergency.latestLocation),
                 ],
                 ReceivedEmergencyOver() => [

@@ -11,6 +11,7 @@ import 'package:safetysystem/features/contacts/presentation/trusted_contacts_scr
 import 'package:safetysystem/features/home/presentation/empty_tab_screen.dart';
 import 'package:safetysystem/features/home/presentation/home_screen.dart';
 import 'package:safetysystem/features/home/presentation/sos_button.dart';
+import 'package:safetysystem/features/journey/presentation/start_journey_screen.dart';
 import 'package:safetysystem/features/settings/presentation/settings_screen.dart';
 
 import '../../../support/account_app.dart';
@@ -133,14 +134,16 @@ void main() {
       expect(find.text(app.l10n.connectionUnknown), findsOneWidget);
     });
 
-    testWidgets('UC-02 Start journey opens the Journey tab', (tester) async {
+    testWidgets('UC-02 UC-05 Start journey opens the Journey tab with SCR-10 '
+        'Start journey', (tester) async {
       _usePhoneScreen(tester);
       final app = await _openHome(tester, contacts);
 
       await app.tapButton(app.l10n.startJourney);
 
       expect(_selectedTab(tester), AppTab.journey);
-      expect(_title(AppTab.journey.label(app.l10n)), findsOneWidget);
+      expect(find.byType(StartJourneyScreen), findsOneWidget);
+      expect(_title(app.l10n.startJourney), findsOneWidget);
     });
   });
 
@@ -162,27 +165,25 @@ void main() {
       }
     });
 
-    testWidgets('SRS 4.5 the Contacts tab opens SCR-16 Trusted contacts and '
-        'the Settings tab SCR-26; the tabs not built yet say so', (
-      tester,
-    ) async {
+    testWidgets('SRS 4.5 the Journey tab opens SCR-10 Start journey, the '
+        'Contacts tab SCR-16 Trusted contacts and the Settings tab SCR-26; '
+        'the tab not built yet says so', (tester) async {
       _usePhoneScreen(tester);
       final app = await _openHome(tester, contacts);
 
+      await app.openTab(AppTab.journey);
+      expect(find.byType(StartJourneyScreen), findsOneWidget);
       await app.openTab(AppTab.contacts);
       expect(find.byType(TrustedContactsScreen), findsOneWidget);
       await app.openTab(AppTab.settings);
       expect(find.byType(SettingsScreen), findsOneWidget);
 
-      for (final tab in [AppTab.journey, AppTab.incidents]) {
-        await app.openTab(tab);
-
-        expect(
-          tester.widget<EmptyTabScreen>(find.byType(EmptyTabScreen)).tab,
-          tab,
-        );
-        expect(find.text(app.l10n.emptyTabTitle), findsOneWidget);
-      }
+      await app.openTab(AppTab.incidents);
+      expect(
+        tester.widget<EmptyTabScreen>(find.byType(EmptyTabScreen)).tab,
+        AppTab.incidents,
+      );
+      expect(find.text(app.l10n.emptyTabTitle), findsOneWidget);
     });
 
     testWidgets('SRS 4.5 a screen opened from a main screen covers the '

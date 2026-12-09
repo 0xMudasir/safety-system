@@ -32,6 +32,10 @@
   "@hidePassword": {
     "description": "Screen-reader label of the eye button in a password field, while the password is shown (UI-7)."
   },
+  "clearText": "Clear",
+  "@clearText": {
+    "description": "Screen-reader label of the button that empties a search field, such as SCR-10's destination search (UI-7)."
+  },
   "systemName": "AI-Enabled Intelligent Personal Safety & Threat Detection System",
   "@systemName": {
     "description": "The system's full name, under the logo on SCR-01 Welcome."
@@ -781,7 +785,35 @@
   },
   "startJourney": "Start journey",
   "@startJourney": {
-    "description": "Button on the journey card of SCR-09 Home that opens the Journey tab."
+    "description": "Button on the journey card of SCR-09 Home that opens the Journey tab, and the title of SCR-10 Start journey."
+  },
+  "destinationSearchLabel": "Search for a destination",
+  "@destinationSearchLabel": {
+    "description": "Placeholder and screen-reader label of the destination search field on SCR-10 Start journey (FR-13)."
+  },
+  "destinationSearching": "Searching…",
+  "@destinationSearching": {
+    "description": "Shown under the destination search field on SCR-10 while the search runs."
+  },
+  "destinationNotFound": "No places found. Check the name, or try a nearby place.",
+  "@destinationNotFound": {
+    "description": "Shown on SCR-10 when the destination search finds nothing: what to correct (FR-13)."
+  },
+  "destinationSearchOffline": "You're offline. Connect to the internet to search for a destination.",
+  "@destinationSearchOffline": {
+    "description": "Shown on SCR-10 when the destination search can't reach the search service (FR-13, USE-6)."
+  },
+  "destinationSearchUnavailable": "Search isn't working right now. Try again in a few minutes.",
+  "@destinationSearchUnavailable": {
+    "description": "Shown on SCR-10 when the search service answers with an error (FR-13)."
+  },
+  "journeyMapLabel": "Map of your location and the destination",
+  "@journeyMapLabel": {
+    "description": "Screen-reader label of the map on SCR-10 Start journey (UI-7)."
+  },
+  "sharedLocationMapLabel": "Map of the shared location",
+  "@sharedLocationMapLabel": {
+    "description": "Screen-reader label of the map with an emergency's location on SCR-13 and SCR-20 (UI-7)."
   },
   "emptyTabTitle": "Coming soon",
   "@emptyTabTitle": {

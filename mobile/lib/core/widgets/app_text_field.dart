@@ -25,8 +25,9 @@ class AppTextField extends StatefulWidget {
     this.errorText,
     this.onChanged,
     this.onSubmitted,
+    this.onClear,
     super.key,
-  });
+  }) : assert(onClear == null || controller != null);
 
   final String label;
   final IconData icon;
@@ -56,6 +57,11 @@ class AppTextField extends StatefulWidget {
   /// Runs when the user presses the keyboard's action key, such as Done.
   final ValueChanged<String>? onSubmitted;
 
+  /// Shows a clear button at the field's end while it has text, as in SCR-10's
+  /// destination search; the button runs this. It needs [controller], which
+  /// tells when the field has text.
+  final VoidCallback? onClear;
+
   @override
   State<AppTextField> createState() => _AppTextFieldState();
 }
@@ -80,21 +86,18 @@ class _AppTextFieldState extends State<AppTextField> {
         ],
         Semantics(
           label: widget.label,
-          child: TextField(
-            controller: widget.controller,
-            keyboardType: widget.keyboardType,
-            textInputAction: widget.textInputAction,
-            autofillHints: widget.autofillHints,
-            onChanged: widget.onChanged,
-            onSubmitted: widget.onSubmitted,
-            readOnly: widget.readOnly,
-            obscureText: widget.isPassword && _hidden,
-            enableSuggestions: !widget.isPassword,
-            autocorrect: !widget.isPassword,
-            style: AppTextStyles.fieldText,
-            textAlignVertical: TextAlignVertical.center,
-            decoration: _decoration(context, hasError: hasError),
-          ),
+          child: switch ((widget.onClear, widget.controller)) {
+            (final VoidCallback onClear?, final TextEditingController text?) =>
+              ValueListenableBuilder(
+                valueListenable: text,
+                builder: (context, value, _) => _field(
+                  context,
+                  hasError: hasError,
+                  onClear: value.text.isEmpty ? null : onClear,
+                ),
+              ),
+            _ => _field(context, hasError: hasError, onClear: null),
+          },
         ),
         if (errorText != null) ...[
           const SizedBox(height: AppSpacing.xs),
@@ -107,52 +110,85 @@ class _AppTextFieldState extends State<AppTextField> {
     );
   }
 
-  InputDecoration _decoration(BuildContext context, {required bool hasError}) =>
-      InputDecoration(
-        isDense: true,
-        hintText: widget.labelInside ? widget.label : null,
-        hintStyle: AppTextStyles.fieldHint,
-        constraints: const BoxConstraints(minHeight: AppSizes.fieldHeight),
-        contentPadding: const EdgeInsetsDirectional.only(
-          end: AppSpacing.fieldInset,
-          top: AppSpacing.md,
-          bottom: AppSpacing.md,
-        ),
-        prefixIcon: Padding(
-          padding: const EdgeInsetsDirectional.only(
-            start: AppSpacing.fieldInset,
-            end: AppSpacing.sm,
-          ),
-          child: Icon(
-            widget.icon,
-            size: AppSizes.fieldIcon,
-            color: AppColors.ink,
-          ),
-        ),
-        prefixIconConstraints: const BoxConstraints(),
-        suffixIcon: widget.isPassword ? _showPasswordButton(context) : null,
-        suffixIconConstraints: const BoxConstraints(),
-        enabledBorder: _border(
-          color: hasError ? AppColors.ink : AppColors.fieldBorder,
-          hasError: hasError,
-        ),
-        focusedBorder: _border(color: AppColors.ink, hasError: hasError),
-      );
+  Widget _field(
+    BuildContext context, {
+    required bool hasError,
+    required VoidCallback? onClear,
+  }) => TextField(
+    controller: widget.controller,
+    keyboardType: widget.keyboardType,
+    textInputAction: widget.textInputAction,
+    autofillHints: widget.autofillHints,
+    onChanged: widget.onChanged,
+    onSubmitted: widget.onSubmitted,
+    readOnly: widget.readOnly,
+    obscureText: widget.isPassword && _hidden,
+    enableSuggestions: !widget.isPassword,
+    autocorrect: !widget.isPassword,
+    style: AppTextStyles.fieldText,
+    textAlignVertical: TextAlignVertical.center,
+    decoration: _decoration(context, hasError: hasError, onClear: onClear),
+  );
 
-  /// The eye sits 16 from the field's end, as in the Figma, inside a button
-  /// with a full-size touch area (UI-7).
-  Widget _showPasswordButton(BuildContext context) => Padding(
+  InputDecoration _decoration(
+    BuildContext context, {
+    required bool hasError,
+    required VoidCallback? onClear,
+  }) => InputDecoration(
+    isDense: true,
+    hintText: widget.labelInside ? widget.label : null,
+    hintStyle: AppTextStyles.fieldHint,
+    constraints: const BoxConstraints(minHeight: AppSizes.fieldHeight),
+    contentPadding: const EdgeInsetsDirectional.only(
+      end: AppSpacing.fieldInset,
+      top: AppSpacing.md,
+      bottom: AppSpacing.md,
+    ),
+    prefixIcon: Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpacing.fieldInset,
+        end: AppSpacing.sm,
+      ),
+      child: Icon(widget.icon, size: AppSizes.fieldIcon, color: AppColors.ink),
+    ),
+    prefixIconConstraints: const BoxConstraints(),
+    suffixIcon: switch (onClear) {
+      _ when widget.isPassword => _showPasswordButton(context),
+      final VoidCallback onClear => _endButton(
+        onPressed: onClear,
+        tooltip: context.l10n.clearText,
+        icon: TablerIcons.x,
+      ),
+      null => null,
+    },
+    suffixIconConstraints: const BoxConstraints(),
+    enabledBorder: _border(
+      color: hasError ? AppColors.ink : AppColors.fieldBorder,
+      hasError: hasError,
+    ),
+    focusedBorder: _border(color: AppColors.ink, hasError: hasError),
+  );
+
+  Widget _showPasswordButton(BuildContext context) => _endButton(
+    onPressed: () => setState(() => _hidden = !_hidden),
+    tooltip: _hidden ? context.l10n.showPassword : context.l10n.hidePassword,
+    icon: _hidden ? TablerIcons.eye : TablerIcons.eye_off,
+  );
+
+  /// The eye or the clear button sits 16 from the field's end, as in the
+  /// Figma, inside a button with a full-size touch area (UI-7).
+  static Widget _endButton({
+    required VoidCallback onPressed,
+    required String tooltip,
+    required IconData icon,
+  }) => Padding(
     padding: const EdgeInsetsDirectional.only(
       end: AppSpacing.lg - (AppSizes.minTouchTarget - AppSizes.fieldIcon) / 2,
     ),
     child: IconButton(
-      onPressed: () => setState(() => _hidden = !_hidden),
-      tooltip: _hidden ? context.l10n.showPassword : context.l10n.hidePassword,
-      icon: Icon(
-        _hidden ? TablerIcons.eye : TablerIcons.eye_off,
-        size: AppSizes.fieldIcon,
-        color: AppColors.ink,
-      ),
+      onPressed: onPressed,
+      tooltip: tooltip,
+      icon: Icon(icon, size: AppSizes.fieldIcon, color: AppColors.ink),
     ),
   );
 

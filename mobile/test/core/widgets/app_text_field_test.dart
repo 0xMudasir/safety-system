@@ -62,6 +62,66 @@ void main() {
       expect(find.byTooltip('Hide password'), findsOneWidget);
     });
 
+    testWidgets('UI-7 a search field shows a clear button only while it has '
+        'text, and the button says what it does', (tester) async {
+      final text = TextEditingController();
+      addTearDown(text.dispose);
+      var cleared = 0;
+      await pumpThemed(
+        tester,
+        AppTextField(
+          label: 'Search for a destination',
+          icon: TablerIcons.search,
+          labelInside: true,
+          controller: text,
+          onClear: () => cleared++,
+        ),
+      );
+
+      expect(find.byTooltip('Clear'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'Air');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Clear'));
+
+      expect(cleared, 1);
+      expect(
+        tester
+            .getSize(
+              find.ancestor(
+                of: find.byTooltip('Clear'),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .height,
+        greaterThanOrEqualTo(AppSizes.minTouchTarget),
+      );
+
+      text.clear();
+      await tester.pump();
+
+      expect(find.byTooltip('Clear'), findsNothing);
+    });
+
+    testWidgets("UI-6 the clear button's label is in Urdu when the app is", (
+      tester,
+    ) async {
+      final text = TextEditingController(text: 'Air');
+      addTearDown(text.dispose);
+      await pumpThemed(
+        tester,
+        AppTextField(
+          label: 'Search',
+          icon: TablerIcons.search,
+          controller: text,
+          onClear: () {},
+        ),
+        language: AppLanguage.urdu,
+      );
+
+      expect(find.byTooltip('صاف کریں'), findsOneWidget);
+    });
+
     testWidgets("UI-6 the eye button's label is in Urdu when the app is", (
       tester,
     ) async {

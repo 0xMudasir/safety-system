@@ -11,6 +11,8 @@ import 'package:safetysystem/core/platform/background_location.dart';
 import 'package:safetysystem/core/platform/device_details.dart';
 import 'package:safetysystem/core/platform/local_notifications.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
+import 'package:safetysystem/core/platform/map_view.dart';
+import 'package:safetysystem/core/platform/mapbox_map_view.dart';
 import 'package:safetysystem/core/platform/phone_access.dart';
 import 'package:safetysystem/core/platform/phone_contacts.dart';
 import 'package:safetysystem/core/platform/plugin_phone_access.dart';
@@ -93,6 +95,12 @@ final phoneContactsProvider = Provider<PhoneContacts>(
 final locationSourceProvider = Provider<LocationSource>(
   (ref) => GeolocatorLocationSource(logger: ref.watch(appLoggerProvider)),
 );
+
+/// The app's maps: Mapbox (SRS 5.2).
+final mapViewProvider = Provider<MapViewBuilder>((ref) {
+  final logger = ref.watch(appLoggerProvider);
+  return (scene) => MapboxMapView(scene: scene, logger: logger);
+});
 
 /// Keeps the app running with the location while an emergency goes on and
 /// the app is in the background or closed (FR-24, D-043).

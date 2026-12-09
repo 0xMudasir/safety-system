@@ -110,4 +110,20 @@ abstract final class AppConstants {
   /// shows at most [destinationSearchResults] places (FR-13, DECISIONS B-3).
   static const destinationSearchMinLength = 3;
   static const destinationSearchResults = 5;
+
+  /// The search runs once the user stops typing for this long, so it doesn't
+  /// search for every letter (DECISIONS B-3).
+  static const destinationSearchPause = Duration(milliseconds: 400);
+
+  /// How close a map shows one marker, and the closest it frames several:
+  /// streets and their names (SRS 5.2).
+  static const mapZoom = 15.0;
+
+  /// The width of Mapbox's whole world at zoom 0, in logical pixels: each
+  /// zoom level doubles it (SRS 5.2).
+  static const mapTileSize = 512.0;
+
+  /// How long SCR-10 waits for the phone's location to show it on the map,
+  /// after showing the last known one (FR-13).
+  static const mapLocationTimeLimit = Duration(seconds: 10);
 }

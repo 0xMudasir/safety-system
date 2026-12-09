@@ -23,6 +23,7 @@ import 'package:safetysystem/features/emergency/presentation/safety_check_screen
 import 'package:safetysystem/features/home/presentation/empty_tab_screen.dart';
 import 'package:safetysystem/features/home/presentation/home_screen.dart';
 import 'package:safetysystem/features/home/presentation/main_shell.dart';
+import 'package:safetysystem/features/journey/presentation/start_journey_screen.dart';
 import 'package:safetysystem/features/onboarding/presentation/app_blocked_screen.dart';
 import 'package:safetysystem/features/onboarding/presentation/before_you_start_screen.dart';
 import 'package:safetysystem/features/settings/presentation/safety_settings_screen.dart';
@@ -45,8 +46,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             MainShell(location: state.uri.path, child: child),
         routes: [
           _tab(AppRoute.home, const HomeScreen()),
-          // TODO(J1): SCR-10 Start journey.
-          _tab(AppRoute.journey, const EmptyTabScreen(tab: AppTab.journey)),
+          _tab(AppRoute.journey, const StartJourneyScreen()),
           _tab(AppRoute.trustedContacts, const TrustedContactsScreen()),
           // TODO(I1): SCR-22 Incidents.
           _tab(AppRoute.incidents, const EmptyTabScreen(tab: AppTab.incidents)),

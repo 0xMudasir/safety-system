@@ -62,4 +62,7 @@ abstract final class AppColors {
 
   /// Behind a dialog: black at 60 %.
   static const scrim = Color(0x99000000);
+
+  /// The soft circle around a map marker: ink at 12 %.
+  static const mapHalo = Color(0x1F111111);
 }

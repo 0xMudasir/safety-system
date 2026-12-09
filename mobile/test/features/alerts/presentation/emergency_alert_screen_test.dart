@@ -3,7 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:safetysystem/core/formatting/coordinates.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/network/api_failure.dart';
+import 'package:safetysystem/core/platform/map_view.dart';
+import 'package:safetysystem/core/theme/app_dimensions.dart';
 import 'package:safetysystem/core/widgets/app_header.dart';
+import 'package:safetysystem/core/widgets/app_map.dart';
 import 'package:safetysystem/core/widgets/banners.dart';
 import 'package:safetysystem/features/alerts/presentation/emergency_alert_screen.dart';
 import 'package:safetysystem/features/home/presentation/home_screen.dart';
@@ -11,6 +14,7 @@ import 'package:safetysystem/features/home/presentation/home_screen.dart';
 import '../../../support/account_app.dart';
 import '../../../support/account_harness.dart';
 import '../../../support/database_rows.dart';
+import '../../../support/fake_map.dart';
 import '../../../support/received_alerts.dart';
 
 /// A phone-sized screen: 360 x 780.
@@ -85,6 +89,26 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(OfflineBanner), findsNothing);
+      expect(
+        shownMap(tester),
+        const MapScene([
+          MapMarker(
+            MapMarkerKind.sharedLocation,
+            latitude: 33.684422,
+            longitude: 73.047882,
+          ),
+        ]),
+      );
+      expect(
+        tester.getTopLeft(find.byType(FakeMap)).dy,
+        lessThan(
+          tester.getTopLeft(find.text(l10n.emergencyAlertLatestLocation)).dy,
+        ),
+        reason: 'the map is above the card',
+      );
+      final map = tester.widget<AppMap>(find.byType(AppMap));
+      expect(map.label, l10n.sharedLocationMapLabel);
+      expect(map.height, AppSizes.journeyMapHeight);
     });
 
     testWidgets('FR-24 before their phone has shared a location, the card '
@@ -98,6 +122,7 @@ void main() {
         find.text(app.l10n.emergencyAlertRecordedAt(_recordedTime())),
         findsNothing,
       );
+      expect(find.byType(FakeMap), findsNothing);
     });
 
     testWidgets('A5.7 FR-24 while SCR-20 is open, the location is read again '

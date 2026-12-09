@@ -10,7 +10,10 @@ import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/platform/location_source.dart';
+import 'package:safetysystem/core/platform/map_view.dart';
+import 'package:safetysystem/core/theme/app_dimensions.dart';
 import 'package:safetysystem/core/widgets/app_header.dart';
+import 'package:safetysystem/core/widgets/app_map.dart';
 import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
 import 'package:safetysystem/core/widgets/status_chip.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
@@ -25,6 +28,7 @@ import '../../../support/account_harness.dart';
 import '../../../support/account_stage.dart';
 import '../../../support/database_rows.dart';
 import '../../../support/fake_alert_channels.dart';
+import '../../../support/fake_map.dart';
 
 /// The hold completes on the first frame after its 2 seconds.
 const _oneFrame = Duration(milliseconds: 16);
@@ -530,8 +534,9 @@ void main() {
       expect(find.text(app.l10n.alertFailed), findsOneWidget);
     });
 
-    testWidgets('FR-36 the location card says when the location was taken, or '
-        'that it is unavailable', (tester) async {
+    testWidgets('FR-24 FR-36 the location card shows the location on a map '
+        'and says when it was taken, or that it is unavailable, without a '
+        'map', (tester) async {
       _usePhoneScreen(tester);
       final app = await _openApp(
         tester,
@@ -541,6 +546,7 @@ void main() {
       );
       final incident = (await _incidents(harness)).single;
       expect(find.text(app.l10n.emergencyLocationFinding), findsOneWidget);
+      expect(find.byType(FakeMap), findsNothing);
 
       final takenAt = harness.clock.now();
       await harness.incidents.saveLocation(
@@ -564,6 +570,19 @@ void main() {
         find.text(app.l10n.emergencyLocationUpdated(time)),
         findsOneWidget,
       );
+      expect(
+        shownMap(tester),
+        const MapScene([
+          MapMarker(
+            MapMarkerKind.sharedLocation,
+            latitude: 33.6844,
+            longitude: 73.0479,
+          ),
+        ]),
+      );
+      final map = tester.widget<AppMap>(find.byType(AppMap));
+      expect(map.height, AppSizes.cardMapHeight);
+      expect(map.label, app.l10n.sharedLocationMapLabel);
 
       await harness.incidents.saveLocation(
         LocationEvidence(
@@ -575,6 +594,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(app.l10n.emergencyLocationUnavailable), findsOneWidget);
+      expect(find.byType(FakeMap), findsNothing);
     });
 
     testWidgets('FR-25 USE-6 while a contact waits for a retry, a note above '

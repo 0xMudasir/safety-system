@@ -55,13 +55,13 @@ final class MapboxPlaceSearch implements PlaceSearch {
   }
 }
 
-PlaceSearchFailure _failureOf(DioException exception) {
-  final response = exception.response;
-  if (exception.type == DioExceptionType.badResponse && response != null) {
-    return PlaceSearchUnavailable(response.statusCode);
-  }
-  return PlaceSearchUnreachable(exception);
-}
+/// Unavailable when Mapbox answered with an error; unreachable when no answer
+/// came.
+PlaceSearchFailure _failureOf(DioException exception) =>
+    switch (exception.response) {
+      final response? => PlaceSearchUnavailable(response.statusCode),
+      null => PlaceSearchUnreachable(exception),
+    };
 
 /// The places of a Search Box answer, a GeoJSON feature collection. A place
 /// without a name or coordinates is left out.

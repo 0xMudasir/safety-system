@@ -9,9 +9,13 @@ import 'package:safetysystem/core/l10n/language_controller.dart';
 /// (UI-6, D-023), for what shows without a screen, such as the ongoing
 /// notifications of power-button SOS and background location, which run
 /// with the app closed.
-final appTextsProvider = Provider<AppLocalizations>((ref) {
-  final language =
+final appTextsProvider = Provider<AppLocalizations>(
+  (ref) => lookupAppLocalizations(ref.watch(appLanguageProvider).locale),
+);
+
+/// The app's language: the user's choice, else the phone's (UI-6, D-023).
+final appLanguageProvider = Provider<AppLanguage>(
+  (ref) =>
       ref.watch(languageProvider) ??
-      AppLanguage.of(PlatformDispatcher.instance.locale);
-  return lookupAppLocalizations(language.locale);
-});
+      AppLanguage.of(PlatformDispatcher.instance.locale),
+);

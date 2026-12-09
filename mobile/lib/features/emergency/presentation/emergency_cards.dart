@@ -5,10 +5,12 @@ import 'package:safetysystem/core/formatting/clock_time.dart';
 import 'package:safetysystem/core/formatting/name_list.dart';
 import 'package:safetysystem/core/l10n/generated/app_localizations.dart';
 import 'package:safetysystem/core/l10n/l10n.dart';
+import 'package:safetysystem/core/platform/map_view.dart';
 import 'package:safetysystem/core/theme/app_colors.dart';
 import 'package:safetysystem/core/theme/app_dimensions.dart';
 import 'package:safetysystem/core/theme/app_text_styles.dart';
 import 'package:safetysystem/core/widgets/app_card.dart';
+import 'package:safetysystem/core/widgets/app_map.dart';
 import 'package:safetysystem/core/widgets/initials_avatar.dart';
 import 'package:safetysystem/core/widgets/status_chip.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_overview.dart';
@@ -32,38 +34,57 @@ class EmergencyLocationCard extends StatelessWidget {
         clockTimeOf(context, taken.recordedAt),
       ),
     };
+    final fix = overview.location?.fix;
     return MergeSemantics(
       child: AppCard(
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              TablerIcons.map_pin,
-              size: AppSizes.cardIcon,
-              color: AppColors.ink,
-            ),
-            const SizedBox(width: AppSpacing.marker),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    names.isEmpty
-                        ? l10n.emergencyLocationOwn
-                        : l10n.emergencyLocationSharing,
-                    style: AppTextStyles.rowTitle,
+            Row(
+              children: [
+                const Icon(
+                  TablerIcons.map_pin,
+                  size: AppSizes.cardIcon,
+                  color: AppColors.ink,
+                ),
+                const SizedBox(width: AppSpacing.marker),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        names.isEmpty
+                            ? l10n.emergencyLocationOwn
+                            : l10n.emergencyLocationSharing,
+                        style: AppTextStyles.rowTitle,
+                      ),
+                      if (names.isNotEmpty)
+                        Text(
+                          l10n.emergencyLocationWith(nameListOf(names, l10n)),
+                          style: AppTextStyles.rowSubtitle,
+                        ),
+                      Text(status, style: AppTextStyles.rowSubtitle),
+                    ],
                   ),
-                  if (names.isNotEmpty)
-                    Text(
-                      l10n.emergencyLocationWith(nameListOf(names, l10n)),
-                      style: AppTextStyles.rowSubtitle,
-                    ),
-                  Text(status, style: AppTextStyles.rowSubtitle),
-                  // TODO(J1): the map with the user's location, once the
-                  // Mapbox map is built.
-                ],
-              ),
+                ),
+              ],
             ),
+            if (fix != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              AppMap(
+                scene: MapScene([
+                  MapMarker(
+                    MapMarkerKind.sharedLocation,
+                    latitude: fix.latitude,
+                    longitude: fix.longitude,
+                  ),
+                ]),
+                label: l10n.sharedLocationMapLabel,
+                height: AppSizes.cardMapHeight,
+              ),
+            ],
           ],
         ),
       ),

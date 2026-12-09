@@ -4,16 +4,20 @@ import 'package:safetysystem/core/config/app_config.dart';
 const _secureAddress = 'https://api.example.org/api/v1';
 const _localAddress = 'http://10.0.2.2:3000/api/v1';
 
+const _publicToken = 'pk.test-public-token';
+
 const _buildName = '0.1.0';
 const _buildNumber = '7';
 
 AppConfig _parse(
   String? apiBaseUrl, {
   bool isRelease = false,
+  String? mapboxAccessToken = _publicToken,
   String? buildName = _buildName,
   String? buildNumber = _buildNumber,
 }) => AppConfig.parse({
   ConfigKey.apiBaseUrl: ?apiBaseUrl,
+  ConfigKey.mapboxAccessToken: ?mapboxAccessToken,
   ConfigKey.buildName: ?buildName,
   ConfigKey.buildNumber: ?buildNumber,
 }, isRelease: isRelease);
@@ -56,6 +60,27 @@ void main() {
     ]) {
       test('stops the app when the backend address is "$invalid"', () {
         expect(() => _parse(invalid), _refusesBackendAddress);
+      });
+    }
+
+    test('reads the Mapbox public token from the build settings (SRS 5.2)', () {
+      expect(
+        _parse(_secureAddress, isRelease: true).mapboxAccessToken,
+        _publicToken,
+      );
+    });
+
+    for (final refused in [null, '', 'pk.', 'sk.test-secret-token', 'token']) {
+      test('stops the app when the Mapbox token is "$refused": only a public '
+          'one may be built into the app', () {
+        expect(
+          () => _parse(_secureAddress, mapboxAccessToken: refused),
+          throwsA(
+            isA<ConfigException>().having((error) => error.keys, 'keys', [
+              ConfigKey.mapboxAccessToken,
+            ]),
+          ),
+        );
       });
     }
 

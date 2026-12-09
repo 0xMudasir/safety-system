@@ -26,6 +26,12 @@ dependencies:
   flutter_secure_storage: 11.2.0
   go_router: 17.5.0
   intl: 0.20.3
+  mapbox_maps_flutter: 3.36.1
+  # The Mapbox SDK's own parts, pinned to the same release: it accepts any newer
+  # 3.x of them, which may not compile with it (DECISIONS A1.1).
+  mapbox_maps_flutter_mobile: 3.36.1
+  mapbox_maps_flutter_platform_interface: 3.36.1
+  mapbox_maps_flutter_web: 3.36.1
   material_ui: 1.12.0
   path_provider: 2.1.6
   phone_numbers_parser: 9.2.4

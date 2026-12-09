@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import 'package:safetysystem/app.dart';
 import 'package:safetysystem/core/config/app_config.dart';
 import 'package:safetysystem/core/database/database_key_store.dart';
@@ -22,7 +23,8 @@ import 'package:safetysystem/features/push/background_push.dart';
 import 'package:safetysystem/features/push/presentation/push_controller.dart';
 
 /// Starts the app. The build settings are read first, so a missing one stops
-/// the app at once instead of failing later. The date and time formats of
+/// the app at once instead of failing later, and Mapbox gets the public token
+/// (SRS 5.2). The date and time formats of
 /// every language are loaded, because Flutter loads them only once a screen
 /// shows, and an alert SMS may be written without one (CI-5). Then Firebase
 /// starts, from the app files the team provides (DECISIONS D-026), the
@@ -37,6 +39,7 @@ import 'package:safetysystem/features/push/presentation/push_controller.dart';
 Future<void> bootstrap() async {
   final config = AppConfig.fromEnvironment();
   WidgetsFlutterBinding.ensureInitialized();
+  MapboxOptions.setAccessToken(config.mapboxAccessToken);
   await initializeDateFormatting();
   await Firebase.initializeApp();
   FirebaseMessaging.onBackgroundMessage(showBackgroundPush);

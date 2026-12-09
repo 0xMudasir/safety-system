@@ -1,13 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safetysystem/core/platform/ongoing_notice.dart';
 import 'package:safetysystem/core/platform/power_button.dart';
 import 'package:safetysystem/features/emergency/domain/power_button_sos_service.dart';
 
 import '../../../support/fake_power_button.dart';
 import '../../../support/recording_logger.dart';
 
-const _notice = PowerButtonNotice(
+const _notice = OngoingNotice(
   title: 'Power-button SOS is on',
   text: 'Press the power button 3 times within 3 seconds to start SOS.',
   channelName: 'Power-button SOS',

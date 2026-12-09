@@ -50,23 +50,36 @@ final class IncidentStore implements LocalIncidents {
       );
 
   @override
-  Future<void> saveLocation(LocationEvidence evidence) {
-    final fix = evidence.fix;
-    return _database
-        .into(_database.evidence)
-        .insert(
-          EvidenceCompanion.insert(
-            id: evidence.id,
-            incidentId: evidence.incidentId,
-            type: EvidenceType.location,
-            latitude: Value(fix?.latitude),
-            longitude: Value(fix?.longitude),
-            accuracyMeters: Value(fix?.accuracyMeters),
-            locationAvailable: Value(evidence.isAvailable),
-            recordedAt: evidence.recordedAt,
-          ),
-        );
-  }
+  Future<bool> saveLocation(LocationEvidence evidence) =>
+      _database.transaction(() async {
+        if (!await _isActive(evidence.incidentId)) {
+          return false;
+        }
+        final fix = evidence.fix;
+        await _database
+            .into(_database.evidence)
+            .insert(
+              EvidenceCompanion.insert(
+                id: evidence.id,
+                incidentId: evidence.incidentId,
+                type: EvidenceType.location,
+                latitude: Value(fix?.latitude),
+                longitude: Value(fix?.longitude),
+                accuracyMeters: Value(fix?.accuracyMeters),
+                locationAvailable: Value(evidence.isAvailable),
+                recordedAt: evidence.recordedAt,
+              ),
+            );
+        return true;
+      });
+
+  @override
+  Future<LocationEvidence?> latestLocation(String incidentId) =>
+      _latestLocation(incidentId, knownOnly: false);
+
+  @override
+  Future<LocationEvidence?> latestKnownLocation(String incidentId) =>
+      _latestLocation(incidentId, knownOnly: true);
 
   @override
   Future<void> end(String incidentId, DateTime endedAt) =>
@@ -112,17 +125,35 @@ final class IncidentStore implements LocalIncidents {
             status: alertOf[contact.id]?.status ?? AlertStatus.pending,
           ),
       ],
-      location: await _latestLocation(incidentId),
+      location: await latestLocation(incidentId),
     );
   }
 
-  Future<LocationEvidence?> _latestLocation(String incidentId) async {
+  Future<bool> _isActive(String incidentId) async {
+    final incident =
+        await (_database.select(_database.incidents)..where(
+              (incident) =>
+                  incident.id.equals(incidentId) & incident.endedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    return incident != null;
+  }
+
+  /// The newest location reading of [incidentId]; with [knownOnly], the
+  /// newest the phone had.
+  Future<LocationEvidence?> _latestLocation(
+    String incidentId, {
+    required bool knownOnly,
+  }) async {
     final row =
         await (_database.select(_database.evidence)
               ..where(
                 (evidence) =>
                     evidence.incidentId.equals(incidentId) &
-                    evidence.type.equalsValue(EvidenceType.location),
+                    evidence.type.equalsValue(EvidenceType.location) &
+                    (knownOnly
+                        ? evidence.locationAvailable.equals(true)
+                        : const Constant(true)),
               )
               ..orderBy([(evidence) => OrderingTerm.desc(evidence.recordedAt)])
               ..limit(1))

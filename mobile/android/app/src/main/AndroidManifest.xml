@@ -15,6 +15,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- The location of an emergency, shared with the app in the background
+         or closed (FR-24, D-043). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <application
         android:label="PINGO"
         android:name="${applicationName}"
@@ -54,8 +57,16 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Listens for the power-button pattern that starts an emergency (SOS) while the app is closed and the phone is locked." />
         </service>
+        <!-- The location of an emergency, every 15 s with the app in the
+             background or closed (FR-24, DECISIONS A5.7, D-043). -->
+        <service
+            android:name=".LocationService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+        <!-- Starts power-button SOS and the emergency's location again after
+             a restart or an update (D-037, D-043). -->
         <receiver
-            android:name=".PowerButtonBootReceiver"
+            android:name=".BootReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>

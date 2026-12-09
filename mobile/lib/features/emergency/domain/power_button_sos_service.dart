@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/logging/app_logger.dart';
+import 'package:safetysystem/core/platform/ongoing_notice.dart';
 import 'package:safetysystem/core/platform/power_button.dart';
 import 'package:safetysystem/features/emergency/domain/press_pattern.dart';
 
@@ -22,7 +23,7 @@ final class PowerButtonSosService {
   /// At start-up: whether it is on, or null when the phone can't say (UC-03
   /// E1). While it is on, the phone listens again with [notice], as the app
   /// may have been stopped or updated.
-  Future<bool?> start(PowerButtonNotice notice) async {
+  Future<bool?> start(OngoingNotice notice) async {
     if (!isAvailable) {
       return null;
     }
@@ -40,7 +41,7 @@ final class PowerButtonSosService {
   }
 
   /// Throws [PowerButtonFailure], and it stays off.
-  Future<void> turnOn(PowerButtonNotice notice) async {
+  Future<void> turnOn(OngoingNotice notice) async {
     await _button.turnOn(notice);
     _logger.info('Power-button SOS turned on');
   }
@@ -53,7 +54,7 @@ final class PowerButtonSosService {
 
   /// Listens again with [notice], for example in a new language. A failure
   /// is only logged: the presses are still heard while the app runs.
-  Future<void> keepListening(PowerButtonNotice notice) async {
+  Future<void> keepListening(OngoingNotice notice) async {
     try {
       await _button.keepListening(notice);
     } on PowerButtonFailure catch (failure, stackTrace) {

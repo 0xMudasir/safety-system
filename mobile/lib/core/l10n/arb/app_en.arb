@@ -1076,6 +1076,22 @@
   "@powerButtonChannelDescription": {
     "description": "Description of the power-button SOS notification channel, shown in the phone's settings."
   },
+  "backgroundNoticeTitle": "PINGO is running",
+  "@backgroundNoticeTitle": {
+    "description": "Title of the ongoing notification while the app keeps sharing the user's location in the background during an emergency (FR-24, D-043). It must not mention the emergency (FR-3)."
+  },
+  "backgroundNoticeText": "Tap to open the app.",
+  "@backgroundNoticeText": {
+    "description": "Text of the ongoing notification while the app works in the background during an emergency. It must not mention the emergency (FR-3)."
+  },
+  "backgroundChannelName": "Background activity",
+  "@backgroundChannelName": {
+    "description": "Name of the notification channel for the app's work in the background, shown in the phone's settings."
+  },
+  "backgroundChannelDescription": "Shows while PINGO works in the background.",
+  "@backgroundChannelDescription": {
+    "description": "Description of the background activity notification channel, shown in the phone's settings."
+  },
   "emergencyAlertTitle": "Emergency alert",
   "@emergencyAlertTitle": {
     "description": "SCR-20 header before the backend has answered, and once the emergency is no longer shown (FR-22)."

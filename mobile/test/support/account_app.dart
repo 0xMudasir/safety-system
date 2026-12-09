@@ -16,6 +16,7 @@ import 'package:safetysystem/features/account/presentation/account_controller.da
 import 'package:safetysystem/features/alerts/presentation/alert_opener.dart';
 import 'package:safetysystem/features/alerts/presentation/alert_retry_controller.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
+import 'package:safetysystem/features/emergency/presentation/emergency_location_sharing_provider.dart';
 import 'package:safetysystem/features/emergency/presentation/power_button_sos_controller.dart';
 import 'package:safetysystem/features/onboarding/presentation/access_controller.dart';
 import 'package:safetysystem/features/onboarding/presentation/access_row.dart';
@@ -59,12 +60,15 @@ final class AccountApp {
   }
 
   /// What `bootstrap.dart` does at start-up: the stage from the sign-in kept
-  /// on the phone, any emergency going on and the retries of its alerts, the
-  /// check of the phone's permissions and settings, then power-button SOS.
+  /// on the phone, any emergency going on, the retries of its alerts and the
+  /// sharing of its location, the check of the phone's permissions and
+  /// settings, then power-button SOS.
   Future<void> restore() async {
     await _container.read(accountProvider.notifier).restore();
     await _container.read(emergencyProvider.notifier).restore();
-    _container.read(alertRetryProvider);
+    _container
+      ..read(alertRetryProvider)
+      ..read(emergencyLocationSharingProvider);
     await _container.read(accessProvider.notifier).refresh();
     await _container.read(powerButtonSosProvider.notifier).start();
     await tester.pumpAndSettle();

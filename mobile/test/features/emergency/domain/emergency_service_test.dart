@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/features/emergency/data/incident_store.dart';
 import 'package:safetysystem/features/emergency/data/safe_audience_store.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_overview.dart';
@@ -42,7 +43,14 @@ final class _FullStorage implements LocalIncidents {
   Future<void> save(String userId, Incident incident) async => throw _diskFull;
 
   @override
-  Future<void> saveLocation(LocationEvidence evidence) async => throw _diskFull;
+  Future<bool> saveLocation(LocationEvidence evidence) async => throw _diskFull;
+
+  @override
+  Future<LocationEvidence?> latestLocation(String incidentId) async => null;
+
+  @override
+  Future<LocationEvidence?> latestKnownLocation(String incidentId) async =>
+      null;
 
   @override
   Future<void> end(String incidentId, DateTime endedAt) async =>
@@ -296,7 +304,7 @@ void main() {
         expect(row.latitude, location.fix!.latitude);
         expect(row.longitude, location.fix!.longitude);
         expect(row.accuracyMeters, location.fix!.accuracyMeters);
-        expect(location.timeLimits, [AppConstants.startLocationTimeLimit]);
+        expect(location.timeLimits, [AppConstants.emergencyLocationTimeLimit]);
       },
     );
 
@@ -305,7 +313,7 @@ void main() {
       location.fix = null;
       final service = serviceOver(store);
       final active = await service.start(IncidentTrigger.manual);
-      clock.advance(AppConstants.startLocationTimeLimit);
+      clock.advance(AppConstants.emergencyLocationTimeLimit);
 
       await service.followUp(active.incident);
 
@@ -351,6 +359,184 @@ void main() {
         expect(message, isNot(contains('${fix.latitude}')));
         expect(message, isNot(contains('${fix.longitude}')));
       }
+    });
+  });
+
+  group('The location while the emergency goes on (FR-24, FR-36, SEC-6, '
+      'PRV-3)', () {
+    const limit = AppConstants.emergencyLocationTimeLimit;
+    final earlier = LocationFix(
+      latitude: 33.6812,
+      longitude: 73.0431,
+      accuracyMeters: 40,
+      recordedAt: DateTime.utc(2026, 12, 7, 22, 20),
+    );
+    final later = LocationFix(
+      latitude: 33.6871,
+      longitude: 73.0502,
+      accuracyMeters: 8,
+      recordedAt: DateTime.utc(2026, 12, 7, 22, 31, 20),
+    );
+
+    /// An emergency going on; the clock is past the phone's first fix.
+    Future<(EmergencyService, Incident)> started() async {
+      final service = serviceOver(store);
+      final active = await service.start(IncidentTrigger.manual);
+      clock.advance(limit);
+      return (service, active.incident);
+    }
+
+    List<bool> shared() => [
+      for (final evidence in sync.locations) evidence.isAvailable,
+    ];
+
+    test('FR-24 A5.7 each reading keeps where the user is now and queues it '
+        'for the contacts (API-13)', () async {
+      final (service, incident) = await started();
+      final first = location.fix!;
+
+      await service.recordLocation(incident);
+      location.fix = later;
+      await service.recordLocation(incident);
+
+      expect(sync.locations, [
+        LocationEvidence(
+          id: 'id-2',
+          incidentId: incident.id,
+          fix: first,
+          recordedAt: first.recordedAt,
+        ),
+        LocationEvidence(
+          id: 'id-3',
+          incidentId: incident.id,
+          fix: later,
+          recordedAt: later.recordedAt,
+        ),
+      ]);
+      expect(await store.latestLocation(incident.id), sync.locations.last);
+      expect(location.timeLimits, [limit, limit]);
+      expect(location.lastKnownReads, 0);
+    });
+
+    test('UC-08 E1 FR-24 when the phone finds no location in time, the last '
+        'known one is shared with the time it was taken, and the location is '
+        'recorded as unavailable', () async {
+      location
+        ..fix = null
+        ..lastKnownFix = earlier;
+      final (service, incident) = await started();
+
+      await service.recordLocation(incident);
+
+      expect(sync.locations, [
+        LocationEvidence(
+          id: 'id-2',
+          incidentId: incident.id,
+          fix: earlier,
+          recordedAt: earlier.recordedAt,
+        ),
+        LocationEvidence(
+          id: 'id-3',
+          incidentId: incident.id,
+          fix: null,
+          recordedAt: clock.now(),
+        ),
+      ]);
+      expect(
+        await store.latestKnownLocation(incident.id),
+        sync.locations.first,
+      );
+      expect((await store.latestLocation(incident.id))?.isAvailable, isFalse);
+    });
+
+    test('UC-11 E1 the location is recorded as unavailable once, until one '
+        'is found again', () async {
+      location.fix = null;
+      final (service, incident) = await started();
+
+      await service.recordLocation(incident);
+      await service.recordLocation(incident);
+      expect(shared(), [false]);
+
+      location.fix = later;
+      await service.recordLocation(incident);
+      location.fix = null;
+      clock.advance(AppConstants.emergencyLocationInterval);
+      await service.recordLocation(incident);
+      await service.recordLocation(incident);
+
+      expect(shared(), [false, true, false]);
+      expect((await evidenceRows()).length, 3);
+    });
+
+    test('FR-24 a last known location no newer than one kept is not shared '
+        'again; a newer one is', () async {
+      final (service, incident) = await started();
+      final first = location.fix!;
+      await service.recordLocation(incident);
+      location
+        ..fix = null
+        ..lastKnownFix = first;
+
+      await service.recordLocation(incident);
+      await service.recordLocation(incident);
+      expect(shared(), [true, false]);
+
+      location.lastKnownFix = later;
+      clock.advance(AppConstants.emergencyLocationInterval);
+      await service.recordLocation(incident);
+
+      expect(sync.locations.map((evidence) => evidence.fix), [
+        first,
+        null,
+        later,
+        null,
+      ]);
+    });
+
+    test('SEC-6 PRV-3 a reading that comes after the emergency ended is '
+        'neither kept nor sent', () async {
+      final (service, incident) = await started();
+      location.holdAnswer = Completer<void>();
+      final reading = service.recordLocation(incident);
+
+      await service.end(incident);
+      location.holdAnswer!.complete();
+      await reading;
+
+      expect(await evidenceRows(), isEmpty);
+      expect(sync.locations, isEmpty);
+      expect(errorsLogged(), isEmpty);
+    });
+
+    test('SEC-6 PRV-3 nor is the last known location, nor that the location '
+        'is unavailable, once the emergency ended', () async {
+      location
+        ..fix = null
+        ..lastKnownFix = earlier;
+      final (service, incident) = await started();
+      location.holdAnswer = Completer<void>();
+      final reading = service.recordLocation(incident);
+
+      await service.end(incident);
+      location.holdAnswer!.complete();
+      await reading;
+
+      expect(await evidenceRows(), isEmpty);
+      expect(sync.locations, isEmpty);
+    });
+
+    test('BR-14 a reading the phone cannot keep is logged, and the emergency '
+        'goes on', () async {
+      final (_, incident) = await started();
+
+      await serviceOver(_FullStorage()).recordLocation(incident);
+
+      expect(errorsLogged(), [
+        'The location of an emergency could not be kept',
+      ]);
+      expect(sync.locations, isEmpty);
+      expect(await store.active(userId), incident);
     });
   });
 

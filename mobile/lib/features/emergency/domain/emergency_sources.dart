@@ -12,7 +12,16 @@ abstract interface class LocalIncidents {
   /// full.
   Future<void> save(String userId, Incident incident);
 
-  Future<void> saveLocation(LocationEvidence evidence);
+  /// Saves [evidence] only while its emergency hasn't ended, checked in the
+  /// same step, so no location is kept once it has (PRV-3). Returns whether
+  /// it was saved. Throws when the phone can't save it.
+  Future<bool> saveLocation(LocationEvidence evidence);
+
+  /// The newest location reading kept for [incidentId], available or not.
+  Future<LocationEvidence?> latestLocation(String incidentId);
+
+  /// The newest location kept for [incidentId] that the phone had (FR-24).
+  Future<LocationEvidence?> latestKnownLocation(String incidentId);
 
   /// Records when the incident ended, once: an incident that has ended keeps
   /// its end time (CLAUDE.md §4.4).

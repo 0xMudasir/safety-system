@@ -1500,6 +1500,56 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
   - FR-27: a failed attempt shows as `retrying` while the emergency is active, and `failed` once it ends; an SMS whose result the phone never got stays `pending`.
   - API-18: a contact with a successful SMS alert gets no push, and that SMS alert is returned as the contact's entry.
 
+### D-043 · Emergency location sharing (step C5)
+- Date: 2026-12-09 · Step: C5 · Decided by: team (location in the background from C5) and developer (the rest)
+- Decision:
+  - **When (FR-24, A5.7, SEC-6, PRV-3):** while an emergency is active, the phone records the user's location every 15 s (`AppConstants.emergencyLocationInterval`) after the reading at its start (E1), and queues each reading for the backend (API-13, emergency priority). There SCR-20 shows the newest one (API-21, read every 15 s).
+    - Readings run one at a time; a tick while one is under way starts none.
+    - A safety check waiting for an answer is not an emergency: nothing is recorded until help is requested or the check escalates.
+    - After a restart with an emergency going on, the first reading comes 15 s after the app starts.
+  - **One reading (FR-24, FR-36, UC-08 E1, UC-11 E1):** the phone's location now, with 10 s to find it (`emergencyLocationTimeLimit`, which replaces E1's `startLocationTimeLimit`). When it finds none in time:
+    - the last location the phone found (its last known) is kept and shared with the time it was taken, if it is newer than every location kept for the emergency, so the contacts see when it was recorded;
+    - and the location is recorded as unavailable, **once** until a location is found again, so SCR-13 says "Location unavailable" without a new row every 15 s. The backend already leaves unavailable readings out of API-21, so the contacts keep the last known location and its time.
+  - **The end (SEC-6, PRV-3):** "I'm safe" stops the readings at once. The phone keeps a reading only while its emergency hasn't ended, checked in the same database transaction as the save (`IncidentStore.saveLocation` returns whether it kept it), and queues only what it kept. A reading under way when the emergency ends is dropped. Readings kept before the end may still reach the backend after it, when the phone was offline; the contacts no longer see them (API-21 lists only active emergencies).
+  - **In the background (team: from C5; ADR-13, A3.13):** while an emergency is active, a second small Kotlin foreground service, `LocationService`, of type `location`, keeps the app's process and Dart code running with the app in the background or closed and the phone locked. Without it Android 14 and later freeze the app (D-036).
+    - It is separate from `PowerButtonService`, so turning power-button SOS off never stops the sharing. J3 can reuse it for journeys.
+    - Dart starts it when an emergency starts, or goes on after a restart, and stops it when the emergency ends, at sign-out, and at start-up when no emergency is going on (`EmergencyLocationSharing`, through `BackgroundLocation` in `lib/core/platform/`).
+    - It starts only when Android allows it: location allowed, and from the background "Allow all the time" (onboarding asks for both, FR-50). Otherwise the refusal is logged at ERROR, and the location is still shared while the app runs.
+    - `BootReceiver` (renamed from `PowerButtonBootReceiver`) starts it again after a restart or an update while the emergency goes on, so the sharing resumes before the app is opened; it starts the Dart app.
+    - **The notification (FR-3):** Android requires one. It is silent (low importance) and says nothing of an emergency: "PINGO is running · Tap to open the app.", on its own "Background activity" channel. So a discreet emergency stays discreet, and someone who sees the phone learns as little as possible. Tapping it opens the app.
+    - The two services share their notification code and texts (`OngoingNotice` in Dart and Kotlin, which replaces `PowerButtonNotice`; the saved keys are unchanged, so a switch already on stays on). The texts shown without a screen come from one provider, `appTextsProvider`.
+  - **iOS (paused, D-034):** `BackgroundLocation.isAvailable` is false on iOS, so there the location is shared only while the app runs. Location in the background on iOS ("Always" location and the location background mode) is for when iOS resumes; listed under "Paused: iOS" in CLAUDE.md §9.
+  - **Texts:** 4 new messages in both ARB files (the notification and its channel). The Urdu wording is reviewed in P3.
+- Checked:
+  - Mobile: 841 tests pass (30 new); `flutter analyze` and `dart format` report nothing; the debug APK builds. The tests cover:
+    - **A reading:** the location now with its time limit; the last known one when it is newer than any kept, with its own time, and "unavailable" once; no repeat of an unavailable or an older last known; a newer last known shared; nothing kept or sent when the emergency ended during the reading (also on the last-known path); a reading the phone can't keep is logged.
+    - **The store:** a location kept only while its emergency goes on, none for an unknown emergency, the newest reading and the newest known one.
+    - **The sharing:** background location started with the neutral notice when an emergency starts; a reading every 15 s after the start, one at a time; at the end, no reading, background location stopped and a reading under way dropped; after a restart; stopped at start-up with no emergency; a refusal logged with the sharing going on; nothing asked on iOS; nothing during a safety check, and sharing once help is requested; a discreet emergency shared, showing it starting nothing more; the 15 s interval and the shorter time limit.
+    - **The platform code:** Android only, the methods and notice arguments, refusals and a missing plugin; the Kotlin channel, its registration, the shared notice's argument names, the manifest's service, type and permission, and the boot receiver for both services.
+    - **The notice:** says nothing of an emergency or a location, and follows the chosen language.
+  - Mutations: 28 tried; 27 caught at once, 1 more (available everywhere but iOS) after the platform test also checked a third platform.
+  - On two Android 16 emulators (owner on A, the contact B active with SOS sharing on), with the backend running:
+    - **Holding SOS:** SCR-13 showed "Updated 5:37 PM", and `LocationService` ran in the foreground with type `location`. The backend got a reading at the start and then one every 15 s. B's "Emergency alert received" showed the location, and 15 s after A's position changed it showed the new one.
+    - **Background, locked, asleep:** after Home and the power button, readings kept coming every 15 s for over 2 minutes, with two moves, and B followed each one.
+    - **App swiped away from recents:** the app's screen and task were gone, its process kept running through the service, and the readings went on with a new move.
+    - **The notification:** "PINGO is running · Tap to open the app." in the Silent section of the shade.
+    - **Location turned off:** in one minute the backend got one "unavailable" reading and no more. B kept the last location and "Recorded 5:42 PM". Turned back on, readings resumed. Opening the app then showed Google's "Location Accuracy" dialog once (this emulator has Location Accuracy off, as in D-033); after "No thanks" it didn't come back.
+    - **"I'm safe":** no reading after the end time (the last one 13 s before it), the service and its notification gone, and B showed "This emergency has ended".
+    - **Power-button SOS with the app closed:** with power-button SOS on and A on its home screen, three presses started a `hardware` emergency with the screen off. `LocationService` started from the background, and readings came every 15 s.
+    - **Restart during that emergency:** after `adb reboot`, without the app being opened, both services came back, the Dart app ran with no screen, and readings resumed every 15 s at a new position (the first about 25 s after the app started, while GPS started up). Opening the app showed SCR-13 "Updated 5:51 PM". "I'm safe" left no reading after the end; turning power-button SOS off left neither service running.
+    - The backend logged no warnings or errors. The test accounts and their rows, and both phones' app data, were deleted afterwards.
+- Reason:
+  - Recording on the phone first and syncing through the queue keeps every reading offline (FR-37, FR-44); the backend's newest reading is what the contacts see, so no new API is needed.
+  - Sharing the last known location with its own time, and recording "unavailable" only once, give the contacts the best location there is and tell them how old it is (UC-08 E1), without filling the incident with repeated rows.
+  - Checking the emergency in the same transaction as the save is what makes "nothing after the end" hold even for a reading that was already under way (SEC-6, PRV-3).
+  - A person in danger usually has the phone in a pocket: without the foreground service, Android stops the app within seconds of leaving it, and the contacts would see the location stop. A separate service keeps power-button SOS and the emergency independent, and a neutral notification keeps a discreet SOS discreet (FR-3).
+- SRS impact:
+  - FR-24: the location is shared every 15 s during an emergency (A5.7); when the phone can't find it in time, the last known location is shared with the time it was taken, if newer than what was shared.
+  - FR-36, UC-11 E1: the location is recorded as unavailable once until one is found again, not at every attempt.
+  - ADR-13, HI-1: the foreground location service also runs during an emergency (not only journeys), with a silent notification that doesn't mention the emergency; it restarts after a phone restart while the emergency goes on.
+  - SEC-6, PRV-3: no reading is recorded or kept after the emergency ends, including one under way.
+  - For D4 (release): Google Play asks for a declaration of the `location` foreground service.
+
 ---
 
 ## D. SRS sections to complete or correct after development

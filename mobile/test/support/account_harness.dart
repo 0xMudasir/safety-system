@@ -45,6 +45,7 @@ import 'recording_alert_sync.dart';
 import 'recording_communicator.dart';
 import 'recording_consent_backend.dart';
 import 'recording_incident_sync.dart';
+import 'recording_journey_sync.dart';
 import 'recording_logger.dart';
 import 'recording_notifications.dart';
 import 'recording_safety_check_sync.dart';
@@ -132,6 +133,9 @@ final class AccountHarness {
   /// phone's database and [location].
   final routes = FakeRouteSource();
 
+  /// The journey summaries queued for the backend.
+  final journeySync = RecordingJourneySync();
+
   /// The phone's SMS, for every feature that sends one.
   final sms = FakeSmsSender();
   final FakePowerButton powerButton;
@@ -184,6 +188,7 @@ final class AccountHarness {
     backgroundLocationProvider.overrideWithValue(backgroundLocation),
     alertOrchestratorProvider.overrideWithValue(alerts),
     routeSourceProvider.overrideWithValue(routes),
+    journeySyncProvider.overrideWithValue(journeySync),
   ];
 
   Future<void> close() async {

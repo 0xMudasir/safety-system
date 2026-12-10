@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/dev/dev_journey_trail.dart';
+import 'package:safetysystem/features/journey/domain/journey_progress.dart';
 
 void main() {
   final start = DateTime.utc(2026, 12, 10, 9);
@@ -46,6 +47,51 @@ void main() {
         local.second,
       ].map((part) => part.toString().padLeft(2, '0')).join(':');
       expect(trail.latestTexts.first, 'Kept at $shown');
+    });
+
+    test('FR-16 FR-17 shows where the user is on the journey', () {
+      final arrival = DateTime.utc(2026, 12, 10, 9, 25, 7);
+      final local = arrival.toLocal();
+      final shown = [
+        local.hour,
+        local.minute,
+        local.second,
+      ].map((part) => part.toString().padLeft(2, '0')).join(':');
+
+      expect(
+        DevJourneyProgress.textsOf(
+          JourneyProgress(
+            onRoute: false,
+            distanceLeftMeters: 2704.4,
+            expectedArrival: arrival,
+          ),
+        ),
+        [
+          'On the route: no, deviation',
+          'Left: 2704 m',
+          'Expected arrival: $shown',
+        ],
+      );
+      expect(
+        DevJourneyProgress.textsOf(
+          const JourneyProgress(
+            onRoute: true,
+            distanceLeftMeters: null,
+            expectedArrival: null,
+          ),
+        ),
+        ['On the route: yes', 'Left: - m', 'Expected arrival: -'],
+      );
+      expect(
+        DevJourneyProgress.textsOf(
+          const JourneyProgress(
+            onRoute: null,
+            distanceLeftMeters: 10,
+            expectedArrival: null,
+          ),
+        ).first,
+        'On the route: not known yet',
+      );
     });
 
     test('a trail without points has no gaps', () {

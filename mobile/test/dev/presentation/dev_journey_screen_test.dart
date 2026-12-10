@@ -74,6 +74,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Points kept: 1'), findsOneWidget);
       expect(find.text('Gaps over 30 s: 0'), findsOneWidget);
+      expect(find.text('On the route: yes'), findsOneWidget);
+      expect(find.text('Left: 4328 m'), findsOneWidget);
 
       final first = harness.location.fix!;
       harness.location.fix = LocationFix(

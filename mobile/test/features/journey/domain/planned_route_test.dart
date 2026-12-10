@@ -17,20 +17,21 @@ PlannedRoute _route({
 void main() {
   group('Planned routes (FR-13, FR-17, SRS 4.4 Journey.plannedRoute)', () {
     test('FR-13 the path is read from the route kept on the phone', () {
-      expect(testRoute.path, const [
+      expect(_route().path, const [
         GeoPoint(3.85, -12.02),
         GeoPoint(4.07, -12.095),
         GeoPoint(4.3252, -12.6453),
       ]);
+      expect(testRoute.path, testRoutePath);
     });
 
     test('two routes are equal only with the same path, distance and '
         'travel time', () {
-      expect(_route(), testRoute);
-      expect(_route().hashCode, testRoute.hashCode);
-      expect(_route(encoded: '??'), isNot(testRoute));
-      expect(_route(distanceMeters: 12000), isNot(testRoute));
-      expect(_route(travelTime: const Duration(minutes: 25)), isNot(testRoute));
+      expect(_route(), _route());
+      expect(_route().hashCode, _route().hashCode);
+      expect(_route(encoded: '??'), isNot(_route()));
+      expect(_route(distanceMeters: 12000), isNot(_route()));
+      expect(_route(travelTime: const Duration(minutes: 25)), isNot(_route()));
     });
   });
 }

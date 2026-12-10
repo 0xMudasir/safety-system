@@ -39,6 +39,7 @@ import '../../../support/fake_map.dart';
 import '../../../support/fake_place_search.dart';
 import '../../../support/fake_route_source.dart';
 import '../../../support/fake_timers.dart';
+import '../../../support/recording_journey_sync.dart';
 import '../../../support/recording_logger.dart';
 import '../../../support/themed_app.dart';
 
@@ -102,6 +103,7 @@ void main() {
               local: JourneyStore(database),
               routes: routes,
               location: location,
+              sync: RecordingJourneySync(),
               ids: CountingIds('journey'),
               clock: FakeClock(testTime),
               logger: RecordingLogger(),

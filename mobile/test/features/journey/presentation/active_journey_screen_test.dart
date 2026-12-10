@@ -350,6 +350,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('UI-7 SCR-11 meets the tap target, label and contrast '
+        'guidelines, offline and with location off, and its title is read as '
+        'a heading', (tester) async {
+      _usePhoneScreen(tester);
+      final semantics = tester.ensureSemantics();
+      final app = await _openJourney(tester, harness);
+      harness.phone.set(RequiredAccess.location, AccessStatus.denied);
+      harness.connectivity.disconnect();
+      await app.resume();
+
+      expect(
+        tester.getSemantics(_title(app.l10n.journeyActiveTitle)),
+        matchesSemantics(label: app.l10n.journeyActiveTitle, isHeader: true),
+      );
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      semantics.dispose();
+    });
+
     testWidgets('UI-7 at twice the text size, nothing overflows', (
       tester,
     ) async {

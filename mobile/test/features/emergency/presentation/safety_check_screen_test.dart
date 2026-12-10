@@ -96,6 +96,27 @@ void main() {
       }
     });
 
+    for (final reason in RiskEventReason.values) {
+      testWidgets('FR-5 FR-16 SCR-12 says why a ${reason.name} check started, '
+          'and only that', (tester) async {
+        _usePhoneScreen(tester);
+        final app = await _openCheck(tester, harness, timers, reason: reason);
+
+        final reasons = {
+          RiskEventReason.riskThreshold: app.l10n.safetyCheckRiskThreshold,
+          RiskEventReason.routeDeviation: app.l10n.safetyCheckRouteDeviation,
+          RiskEventReason.journeyDelay: app.l10n.safetyCheckJourneyDelay,
+        };
+        for (final MapEntry(key: shown, value: text) in reasons.entries) {
+          expect(
+            find.text(text),
+            shown == reason ? findsOneWidget : findsNothing,
+            reason: shown.name,
+          );
+        }
+      });
+    }
+
     testWidgets('FR-6 the time left goes down each second', (tester) async {
       _usePhoneScreen(tester);
       await _openCheck(tester, harness, timers);

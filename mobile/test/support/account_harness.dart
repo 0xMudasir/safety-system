@@ -5,6 +5,8 @@ import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/di/sync_providers.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/l10n/generated/app_localizations.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
+import 'package:safetysystem/core/time/clock.dart';
 import 'package:safetysystem/features/account/account_providers.dart';
 import 'package:safetysystem/features/account/auth_providers.dart';
 import 'package:safetysystem/features/account/data/account_store.dart';
@@ -58,12 +60,23 @@ const testPassword = 'safe-journey-26';
 /// phone's permissions, connection, location (also in the background), SMS,
 /// notifications and power button, and an in-memory database. The phone
 /// starts online, with every item allowed.
+///
+/// A test on a phone may give the services its own [database], clock and
+/// location instead ([serviceClock], [phoneLocation]); the fakes stay.
 final class AccountHarness {
-  AccountHarness({FakePhoneAccess? phone, FakePowerButton? powerButton})
-    : phone = phone ?? FakePhoneAccess(),
-      powerButton = powerButton ?? FakePowerButton() {
+  AccountHarness({
+    FakePhoneAccess? phone,
+    FakePowerButton? powerButton,
+    AppDatabase? database,
+    Clock? clock,
+    LocationSource? location,
+  }) : phone = phone ?? FakePhoneAccess(),
+       powerButton = powerButton ?? FakePowerButton(),
+       database = database ?? AppDatabase(NativeDatabase.memory()) {
+    serviceClock = clock ?? this.clock;
+    phoneLocation = location ?? this.location;
     backend = FakeAccountBackend(auth);
-    store = AccountStore(database: database, clock: FakeClock(testTime));
+    store = AccountStore(database: this.database, clock: FakeClock(testTime));
     service = AccountService(
       auth: auth,
       backend: backend,
@@ -84,19 +97,19 @@ final class AccountHarness {
       communicator: communicator,
       safeNotice: SafeNotice(
         connectivity: connectivity,
-        audience: SafeAudienceStore(database),
+        audience: SafeAudienceStore(this.database),
         sms: sms,
         texts: const LocalizedSafeTexts(),
         logger: logger,
       ),
-      location: location,
+      location: phoneLocation,
       ids: CountingIds('emergency'),
-      clock: clock,
+      clock: serviceClock,
       logger: logger,
     );
     safetyChecks = SafetyCheckService(
       auth: auth,
-      local: SafetyCheckStore(database),
+      local: SafetyCheckStore(this.database),
       sync: safetyCheckSync,
       notice: SafetyCheckNotification(
         notifications,
@@ -104,13 +117,13 @@ final class AccountHarness {
       ),
       emergencies: emergency,
       ids: CountingIds('check'),
-      clock: clock,
+      clock: serviceClock,
       logger: logger,
     );
   }
 
   final auth = FakeAuthService();
-  final database = AppDatabase(NativeDatabase.memory());
+  final AppDatabase database;
   late final FakeAccountBackend backend;
   late final AccountStore store;
   late final AccountService service;
@@ -125,12 +138,16 @@ final class AccountHarness {
   final communicator = RecordingCommunicator();
   final location = FakeLocationSource();
 
+  /// The location the app reads: [location], unless the harness was given
+  /// another.
+  late final LocationSource phoneLocation;
+
   /// Keeps the location going in the background while an emergency or a
   /// journey goes on.
   final backgroundLocation = FakeBackgroundLocation();
 
   /// Mapbox's driving directions; the journeys are the real ones, over the
-  /// phone's database and [location].
+  /// phone's database and [phoneLocation].
   final routes = FakeRouteSource();
 
   /// The journey summaries queued for the backend.
@@ -140,6 +157,10 @@ final class AccountHarness {
   final sms = FakeSmsSender();
   final FakePowerButton powerButton;
   final clock = FakeClock(testTime);
+
+  /// The clock of the emergencies, safety checks and alerts: [clock], unless
+  /// the harness was given another.
+  late final Clock serviceClock;
   final logger = RecordingLogger();
   late final EmergencyService emergency;
 
@@ -162,7 +183,7 @@ final class AccountHarness {
     sms: smsAlerts,
     sync: alertSync,
     ids: CountingIds('alert'),
-    clock: clock,
+    clock: serviceClock,
     logger: logger,
   );
 
@@ -174,7 +195,7 @@ final class AccountHarness {
   /// For a test app that uses these fakes.
   List<Override> get overrides => [
     fakeMapOverride,
-    locationSourceProvider.overrideWithValue(location),
+    locationSourceProvider.overrideWithValue(phoneLocation),
     authServiceProvider.overrideWithValue(auth),
     accountServiceProvider.overrideWithValue(service),
     appDatabaseProvider.overrideWithValue(database),

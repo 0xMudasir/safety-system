@@ -32,12 +32,13 @@ final routeSourceProvider = Provider<RouteSource>(
   ),
 );
 
-/// Starts monitored journeys (FR-13).
+/// Starts monitored journeys and keeps their trail (FR-13, FR-15).
 final journeyServiceProvider = Provider<JourneyService>(
   (ref) => JourneyService(
     auth: ref.watch(authServiceProvider),
     local: JourneyStore(ref.watch(appDatabaseProvider)),
     routes: ref.watch(routeSourceProvider),
+    location: ref.watch(locationSourceProvider),
     ids: ref.watch(idGeneratorProvider),
     clock: ref.watch(clockProvider),
     logger: ref.watch(appLoggerProvider),

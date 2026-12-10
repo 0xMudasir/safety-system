@@ -2,9 +2,11 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/features/journey/data/journey_store.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
 import 'package:safetysystem/features/journey/domain/journey.dart';
+import 'package:safetysystem/features/journey/domain/journey_point.dart';
 
 import '../../../support/database_rows.dart';
 import '../../../support/fake_route_source.dart';
@@ -50,13 +52,13 @@ void main() {
       expect(row.status, JourneyStatus.active);
     });
 
-    test('FR-13 knows whether a journey of the user goes on', () async {
-      expect(await store.hasActive(testUserId), isFalse);
+    test('FR-13 FR-20 knows the journey of the user going on', () async {
+      expect(await store.activeId(testUserId), isNull);
 
       await store.save(testUserId, _journey('journey-1'));
 
-      expect(await store.hasActive(testUserId), isTrue);
-      expect(await store.hasActive('someone-else'), isFalse);
+      expect(await store.activeId(testUserId), 'journey-1');
+      expect(await store.activeId('someone-else'), isNull);
     });
 
     test('an ended journey no longer goes on', () async {
@@ -64,7 +66,70 @@ void main() {
           .into(database.journeys)
           .insert(aJourney(endedAt: testTime));
 
-      expect(await store.hasActive(testUserId), isFalse);
+      expect(await store.activeId(testUserId), isNull);
+    });
+
+    test('FR-20 each write to the journeys is told', () async {
+      final changes = <void>[];
+      final subscription = store.changes().listen(changes.add);
+      addTearDown(subscription.cancel);
+
+      await store.save(testUserId, _journey('journey-1'));
+      await pumpEventQueue();
+
+      expect(changes, hasLength(1));
+    });
+  });
+
+  group('JourneyStore trail (FR-15, FR-20, SRS 4.4 JourneyLocation)', () {
+    final fix = LocationFix(
+      latitude: 33.7,
+      longitude: 73.05,
+      accuracyMeters: 8.5,
+      recordedAt: testTime.add(const Duration(seconds: 15)),
+    );
+
+    Future<List<JourneyLocationRow>> kept() =>
+        database.select(database.journeyLocations).get();
+
+    test('FR-15 FR-20 keeps a reading of the journey going on', () async {
+      await store.save(testUserId, _journey('journey-1'));
+
+      await store.saveLocation(
+        JourneyPoint(id: 'point-1', journeyId: 'journey-1', fix: fix),
+      );
+
+      final point = (await kept()).single;
+      expect(point.id, 'point-1');
+      expect(point.journeyId, 'journey-1');
+      expect(point.latitude, 33.7);
+      expect(point.longitude, 73.05);
+      expect(point.accuracyMeters, 8.5);
+      expect(point.recordedAt, fix.recordedAt);
+    });
+
+    test('a reading that comes once the journey has ended keeps '
+        'nothing', () async {
+      await database
+          .into(database.journeys)
+          .insert(aJourney(endedAt: testTime));
+
+      await store.saveLocation(
+        JourneyPoint(id: 'point-1', journeyId: 'journey-1', fix: fix),
+      );
+
+      expect(await kept(), isEmpty);
+    });
+
+    test('a reading of another journey than the one going on keeps '
+        'nothing', () async {
+      await store.save(testUserId, _journey('journey-1'));
+
+      await store.saveLocation(
+        JourneyPoint(id: 'point-1', journeyId: 'journey-2', fix: fix),
+      );
+
+      expect(await kept(), isEmpty);
     });
   });
 }

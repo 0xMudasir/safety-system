@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:safetysystem/core/constants.dart';
-import 'package:safetysystem/core/logging/app_logger.dart';
-import 'package:safetysystem/core/platform/background_location.dart';
-import 'package:safetysystem/core/platform/ongoing_notice.dart';
+import 'package:safetysystem/core/platform/background_location_keeper.dart';
 import 'package:safetysystem/core/time/timer_starter.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_service.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
@@ -13,24 +11,19 @@ import 'package:safetysystem/features/emergency/domain/incident.dart';
 /// on, and only then (FR-24, SEC-6, PRV-3): a reading every 15 s after the
 /// one at its start (DECISIONS A5.7), one at a time, while the phone's
 /// background location keeps the app running in the background or closed
-/// (ADR-13, D-043). Once the emergency ends no reading starts, and one under
+/// (ADR-13, D-043), through the [BackgroundLocationKeeper] it shares with
+/// journeys (D-046). Once the emergency ends no reading starts, and one under
 /// way keeps nothing ([EmergencyService.recordLocation]).
 final class EmergencyLocationSharing {
   EmergencyLocationSharing({
     required this._emergencies,
     required this._background,
-    required this._notice,
     required this._timers,
-    required this._logger,
   });
 
   final EmergencyService _emergencies;
-  final BackgroundLocation _background;
-
-  /// The notification, in the user's language at the time it starts.
-  final OngoingNotice Function() _notice;
+  final BackgroundLocationKeeper _background;
   final TimerStarter _timers;
-  final AppLogger _logger;
 
   bool _following = false;
   Incident? _incident;
@@ -38,8 +31,7 @@ final class EmergencyLocationSharing {
   Future<void>? _reading;
 
   /// Follows [emergency]: shares the location while one goes on, and stops
-  /// when there is none. The first call also stops background location left
-  /// on, for example when the app was stopped as the emergency ended.
+  /// when there is none.
   void follow(EmergencyState emergency) {
     final incident = switch (emergency) {
       EmergencyActive(:final incident) => incident,
@@ -51,10 +43,11 @@ final class EmergencyLocationSharing {
     _following = true;
     _cancelNext();
     _incident = incident;
-    if (incident == null) {
-      unawaited(_stopBackground());
-    } else {
-      unawaited(_startBackground());
+    _background.need(
+      BackgroundLocationNeed.emergency,
+      needed: incident != null,
+    );
+    if (incident != null) {
       _readLater(incident);
     }
   }
@@ -83,37 +76,5 @@ final class EmergencyLocationSharing {
   void _cancelNext() {
     _next?.cancel();
     _next = null;
-  }
-
-  Future<void> _startBackground() async {
-    if (!_background.isAvailable) {
-      return;
-    }
-    try {
-      await _background.start(_notice());
-      _logger.info('Location in the background started');
-    } on BackgroundLocationFailure catch (failure, stackTrace) {
-      // The location is still shared while the app runs.
-      _logger.error(
-        'Location in the background could not start',
-        failure,
-        stackTrace,
-      );
-    }
-  }
-
-  Future<void> _stopBackground() async {
-    if (!_background.isAvailable) {
-      return;
-    }
-    try {
-      await _background.stop();
-    } on BackgroundLocationFailure catch (failure, stackTrace) {
-      _logger.error(
-        'Location in the background could not stop',
-        failure,
-        stackTrace,
-      );
-    }
   }
 }

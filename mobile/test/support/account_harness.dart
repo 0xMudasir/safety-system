@@ -21,6 +21,7 @@ import 'package:safetysystem/features/emergency/domain/safety_check_service.dart
 import 'package:safetysystem/features/emergency/emergency_providers.dart';
 import 'package:safetysystem/features/emergency/presentation/localized_safe_texts.dart';
 import 'package:safetysystem/features/emergency/presentation/safety_check_notification.dart';
+import 'package:safetysystem/features/journey/journey_providers.dart';
 import 'package:safetysystem/features/onboarding/data/onboarding_store.dart';
 import 'package:safetysystem/features/onboarding/domain/onboarding_service.dart';
 import 'package:safetysystem/features/onboarding/onboarding_providers.dart';
@@ -38,6 +39,7 @@ import 'fake_location_source.dart';
 import 'fake_map.dart';
 import 'fake_phone_access.dart';
 import 'fake_power_button.dart';
+import 'fake_route_source.dart';
 import 'fake_sms_sender.dart';
 import 'recording_alert_sync.dart';
 import 'recording_communicator.dart';
@@ -122,8 +124,13 @@ final class AccountHarness {
   final communicator = RecordingCommunicator();
   final location = FakeLocationSource();
 
-  /// Keeps the location going in the background while an emergency goes on.
+  /// Keeps the location going in the background while an emergency or a
+  /// journey goes on.
   final backgroundLocation = FakeBackgroundLocation();
+
+  /// Mapbox's driving directions; the journeys are the real ones, over the
+  /// phone's database and [location].
+  final routes = FakeRouteSource();
 
   /// The phone's SMS, for every feature that sends one.
   final sms = FakeSmsSender();
@@ -176,6 +183,7 @@ final class AccountHarness {
     powerButtonProvider.overrideWithValue(powerButton),
     backgroundLocationProvider.overrideWithValue(backgroundLocation),
     alertOrchestratorProvider.overrideWithValue(alerts),
+    routeSourceProvider.overrideWithValue(routes),
   ];
 
   Future<void> close() async {

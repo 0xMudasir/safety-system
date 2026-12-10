@@ -1,17 +1,26 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/core/geo/geo_point.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/features/journey/data/journey_store.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
 import 'package:safetysystem/features/journey/domain/journey.dart';
+import 'package:safetysystem/features/journey/domain/journey_point.dart';
 import 'package:safetysystem/features/journey/domain/journey_service.dart';
+import 'package:safetysystem/features/journey/domain/journey_sources.dart';
 import 'package:safetysystem/features/journey/domain/route_source.dart';
 
 import '../../../support/counting_ids.dart';
+import '../../../support/database_rows.dart';
 import '../../../support/fake_auth_service.dart';
 import '../../../support/fake_clock.dart';
+import '../../../support/fake_location_source.dart';
 import '../../../support/fake_route_source.dart';
 import '../../../support/recording_logger.dart';
 
@@ -29,6 +38,7 @@ void main() {
   late FakeAuthService auth;
   late AppDatabase database;
   late FakeRouteSource routes;
+  late FakeLocationSource location;
   late FakeClock clock;
   late RecordingLogger logger;
   late JourneyService service;
@@ -41,12 +51,14 @@ void main() {
     userId = auth.currentUser!.id;
     database = AppDatabase(NativeDatabase.memory());
     routes = FakeRouteSource();
+    location = FakeLocationSource();
     clock = FakeClock(DateTime.utc(2026, 12, 9, 17, 30));
     logger = RecordingLogger();
     service = JourneyService(
       auth: auth,
       local: JourneyStore(database),
       routes: routes,
+      location: location,
       ids: CountingIds('journey'),
       clock: clock,
       logger: logger,
@@ -118,6 +130,7 @@ void main() {
         auth: auth,
         local: JourneyStore(database),
         routes: routes,
+        location: location,
         ids: CountingIds('journey'),
         clock: clock,
         logger: logger,
@@ -164,4 +177,180 @@ void main() {
       expect(await database.select(database.journeys).get(), isEmpty);
     });
   });
+
+  group('Tracking the journey (FR-15, FR-20, UC-06)', () {
+    Future<List<JourneyLocationRow>> kept() =>
+        database.select(database.journeyLocations).get();
+
+    test('FR-15 FR-20 a reading of the journey going on is kept on the '
+        'phone', () async {
+      final journey = (await service.start(_airUniversity, testRoute))!;
+
+      await service.recordLocation(journey.id);
+
+      final point = (await kept()).single;
+      expect(point.id, 'journey-2');
+      expect(point.journeyId, journey.id);
+      expect(point.latitude, location.fix!.latitude);
+      expect(point.longitude, location.fix!.longitude);
+      expect(point.accuracyMeters, location.fix!.accuracyMeters);
+      expect(point.recordedAt, location.fix!.recordedAt);
+      expect(location.timeLimits, [AppConstants.journeyLocationTimeLimit]);
+    });
+
+    test('FR-15 PER-2 a reading takes at most 10 s, less than the 15 s '
+        'between readings, itself within 30 s', () {
+      expect(AppConstants.journeyLocationInterval, const Duration(seconds: 15));
+      expect(
+        AppConstants.journeyLocationTimeLimit,
+        const Duration(seconds: 10),
+      );
+      expect(
+        AppConstants.journeyLocationTimeLimit,
+        lessThan(AppConstants.journeyLocationInterval),
+      );
+    });
+
+    test('UC-06 E1 without a location in time, nothing is kept and nothing '
+        'is logged', () async {
+      final journey = (await service.start(_airUniversity, testRoute))!;
+      location.fix = null;
+
+      await service.recordLocation(journey.id);
+
+      expect(await kept(), isEmpty);
+      expect(logger.entries, [(LogLevel.info, 'Journey started')]);
+    });
+
+    test('FR-15 a reading location services don\'t report as valid isn\'t '
+        'used', () async {
+      final journey = (await service.start(_airUniversity, testRoute))!;
+      location.fix = LocationFix(
+        latitude: 33.6844,
+        longitude: 73.0479,
+        accuracyMeters: 0,
+        recordedAt: testTime,
+      );
+
+      await service.recordLocation(journey.id);
+
+      expect(await kept(), isEmpty);
+    });
+
+    test('FR-15 once the journey has ended, nothing is kept', () async {
+      await database
+          .into(database.journeys)
+          .insert(aJourney(endedAt: testTime));
+
+      await service.recordLocation('journey-1');
+
+      expect(await kept(), isEmpty);
+    });
+
+    test('BR-14 a reading that can\'t be kept is logged, and tracking goes '
+        'on', () async {
+      service = JourneyService(
+        auth: auth,
+        local: _RefusingJourneys(),
+        routes: routes,
+        location: location,
+        ids: CountingIds('journey'),
+        clock: clock,
+        logger: logger,
+      );
+
+      await service.recordLocation('journey-1');
+
+      expect(logger.entries, [
+        (LogLevel.error, 'The location of a journey could not be kept'),
+      ]);
+    });
+
+    test('FR-20 the journey going on is read from the phone, so it goes on '
+        'after a restart', () async {
+      expect(await service.activeJourneyId(), isNull);
+
+      final journey = (await service.start(_airUniversity, testRoute))!;
+
+      expect(await service.activeJourneyId(), journey.id);
+    });
+
+    test('no journey goes on while signed out', () async {
+      await service.start(_airUniversity, testRoute);
+      await auth.signOut();
+
+      expect(await service.activeJourneyId(), isNull);
+    });
+
+    test('FR-20 the journey going on is told after each change, in '
+        'order', () async {
+      final told = <String?>[];
+      final subscription = service.activeJourneyIds().listen(told.add);
+      addTearDown(subscription.cancel);
+
+      final journey = (await service.start(_airUniversity, testRoute))!;
+      await pumpEventQueue();
+      await database
+          .update(database.journeys)
+          .write(const JourneysCompanion(status: Value(JourneyStatus.ended)));
+      await pumpEventQueue();
+
+      expect(told, [journey.id, null]);
+    });
+
+    test('BR-14 a read that fails is logged, and the next change reads it '
+        'again', () async {
+      final journeys = _RefusingJourneys()..failReads = true;
+      service = JourneyService(
+        auth: auth,
+        local: journeys,
+        routes: routes,
+        location: location,
+        ids: CountingIds('journey'),
+        clock: clock,
+        logger: logger,
+      );
+      final told = <String?>[];
+      final subscription = service.activeJourneyIds().listen(told.add);
+      addTearDown(subscription.cancel);
+      addTearDown(journeys.close);
+
+      journeys.change();
+      await pumpEventQueue();
+      journeys.failReads = false;
+      journeys.change();
+      await pumpEventQueue();
+
+      expect(told, [null]);
+      expect(logger.entries, [
+        (LogLevel.error, 'The journey going on could not be read'),
+      ]);
+    });
+  });
+}
+
+/// A phone database that keeps no reading, and fails to read the journey
+/// going on while [failReads].
+final class _RefusingJourneys implements LocalJourneys {
+  bool failReads = false;
+  final _changes = StreamController<void>.broadcast();
+
+  /// A write to the journeys.
+  void change() => _changes.add(null);
+
+  Future<void> close() => _changes.close();
+
+  @override
+  Future<String?> activeId(String userId) async =>
+      failReads ? throw Exception('disk busy') : null;
+
+  @override
+  Stream<void> changes() => _changes.stream;
+
+  @override
+  Future<void> save(String userId, Journey journey) async {}
+
+  @override
+  Future<void> saveLocation(JourneyPoint point) async =>
+      throw Exception('disk full');
 }

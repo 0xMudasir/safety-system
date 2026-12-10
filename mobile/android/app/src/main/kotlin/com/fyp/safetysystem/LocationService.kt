@@ -13,12 +13,12 @@ import android.os.IBinder
 import android.util.Log
 
 /**
- * Keeps the app running with the phone's location while an emergency is
- * going on, so the Dart app records and shares the location every 15 s also
+ * Keeps the app running with the phone's location while an emergency or a
+ * journey is going on, so the Dart app records the location every 15 s also
  * with the app in the background or closed and the phone locked (FR-24,
- * DECISIONS A5.7, A3.13, D-043). Android requires an ongoing notification:
- * it is silent and says nothing of an emergency, so it shows as little as
- * possible (FR-3). It starts the Dart app if it isn't running, for example
+ * FR-15, DECISIONS A5.6, A5.7, A3.13, D-043, D-046). Android requires an
+ * ongoing notification (ADR-13, UI-5): it is silent and says nothing of an
+ * emergency or a journey, so it shows as little as possible (FR-3). It starts the Dart app if it isn't running, for example
  * after the phone restarts, and Android starts it again if it is stopped.
  */
 class LocationService : Service() {

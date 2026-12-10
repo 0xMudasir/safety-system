@@ -20,6 +20,18 @@ final class LocationFix {
   /// When the phone took the reading, in UTC.
   final DateTime recordedAt;
 
+  static const _latitudeLimit = 90.0;
+  static const _longitudeLimit = 180.0;
+
+  /// Whether location services reported it as a usable reading: a place on
+  /// Earth with a known accuracy. Android gives 0 when the accuracy is
+  /// unknown (FR-15: an invalid reading is not used).
+  bool get isValid =>
+      latitude.abs() <= _latitudeLimit &&
+      longitude.abs() <= _longitudeLimit &&
+      accuracyMeters.isFinite &&
+      accuracyMeters > 0;
+
   @override
   bool operator ==(Object other) =>
       other is LocationFix &&

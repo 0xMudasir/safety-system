@@ -5,7 +5,7 @@ import android.content.Context
 /**
  * Whether [LocationService] should run, and its notification, kept on the
  * phone so the service and [BootReceiver] can read them before the app runs
- * (D-043). On from the start of an emergency until it ends.
+ * (D-043). On while an emergency or a journey goes on (D-046).
  */
 class LocationSettings(context: Context) {
     private val preferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)

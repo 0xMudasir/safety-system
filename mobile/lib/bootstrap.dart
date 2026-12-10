@@ -18,6 +18,8 @@ import 'package:safetysystem/features/alerts/presentation/alert_retry_controller
 import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_location_sharing_provider.dart';
 import 'package:safetysystem/features/emergency/presentation/power_button_sos_controller.dart';
+import 'package:safetysystem/features/journey/presentation/active_journey_controller.dart';
+import 'package:safetysystem/features/journey/presentation/journey_tracking_provider.dart';
 import 'package:safetysystem/features/onboarding/presentation/access_controller.dart';
 import 'package:safetysystem/features/push/background_push.dart';
 import 'package:safetysystem/features/push/presentation/push_controller.dart';
@@ -32,7 +34,8 @@ import 'package:safetysystem/features/push/presentation/push_controller.dart';
 /// deleted (SRS 4.4), the queue of operations for the backend starts
 /// (FR-48), the user's sign-in stage is read from the phone, offline too
 /// (FR-53), then any emergency going on (REL-2), whose alerts are retried
-/// (FR-25) and whose location is shared (FR-24) from then on, the phone's
+/// (FR-25) and whose location is shared (FR-24) from then on, and any
+/// journey going on, whose location is tracked (FR-15, FR-20), the phone's
 /// permissions and settings are checked (FR-55), so the first screen is the
 /// right one, and the phone registers for the signed-in user's pushes
 /// (SI-2).
@@ -59,9 +62,11 @@ Future<void> bootstrap() async {
   await container.read(syncQueueProvider).start();
   await container.read(accountProvider.notifier).restore();
   await container.read(emergencyProvider.notifier).restore();
+  await container.read(activeJourneyProvider.notifier).restore();
   container
     ..read(alertRetryProvider)
-    ..read(emergencyLocationSharingProvider);
+    ..read(emergencyLocationSharingProvider)
+    ..read(journeyTrackingProvider);
   await container.read(accessProvider.notifier).refresh();
   unawaited(container.read(pushProvider.notifier).start());
   unawaited(container.read(powerButtonSosProvider.notifier).start());

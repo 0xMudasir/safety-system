@@ -102,8 +102,9 @@ final mapViewProvider = Provider<MapViewBuilder>((ref) {
   return (scene) => MapboxMapView(scene: scene, logger: logger);
 });
 
-/// Keeps the app running with the location while an emergency goes on and
-/// the app is in the background or closed (FR-24, D-043).
+/// Keeps the app running with the location while an emergency or a journey
+/// goes on and the app is in the background or closed (FR-15, FR-24, D-043).
+/// Started and stopped only through `backgroundLocationKeeperProvider`.
 final backgroundLocationProvider = Provider<BackgroundLocation>(
   (ref) => const PlatformBackgroundLocation(),
 );

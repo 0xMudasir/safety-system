@@ -126,4 +126,14 @@ abstract final class AppConstants {
   /// How long SCR-10 waits for the phone's location to show it on the map,
   /// after showing the last known one (FR-13).
   static const mapLocationTimeLimit = Duration(seconds: 10);
+
+  /// While a journey goes on, the user's location is read and kept on the
+  /// phone this often, after the reading at its start (FR-15, DECISIONS
+  /// A5.6; PER-2 asks for at most 30 s).
+  static const journeyLocationInterval = Duration(seconds: 15);
+
+  /// How long the phone may take to find the user's location for one
+  /// reading of a journey, shorter than [journeyLocationInterval]; without
+  /// one in time, nothing is kept and the next reading tries again (FR-15).
+  static const journeyLocationTimeLimit = Duration(seconds: 10);
 }

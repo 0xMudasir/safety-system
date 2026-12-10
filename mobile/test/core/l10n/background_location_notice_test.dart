@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
+import 'package:safetysystem/core/l10n/background_location_notice.dart';
 import 'package:safetysystem/core/l10n/generated/app_localizations.dart';
 import 'package:safetysystem/core/l10n/language_controller.dart';
 import 'package:safetysystem/core/platform/ongoing_notice.dart';
-import 'package:safetysystem/features/emergency/presentation/background_location_notice.dart';
 
 void main() {
   group('The background location notice (FR-3, UI-6, D-043)', () {

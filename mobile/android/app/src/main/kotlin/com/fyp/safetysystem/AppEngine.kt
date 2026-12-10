@@ -9,9 +9,9 @@ import io.flutter.embedding.engine.dart.DartExecutor
  * The app's one Flutter engine, which runs the Dart app. It belongs to the
  * process, not to the screen: `MainActivity` shows it while the app is open,
  * and [PowerButtonService] or [LocationService] keeps it running when the
- * screen is gone, so power-button SOS (FR-2, DECISIONS D-037) and the
- * location of an emergency (FR-24, D-043) work with the app closed and the
- * phone locked. The app's own platform channels are registered here, once.
+ * screen is gone, so power-button SOS (FR-2, DECISIONS D-037), the
+ * location of an emergency (FR-24, D-043) and of a journey (FR-15, D-046)
+ * work with the app closed and the phone locked. The app's own platform channels are registered here, once.
  */
 object AppEngine {
     private const val ENGINE_ID = "pingo"

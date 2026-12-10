@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:safetysystem/core/di/background_location_providers.dart';
 import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_location_sharing.dart';
 import 'package:safetysystem/features/emergency/emergency_providers.dart';
-import 'package:safetysystem/features/emergency/presentation/background_location_notice.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
 
 /// Shares the location of the emergency going on, every 15 s, also with the
@@ -14,10 +14,8 @@ final emergencyLocationSharingProvider = Provider<EmergencyLocationSharing>((
 ) {
   final sharing = EmergencyLocationSharing(
     emergencies: ref.watch(emergencyServiceProvider),
-    background: ref.watch(backgroundLocationProvider),
-    notice: () => ref.read(backgroundLocationNoticeProvider),
+    background: ref.watch(backgroundLocationKeeperProvider),
     timers: ref.watch(timerStarterProvider),
-    logger: ref.watch(appLoggerProvider),
   );
   ref
     ..onDispose(sharing.dispose)

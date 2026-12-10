@@ -8,9 +8,9 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * Location in the background (FR-24, ADR-13, D-043): Dart starts
- * [LocationService] when an emergency starts or goes on after a restart, and
- * stops it when the emergency ends. The Dart side is
+ * Location in the background (FR-15, FR-24, ADR-13, D-043, D-046): Dart
+ * starts [LocationService] when an emergency or a journey starts or goes on
+ * after a restart, and stops it once neither goes on. The Dart side is
  * `PlatformBackgroundLocation`, through `lib/core/platform/`.
  */
 class BackgroundLocationChannel(private val context: Context) : MethodChannel.MethodCallHandler {
@@ -35,7 +35,7 @@ class BackgroundLocationChannel(private val context: Context) : MethodChannel.Me
 
     /**
      * Kept on even when Android refuses it now, so a restart of the phone
-     * tries again while the emergency goes on. While the service runs, for
+     * tries again while the emergency or the journey goes on. While the service runs, for
      * example after it started the app with no screen, only its notification
      * changes: Android may refuse a new start from the background.
      */

@@ -1,22 +1,28 @@
+import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/geo/geo_point.dart';
 import 'package:safetysystem/core/ids/id_generator.dart';
 import 'package:safetysystem/core/logging/app_logger.dart';
+import 'package:safetysystem/core/logging/run_isolated.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/core/time/clock.dart';
 import 'package:safetysystem/features/account/domain/auth_service.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
 import 'package:safetysystem/features/journey/domain/journey.dart';
+import 'package:safetysystem/features/journey/domain/journey_point.dart';
 import 'package:safetysystem/features/journey/domain/journey_sources.dart';
 import 'package:safetysystem/features/journey/domain/planned_route.dart';
 import 'package:safetysystem/features/journey/domain/route_source.dart';
 
-/// Starts monitored journeys (FR-13, UC-05). The driving route is taken when
-/// the journey starts and kept on the phone with it, so monitoring then
-/// works without internet (ADR-9); without a route, no journey starts.
+/// Starts monitored journeys and keeps their trail (FR-13, FR-15, UC-05,
+/// UC-06). The driving route is taken when the journey starts and kept on
+/// the phone with it, so monitoring then works without internet (ADR-9);
+/// without a route, no journey starts.
 final class JourneyService {
   JourneyService({
     required this._auth,
     required this._local,
     required this._routes,
+    required this._location,
     required this._ids,
     required this._clock,
     required this._logger,
@@ -25,6 +31,7 @@ final class JourneyService {
   final AuthService _auth;
   final LocalJourneys _local;
   final RouteSource _routes;
+  final LocationSource _location;
   final IdGenerator _ids;
   final Clock _clock;
   final AppLogger _logger;
@@ -53,7 +60,7 @@ final class JourneyService {
   /// a journey goes on, no other starts, and null is returned.
   Future<Journey?> start(Destination destination, PlannedRoute route) async {
     final userId = _signedInUserId();
-    if (await _local.hasActive(userId)) {
+    if (await _local.activeId(userId) != null) {
       return null;
     }
     final startedAt = _clock.now().toUtc();
@@ -67,6 +74,54 @@ final class JourneyService {
     await _local.save(userId, journey);
     _logger.info('Journey started');
     return journey;
+  }
+
+  /// The ID of the signed-in user's journey going on, kept on the phone, so
+  /// it goes on after the app restarts (FR-20); null when there is none or
+  /// no one is signed in.
+  Future<String?> activeJourneyId() async {
+    final userId = _auth.currentUser?.id;
+    return userId == null ? null : _local.activeId(userId);
+  }
+
+  /// The journey going on, read again after each change to the journeys
+  /// kept on the phone, such as one starting or ending, in order. A read
+  /// that fails is logged, and the next change reads it again (BR-14).
+  Stream<String?> activeJourneyIds() => _local
+      .changes()
+      .asyncMap((_) => activeJourneyId())
+      .handleError(
+        (Object failure, StackTrace stackTrace) => _logger.error(
+          'The journey going on could not be read',
+          failure,
+          stackTrace,
+        ),
+        test: (failure) => failure is Exception,
+      );
+
+  /// One reading of the user's location during the journey [journeyId], kept
+  /// on the phone only (FR-15, FR-20). A location the phone doesn't give in
+  /// time, or doesn't report as valid, isn't used, and the next reading
+  /// tries again (UC-06 E1). Nothing is kept once the journey has ended. A failure is logged, and the
+  /// journey goes on (BR-14).
+  Future<void> recordLocation(String journeyId) => runIsolated(
+    _logger,
+    () => _recordLocation(journeyId),
+    'The location of a journey could not be kept',
+  );
+
+  Future<void> _recordLocation(String journeyId) async {
+    final fix = await _location.current(
+      timeLimit: AppConstants.journeyLocationTimeLimit,
+    );
+    // TODO(J5): tell the user on SCR-11 when location is off during the
+    // journey (FR-15, UC-06 E4).
+    if (fix == null || !fix.isValid) {
+      return;
+    }
+    await _local.saveLocation(
+      JourneyPoint(id: _ids.newId(), journeyId: journeyId, fix: fix),
+    );
   }
 
   String _signedInUserId() =>

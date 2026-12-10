@@ -71,7 +71,11 @@ enum AppRoute {
   widgetGallery('/dev/widgets', null),
 
   /// Starts a safety check, in debug builds only (E3, DECISIONS D-036).
-  devSafetyCheck('/dev/safety-check', AppStage.ready);
+  devSafetyCheck('/dev/safety-check', AppStage.ready),
+
+  /// The trail of the journey going on, in debug builds only (J3, PER-2,
+  /// DECISIONS D-046).
+  devJourney('/dev/journey', AppStage.ready);
 
   const AppRoute(this.path, this.stage);
 

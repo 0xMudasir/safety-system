@@ -101,6 +101,7 @@ void main() {
               auth: auth,
               local: JourneyStore(database),
               routes: routes,
+              location: location,
               ids: CountingIds('journey'),
               clock: FakeClock(testTime),
               logger: RecordingLogger(),
@@ -543,7 +544,6 @@ void main() {
         overrides: [
           ...contacts.overrides,
           placeSearchProvider.overrideWithValue(places),
-          routeSourceProvider.overrideWithValue(routes),
         ],
       );
       await app.start();

@@ -10,7 +10,8 @@ import android.util.Log
  * After the phone restarts or the app is updated, starts again what was
  * running, so it works before the app is opened: power-button SOS while it
  * is on (FR-2, D-037), and location in the background while an emergency
- * goes on (FR-24, D-043). Each service starts the Dart app.
+ * or a journey goes on (FR-24, FR-15, D-043, D-046). Each service starts the
+ * Dart app.
  */
 class BootReceiver : BroadcastReceiver() {
 

@@ -6,10 +6,10 @@ import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
+import 'package:safetysystem/core/l10n/background_location_notice.dart';
 import 'package:safetysystem/core/l10n/generated/app_localizations.dart';
 import 'package:safetysystem/features/account/domain/account_stage.dart';
 import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
-import 'package:safetysystem/features/emergency/presentation/background_location_notice.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_location_sharing_provider.dart';
 

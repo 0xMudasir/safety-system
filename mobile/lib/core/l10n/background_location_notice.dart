@@ -3,9 +3,10 @@ import 'package:safetysystem/core/l10n/app_texts.dart';
 import 'package:safetysystem/core/l10n/generated/app_localizations.dart';
 import 'package:safetysystem/core/platform/ongoing_notice.dart';
 
-/// The notification while the location is shared in the background, in
-/// [l10n]'s language. It says nothing of an emergency, so anyone who sees
-/// the phone learns as little as possible (FR-3, D-043).
+/// The notification while the location is read in the background, during
+/// an emergency or a journey, in [l10n]'s language. It says nothing of
+/// either, so anyone who sees the phone learns as little as possible (FR-3,
+/// D-043, D-046).
 OngoingNotice backgroundLocationNoticeOf(AppLocalizations l10n) =>
     OngoingNotice(
       title: l10n.backgroundNoticeTitle,
@@ -15,7 +16,7 @@ OngoingNotice backgroundLocationNoticeOf(AppLocalizations l10n) =>
     );
 
 /// The notification in the app's language (UI-6, D-023). It works without a
-/// screen, as the emergency may go on with the app closed.
+/// screen, as an emergency or a journey may go on with the app closed.
 final backgroundLocationNoticeProvider = Provider<OngoingNotice>(
   (ref) => backgroundLocationNoticeOf(ref.watch(appTextsProvider)),
 );

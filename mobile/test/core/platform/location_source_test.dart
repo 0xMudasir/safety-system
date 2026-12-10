@@ -138,4 +138,41 @@ void main() {
       expect(logger.entries.single.$2, contains('PermissionDeniedException'));
     });
   });
+
+  group('LocationFix.isValid (FR-15)', () {
+    LocationFix fixAt({
+      double latitude = 33.6844,
+      double longitude = 73.0479,
+      double accuracyMeters = 12,
+    }) => LocationFix(
+      latitude: latitude,
+      longitude: longitude,
+      accuracyMeters: accuracyMeters,
+      recordedAt: DateTime.utc(2026, 12, 10, 9),
+    );
+
+    test('FR-15 a place on Earth with a known accuracy is valid', () {
+      expect(fixAt().isValid, isTrue);
+      expect(fixAt(latitude: 90, longitude: 180).isValid, isTrue);
+      expect(fixAt(latitude: -90, longitude: -180).isValid, isTrue);
+      expect(fixAt(accuracyMeters: 0.1).isValid, isTrue);
+    });
+
+    for (final (name, fix) in [
+      ('a latitude past the pole', fixAt(latitude: 90.001)),
+      ('a latitude past the south pole', fixAt(latitude: -90.001)),
+      ('a longitude past 180', fixAt(longitude: 180.001)),
+      ('a longitude past -180', fixAt(longitude: -180.001)),
+      ('no latitude', fixAt(latitude: double.nan)),
+      ('no longitude', fixAt(longitude: double.nan)),
+      ('an unknown accuracy', fixAt(accuracyMeters: 0)),
+      ('a negative accuracy', fixAt(accuracyMeters: -1)),
+      ('no accuracy', fixAt(accuracyMeters: double.nan)),
+      ('an endless accuracy', fixAt(accuracyMeters: double.infinity)),
+    ]) {
+      test('FR-15 a reading with $name is not valid', () {
+        expect(fix.isValid, isFalse);
+      });
+    }
+  });
 }

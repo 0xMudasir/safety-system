@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:safetysystem/core/routing/app_route.dart';
 import 'package:safetysystem/core/routing/app_stage.dart';
 import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
+import 'package:safetysystem/dev/presentation/dev_journey_screen.dart';
 import 'package:safetysystem/dev/presentation/dev_safety_check_screen.dart';
 import 'package:safetysystem/dev/presentation/widget_gallery_screen.dart';
 import 'package:safetysystem/features/account/presentation/profile_screen.dart';
@@ -86,6 +87,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (kDebugMode) ...[
         _route(AppRoute.widgetGallery, const WidgetGalleryScreen()),
         _route(AppRoute.devSafetyCheck, const DevSafetyCheckScreen()),
+        _route(AppRoute.devJourney, const DevJourneyScreen()),
       ],
     ],
   );

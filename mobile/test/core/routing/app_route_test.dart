@@ -92,6 +92,7 @@ void main() {
         'the debug trigger only for the ready user', () {
       expect(AppRoute.safetyCheck.stage, AppStage.safetyCheck);
       expect(AppRoute.devSafetyCheck.stage, AppStage.ready);
+      expect(AppRoute.devJourney.stage, AppStage.ready);
       expect(
         redirectFor(AppStage.ready, AppRoute.safetyCheck.path),
         AppRoute.home.path,

@@ -30,6 +30,7 @@ import '../../../support/fake_location_source.dart';
 import '../../../support/fake_place_search.dart';
 import '../../../support/fake_route_source.dart';
 import '../../../support/fake_timers.dart';
+import '../../../support/recording_journey_sync.dart';
 import '../../../support/recording_logger.dart';
 
 const _airUniversity = Destination(
@@ -103,6 +104,7 @@ void main() {
             local: JourneyStore(database),
             routes: routes,
             location: location,
+            sync: RecordingJourneySync(),
             ids: CountingIds('journey'),
             clock: FakeClock(testTime),
             logger: RecordingLogger(),

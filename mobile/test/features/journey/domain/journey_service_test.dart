@@ -14,6 +14,7 @@ import 'package:safetysystem/features/journey/domain/journey.dart';
 import 'package:safetysystem/features/journey/domain/journey_point.dart';
 import 'package:safetysystem/features/journey/domain/journey_service.dart';
 import 'package:safetysystem/features/journey/domain/journey_sources.dart';
+import 'package:safetysystem/features/journey/domain/monitored_journey.dart';
 import 'package:safetysystem/features/journey/domain/route_source.dart';
 
 import '../../../support/counting_ids.dart';
@@ -22,6 +23,7 @@ import '../../../support/fake_auth_service.dart';
 import '../../../support/fake_clock.dart';
 import '../../../support/fake_location_source.dart';
 import '../../../support/fake_route_source.dart';
+import '../../../support/recording_journey_sync.dart';
 import '../../../support/recording_logger.dart';
 
 const _airUniversity = Destination(
@@ -39,6 +41,7 @@ void main() {
   late AppDatabase database;
   late FakeRouteSource routes;
   late FakeLocationSource location;
+  late RecordingJourneySync sync;
   late FakeClock clock;
   late RecordingLogger logger;
   late JourneyService service;
@@ -52,6 +55,7 @@ void main() {
     database = AppDatabase(NativeDatabase.memory());
     routes = FakeRouteSource();
     location = FakeLocationSource();
+    sync = RecordingJourneySync();
     clock = FakeClock(DateTime.utc(2026, 12, 9, 17, 30));
     logger = RecordingLogger();
     service = JourneyService(
@@ -59,6 +63,7 @@ void main() {
       local: JourneyStore(database),
       routes: routes,
       location: location,
+      sync: sync,
       ids: CountingIds('journey'),
       clock: clock,
       logger: logger,
@@ -124,6 +129,27 @@ void main() {
       expect(logger.entries, [(LogLevel.info, 'Journey started')]);
     });
 
+    test('FR-21 API-11 a started journey\'s summary is queued for the '
+        'backend at once, before any safety check it leads to', () async {
+      final journey = await service.start(_airUniversity, testRoute);
+
+      expect(sync.journeys, [journey]);
+    });
+
+    test('BR-14 a journey whose summary can\'t be queued still starts, and '
+        'the failure is logged', () async {
+      sync.failing = true;
+
+      final journey = await service.start(_airUniversity, testRoute);
+
+      expect(journey, isNotNull);
+      expect(await service.activeJourneyId(), journey!.id);
+      expect(logger.entries, [
+        (LogLevel.info, 'Journey started'),
+        (LogLevel.error, 'The journey could not be queued for the backend'),
+      ]);
+    });
+
     test('FR-17 the times are kept in UTC', () async {
       clock = FakeClock(DateTime(2026, 12, 9, 22, 30));
       service = JourneyService(
@@ -131,6 +157,7 @@ void main() {
         local: JourneyStore(database),
         routes: routes,
         location: location,
+        sync: sync,
         ids: CountingIds('journey'),
         clock: clock,
         logger: logger,
@@ -183,10 +210,12 @@ void main() {
         database.select(database.journeyLocations).get();
 
     test('FR-15 FR-20 a reading of the journey going on is kept on the '
-        'phone', () async {
+        'phone, and its place given for the monitoring', () async {
       final journey = (await service.start(_airUniversity, testRoute))!;
 
-      await service.recordLocation(journey.id);
+      final place = await service.recordLocation(journey.id);
+
+      expect(place, const GeoPoint(33.6844, 73.0479));
 
       final point = (await kept()).single;
       expect(point.id, 'journey-2');
@@ -216,8 +245,7 @@ void main() {
       final journey = (await service.start(_airUniversity, testRoute))!;
       location.fix = null;
 
-      await service.recordLocation(journey.id);
-
+      expect(await service.recordLocation(journey.id), isNull);
       expect(await kept(), isEmpty);
       expect(logger.entries, [(LogLevel.info, 'Journey started')]);
     });
@@ -232,8 +260,7 @@ void main() {
         recordedAt: testTime,
       );
 
-      await service.recordLocation(journey.id);
-
+      expect(await service.recordLocation(journey.id), isNull);
       expect(await kept(), isEmpty);
     });
 
@@ -242,8 +269,7 @@ void main() {
           .into(database.journeys)
           .insert(aJourney(endedAt: testTime));
 
-      await service.recordLocation('journey-1');
-
+      expect(await service.recordLocation('journey-1'), isNull);
       expect(await kept(), isEmpty);
     });
 
@@ -254,13 +280,13 @@ void main() {
         local: _RefusingJourneys(),
         routes: routes,
         location: location,
+        sync: sync,
         ids: CountingIds('journey'),
         clock: clock,
         logger: logger,
       );
 
-      await service.recordLocation('journey-1');
-
+      expect(await service.recordLocation('journey-1'), isNull);
       expect(logger.entries, [
         (LogLevel.error, 'The location of a journey could not be kept'),
       ]);
@@ -306,6 +332,7 @@ void main() {
         local: journeys,
         routes: routes,
         location: location,
+        sync: sync,
         ids: CountingIds('journey'),
         clock: clock,
         logger: logger,
@@ -327,10 +354,53 @@ void main() {
       ]);
     });
   });
+
+  group('Monitoring the journey (FR-16 to FR-18, UC-06)', () {
+    test('FR-16 FR-17 the journey going on is monitored along its route, '
+        'with the user\'s thresholds', () async {
+      await database.into(database.users).insert(aUser(id: userId));
+      final journey = (await service.start(_airUniversity, testRoute))!;
+
+      final monitor = (await service.monitorOf(journey.id))!;
+
+      expect(monitor.journeyId, journey.id);
+      expect(monitor.progress.onRoute, isNull);
+      expect(monitor.progress.distanceLeftMeters, closeTo(4327.9, 1));
+      expect(monitor.progress.expectedArrival, journey.expectedArrivalAt);
+    });
+
+    test('FR-16 once the journey has ended, it isn\'t monitored', () async {
+      await database.into(database.users).insert(aUser());
+      await database
+          .into(database.journeys)
+          .insert(aJourney(endedAt: testTime));
+
+      expect(await service.monitorOf('journey-1'), isNull);
+    });
+
+    test('BR-14 a journey that can\'t be read isn\'t monitored, and the '
+        'failure is logged', () async {
+      service = JourneyService(
+        auth: auth,
+        local: _RefusingJourneys(),
+        routes: routes,
+        location: location,
+        sync: sync,
+        ids: CountingIds('journey'),
+        clock: clock,
+        logger: logger,
+      );
+
+      expect(await service.monitorOf('journey-1'), isNull);
+      expect(logger.entries, [
+        (LogLevel.error, 'The journey could not be read for its monitoring'),
+      ]);
+    });
+  });
 }
 
-/// A phone database that keeps no reading, and fails to read the journey
-/// going on while [failReads].
+/// A phone database that keeps no reading and can't read a journey for its
+/// monitoring, and fails to read the journey going on while [failReads].
 final class _RefusingJourneys implements LocalJourneys {
   bool failReads = false;
   final _changes = StreamController<void>.broadcast();
@@ -351,6 +421,10 @@ final class _RefusingJourneys implements LocalJourneys {
   Future<void> save(String userId, Journey journey) async {}
 
   @override
-  Future<void> saveLocation(JourneyPoint point) async =>
+  Future<bool> saveLocation(JourneyPoint point) async =>
       throw Exception('disk full');
+
+  @override
+  Future<MonitoredJourney?> monitored(String journeyId) async =>
+      throw Exception('disk busy');
 }

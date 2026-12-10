@@ -136,4 +136,9 @@ abstract final class AppConstants {
   /// reading of a journey, shorter than [journeyLocationInterval]; without
   /// one in time, nothing is kept and the next reading tries again (FR-15).
   static const journeyLocationTimeLimit = Duration(seconds: 10);
+
+  /// A route deviation is identified only after this many readings in a row
+  /// beyond the user's deviation threshold, so a single reading never counts
+  /// (FR-16, BR-3, DECISIONS A5.5).
+  static const deviationConfirmationReadings = 3;
 }

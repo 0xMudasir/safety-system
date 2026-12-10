@@ -4,9 +4,21 @@ import 'package:safetysystem/core/geo/geo_point.dart';
 import 'package:safetysystem/features/journey/domain/planned_route.dart';
 import 'package:safetysystem/features/journey/domain/route_source.dart';
 
-/// A 12.4 km route of 25 minutes, with Google's example path.
+import 'polyline_encoding.dart';
+
+/// A simplified path in Islamabad from the phone's test location
+/// (`FakeLocationSource.fix`) toward Air University: 1,623 m north, then
+/// 2,704 m north-west, 4,328 m in all.
+const testRoutePath = [
+  GeoPoint(33.6844, 73.0479),
+  GeoPoint(33.699, 73.0479),
+  GeoPoint(33.7138, 73.0247),
+];
+
+/// A route of 12.4 km and 25 minutes, as Mapbox gives them, along
+/// [testRoutePath].
 final testRoute = PlannedRoute(
-  encoded: r'_p~iF~ps|U_ulLnnqC_mqNvxq`@',
+  encoded: encodePolyline6(testRoutePath),
   distanceMeters: 12431.7,
   travelTime: const Duration(minutes: 24, seconds: 57),
 );

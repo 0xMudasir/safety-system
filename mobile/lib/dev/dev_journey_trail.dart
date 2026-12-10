@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:safetysystem/core/di/core_providers.dart';
+import 'package:safetysystem/features/journey/domain/journey_progress.dart';
 import 'package:safetysystem/features/journey/presentation/active_journey_controller.dart';
 
 /// The trail kept for the journey going on, as the debug-only screen shows
@@ -48,13 +49,37 @@ final class DevJourneyTrail {
 
   /// The newest points, as times of day on the phone.
   List<String> get latestTexts => [
-    for (final time in latest) 'Kept at ${_timeOfDay(time.toLocal())}',
+    for (final time in latest) 'Kept at ${_timeOfDay(time)}',
   ];
+}
 
-  static String _timeOfDay(DateTime time) => [
-    time.hour,
-    time.minute,
-    time.second,
+/// Where the user is on the journey going on, as the debug-only screen shows
+/// it after each reading, to check deviation and arrival time on a phone
+/// (J4, FR-16, FR-17, DECISIONS D-047). English only, as it is never shipped.
+abstract final class DevJourneyProgress {
+  static const waiting = 'Monitoring: no reading yet.';
+
+  static List<String> textsOf(JourneyProgress progress) {
+    final arrival = progress.expectedArrival;
+    return [
+      'On the route: ${switch (progress.onRoute) {
+        true => 'yes',
+        false => 'no, deviation',
+        null => 'not known yet',
+      }}',
+      'Left: ${progress.distanceLeftMeters?.round() ?? '-'} m',
+      'Expected arrival: ${arrival == null ? '-' : _timeOfDay(arrival)}',
+    ];
+  }
+}
+
+/// [time] as a time of day on the phone.
+String _timeOfDay(DateTime time) {
+  final local = time.toLocal();
+  return [
+    local.hour,
+    local.minute,
+    local.second,
   ].map((part) => part.toString().padLeft(2, '0')).join(':');
 }
 

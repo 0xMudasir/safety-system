@@ -5,18 +5,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/database/app_database.dart';
+import 'package:safetysystem/core/di/background_location_providers.dart';
 import 'package:safetysystem/core/di/core_providers.dart';
 import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/core/geo/geo_point.dart';
 import 'package:safetysystem/core/l10n/app_language.dart';
 import 'package:safetysystem/core/l10n/background_location_notice.dart';
 import 'package:safetysystem/core/l10n/generated/app_localizations.dart';
+import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/features/account/domain/account_stage.dart';
 import 'package:safetysystem/features/account/presentation/account_controller.dart';
+import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_location_sharing_provider.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
+import 'package:safetysystem/features/journey/domain/journey_tracking.dart';
 import 'package:safetysystem/features/journey/journey_providers.dart';
 import 'package:safetysystem/features/journey/presentation/active_journey_controller.dart';
+import 'package:safetysystem/features/journey/presentation/journey_progress_controller.dart';
 import 'package:safetysystem/features/journey/presentation/journey_tracking_provider.dart';
 
 import '../../../support/account_harness.dart';
@@ -24,6 +30,7 @@ import '../../../support/account_stage.dart';
 import '../../../support/database_rows.dart';
 import '../../../support/fake_route_source.dart';
 import '../../../support/fake_timers.dart';
+import '../../../support/journey_traces.dart';
 import '../../../support/recording_logger.dart';
 
 const _airUniversity = Destination(
@@ -343,6 +350,241 @@ void main() {
 
       expect(readingTimers(), hasLength(1));
       expect(harness.location.timeLimits, hasLength(1));
+    });
+  });
+
+  group('Monitoring the journey (FR-16 to FR-19, BR-1, BR-3, BR-4, PER-3)', () {
+    /// The phone finds [place] at the next reading.
+    void findAt(GeoPoint place) => harness.location.fix = LocationFix(
+      latitude: place.latitude,
+      longitude: place.longitude,
+      accuracyMeters: 8,
+      recordedAt: harness.clock.now(),
+    );
+
+    /// Drives along [trace]: its first place at the journey's start, then one
+    /// per reading, 15 s apart.
+    Future<String> drive(
+      ProviderContainer container,
+      List<GeoPoint> trace,
+    ) async {
+      findAt(trace.first);
+      final journeyId = await startJourney(container);
+      for (final place in trace.skip(1)) {
+        harness.clock.advance(AppConstants.journeyLocationInterval);
+        findAt(place);
+        await fireReading();
+      }
+      return journeyId;
+    }
+
+    Future<List<RiskEventRow>> safetyChecks() =>
+        harness.database.select(harness.database.riskEvents).get();
+
+    test('FR-16 FR-19 BR-1 BR-3 a simulated off-route trace starts exactly '
+        'one safety check, for a route deviation, and no emergency', () async {
+      final container = await tracking();
+
+      final journeyId = await drive(container, [
+        ...offRouteTrace,
+        ...offRouteTrace.skip(6),
+      ]);
+
+      final check = (await safetyChecks()).single;
+      expect(check.reason, RiskEventReason.routeDeviation);
+      expect(check.journeyId, journeyId);
+      expect(check.outcome, SafetyCheckOutcome.pending);
+      final state = container.read(emergencyProvider);
+      expect(state, isA<SafetyCheckPending>());
+      expect(
+        (state as SafetyCheckPending).check.reason,
+        RiskEventReason.routeDeviation,
+      );
+      expect(
+        await harness.database.select(harness.database.incidents).get(),
+        isEmpty,
+      );
+      expect(harness.safetyCheckSync.riskEvents.single.journeyId, journeyId);
+    });
+
+    test('PER-3 the deviation is found at the reading that confirms it, '
+        'with no wait', () async {
+      final container = await tracking();
+      await drive(container, offRouteTrace.take(7).toList());
+      expect(await safetyChecks(), isEmpty);
+
+      harness.clock.advance(AppConstants.journeyLocationInterval);
+      findAt(offRouteTrace[7]);
+      await fireReading();
+
+      expect(await safetyChecks(), hasLength(1));
+    });
+
+    test('BR-3 a journey started off the route counts its first reading '
+        'once: the check comes at the third', () async {
+      final container = await tracking();
+      findAt(offRouteTrace[6]);
+      await startJourney(container);
+      await fireReading();
+      expect(await safetyChecks(), isEmpty);
+
+      await fireReading();
+
+      expect(await safetyChecks(), hasLength(1));
+    });
+
+    test('BR-3 a recorded trace with a GPS jump starts no safety '
+        'check', () async {
+      final container = await tracking();
+
+      await drive(container, gpsJumpTrace);
+
+      expect(await safetyChecks(), isEmpty);
+      expect(container.read(emergencyProvider), const NoEmergency());
+    });
+
+    test('FR-18 FR-19 BR-4 a user held up beyond the delay threshold is '
+        'asked with a journey-delay safety check', () async {
+      final container = await tracking();
+      final journeyId = await startJourney(container);
+
+      harness.clock.advance(const Duration(minutes: 11));
+      await fireReading();
+
+      final check = (await safetyChecks()).single;
+      expect(check.reason, RiskEventReason.journeyDelay);
+      expect(check.journeyId, journeyId);
+    });
+
+    test('FR-19 FR-20 after a restart, a delay already asked isn\'t asked '
+        'again', () async {
+      final container = await tracking();
+      await startJourney(container);
+      harness.clock.advance(const Duration(minutes: 11));
+      await fireReading();
+      await container.read(emergencyProvider.notifier).confirmSafe();
+      container.dispose();
+
+      await tracking();
+      harness.clock.advance(AppConstants.journeyLocationInterval);
+      await fireReading();
+
+      final checks = await safetyChecks();
+      expect(checks.single.reason, RiskEventReason.journeyDelay);
+      expect(checks.single.outcome, SafetyCheckOutcome.safe);
+    });
+
+    test('FR-19 FR-20 after a restart off the route, a deviation already '
+        'asked isn\'t asked again; back on the route and off again, it '
+        'is', () async {
+      final container = await tracking();
+      await drive(container, offRouteTrace);
+      await container.read(emergencyProvider.notifier).confirmSafe();
+      container.dispose();
+
+      await tracking();
+      for (final place in [
+        ...offRouteTrace.skip(6),
+        onRouteTrace[4],
+        ...offRouteTrace.skip(6),
+      ]) {
+        harness.clock.advance(AppConstants.journeyLocationInterval);
+        findAt(place);
+        await fireReading();
+      }
+
+      expect(
+        [for (final check in await safetyChecks()) check.reason],
+        [RiskEventReason.routeDeviation, RiskEventReason.routeDeviation],
+      );
+    });
+
+    test('FR-19 BR-1 an anomaly during an emergency starts no safety '
+        'check', () async {
+      final container = await tracking();
+      await container.read(emergencyProvider.notifier).activateSos();
+      await pumpEventQueue();
+
+      await drive(container, offRouteTrace);
+
+      expect(await safetyChecks(), isEmpty);
+      expect(container.read(emergencyProvider), isA<EmergencyActive>());
+    });
+
+    test('FR-14 FR-17 where the user is on the journey is shown after each '
+        'reading, and nothing once it ends', () async {
+      final container = await tracking();
+      expect(container.read(journeyProgressProvider), isNull);
+
+      final journeyId = await startJourney(container);
+
+      final progress = container.read(journeyProgressProvider)!;
+      expect(progress.onRoute, isTrue);
+      expect(progress.distanceLeftMeters, closeTo(4327.9, 1));
+      final journey = await harness.database
+          .select(harness.database.journeys)
+          .getSingle();
+      expect(progress.expectedArrival, journey.expectedArrivalAt);
+
+      await endJourney(journeyId);
+
+      expect(container.read(journeyProgressProvider), isNull);
+    });
+
+    test('a reading under way when the journey ends checks nothing', () async {
+      final container = await tracking();
+      findAt(offRouteTrace[6]);
+      final journeyId = await startJourney(container);
+      await fireReading();
+      final hold = harness.location.holdAnswer = Completer<void>();
+      await fireReading();
+
+      await endJourney(journeyId);
+      hold.complete();
+      await pumpEventQueue();
+
+      expect(await safetyChecks(), isEmpty);
+      expect(container.read(journeyProgressProvider), isNull);
+    });
+
+    test('a reading under way when the app closes checks nothing', () async {
+      final container = await tracking();
+      findAt(offRouteTrace[6]);
+      await startJourney(container);
+      await fireReading();
+      final hold = harness.location.holdAnswer = Completer<void>();
+      await fireReading();
+
+      container.dispose();
+      hold.complete();
+      await pumpEventQueue();
+
+      expect(await safetyChecks(), isEmpty);
+      expect(errorsLogged(), isEmpty);
+    });
+
+    test('BR-14 a safety check that can\'t start is logged, and the journey '
+        'goes on', () async {
+      final container = await tracking();
+      final tracker = JourneyTracking(
+        journeys: container.read(journeyServiceProvider),
+        background: container.read(backgroundLocationKeeperProvider),
+        timers: timers.start,
+        startSafetyCheck: (_, {required journeyId}) async =>
+            throw Exception('disk full'),
+        showProgress: (_) {},
+        logger: harness.logger,
+      );
+      addTearDown(tracker.dispose);
+      final journeyId = await startJourney(container);
+      container.dispose();
+      harness.clock.advance(const Duration(minutes: 11));
+
+      tracker.follow(journeyId);
+      await pumpEventQueue();
+
+      expect(errorsLogged(), ['The safety check of a journey could not start']);
+      expect(await kept(), hasLength(2));
     });
   });
 }

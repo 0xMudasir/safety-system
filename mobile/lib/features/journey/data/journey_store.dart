@@ -1,12 +1,17 @@
 import 'package:drift/drift.dart';
+import 'package:safetysystem/core/constants.dart';
 import 'package:safetysystem/core/database/app_database.dart';
 import 'package:safetysystem/core/domain/enums.dart';
+import 'package:safetysystem/core/geo/geo_point.dart';
+import 'package:safetysystem/core/geo/polyline.dart';
 import 'package:safetysystem/features/journey/domain/journey.dart';
 import 'package:safetysystem/features/journey/domain/journey_point.dart';
 import 'package:safetysystem/features/journey/domain/journey_sources.dart';
+import 'package:safetysystem/features/journey/domain/monitored_journey.dart';
 
 /// [LocalJourneys] in the encrypted database (FR-13, FR-15, FR-20). The
-/// route is kept as Mapbox gave it, in `polyline6`.
+/// route is kept as Mapbox gave it, in `polyline6`, and read back for the
+/// journey's monitoring (FR-16, FR-17).
 final class JourneyStore implements LocalJourneys {
   const JourneyStore(this._database);
 
@@ -53,10 +58,10 @@ final class JourneyStore implements LocalJourneys {
   /// The journey is checked in the same transaction as the save, so a
   /// reading that comes as the journey ends keeps nothing.
   @override
-  Future<void> saveLocation(JourneyPoint point) =>
+  Future<bool> saveLocation(JourneyPoint point) =>
       _database.transaction(() async {
-        if (!await _isActive(point.journeyId)) {
-          return;
+        if (await _activeRow(point.journeyId) == null) {
+          return false;
         }
         final fix = point.fix;
         await _database
@@ -71,16 +76,78 @@ final class JourneyStore implements LocalJourneys {
                 recordedAt: fix.recordedAt,
               ),
             );
+        return true;
       });
 
-  Future<bool> _isActive(String journeyId) async {
-    final row =
-        await (_database.select(_database.journeys)..where(
-              (journey) =>
-                  journey.id.equals(journeyId) &
-                  journey.status.equalsValue(JourneyStatus.active),
-            ))
-            .getSingleOrNull();
-    return row != null;
+  @override
+  Future<MonitoredJourney?> monitored(String journeyId) async {
+    final journey = await _activeRow(journeyId);
+    if (journey == null) {
+      return null;
+    }
+    final user = await (_database.select(
+      _database.users,
+    )..where((user) => user.id.equals(journey.userId))).getSingle();
+    final asked = await (_database.select(
+      _database.riskEvents,
+    )..where((check) => check.journeyId.equals(journeyId))).get();
+    final lastDeviationAt = ([
+      for (final check in asked)
+        if (check.reason == RiskEventReason.routeDeviation) check.occurredAt,
+    ]..sort()).lastOrNull;
+    final newest = await _newestPoints(journeyId, 1);
+    final recent = lastDeviationAt == null
+        ? (await _newestPoints(
+            journeyId,
+            AppConstants.deviationConfirmationReadings,
+          )).reversed
+        : await _pointsAfter(journeyId, lastDeviationAt);
+    return MonitoredJourney(
+      id: journey.id,
+      path: decodePolyline6(journey.plannedRoute),
+      startedAt: journey.startedAt,
+      expectedArrivalAt: journey.expectedArrivalAt,
+      deviationThresholdMeters: user.routeDeviationMeters.toDouble(),
+      delayThreshold: Duration(minutes: user.delayThresholdMinutes),
+      lastPlace: newest.isEmpty ? null : _placeOf(newest.single),
+      recentPlaces: [for (final point in recent) _placeOf(point)],
+      deviationAsked: lastDeviationAt != null,
+      delayAsked: asked.any(
+        (check) => check.reason == RiskEventReason.journeyDelay,
+      ),
+    );
   }
+
+  /// The [count] newest points of the journey's trail, newest first.
+  Future<List<JourneyLocationRow>> _newestPoints(String journeyId, int count) =>
+      (_database.select(_database.journeyLocations)
+            ..where((point) => point.journeyId.equals(journeyId))
+            ..orderBy([(point) => OrderingTerm.desc(point.recordedAt)])
+            ..limit(count))
+          .get();
+
+  /// The points of the journey's trail kept after [time], oldest first.
+  Future<List<JourneyLocationRow>> _pointsAfter(
+    String journeyId,
+    DateTime time,
+  ) =>
+      (_database.select(_database.journeyLocations)
+            ..where(
+              (point) =>
+                  point.journeyId.equals(journeyId) &
+                  point.recordedAt.isBiggerThanValue(time),
+            )
+            ..orderBy([(point) => OrderingTerm.asc(point.recordedAt)]))
+          .get();
+
+  static GeoPoint _placeOf(JourneyLocationRow point) =>
+      GeoPoint(point.latitude, point.longitude);
+
+  Future<JourneyRow?> _activeRow(String journeyId) =>
+      (_database.select(_database.journeys)..where(
+            (journey) =>
+                journey.id.equals(journeyId) &
+                journey.status.equalsValue(JourneyStatus.active),
+          ))
+          .getSingleOrNull();
 }

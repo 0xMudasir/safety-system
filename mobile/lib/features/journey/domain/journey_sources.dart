@@ -1,8 +1,10 @@
 import 'package:safetysystem/features/journey/domain/journey.dart';
 import 'package:safetysystem/features/journey/domain/journey_point.dart';
+import 'package:safetysystem/features/journey/domain/monitored_journey.dart';
 
 /// The journeys kept on the phone (SRS 4.4 Journey and JourneyLocation).
-/// Only their summary ever leaves it (J5); the route and the trail never do.
+/// Only their summary ever leaves it ([JourneySync]); the route and the trail
+/// never do.
 abstract interface class LocalJourneys {
   /// The ID of the user's journey going on, or null when there is none.
   Future<String?> activeId(String userId);
@@ -15,6 +17,18 @@ abstract interface class LocalJourneys {
   Future<void> save(String userId, Journey journey);
 
   /// Keeps [point] on its journey's trail, only while the journey goes on
-  /// (FR-15, FR-20).
-  Future<void> saveLocation(JourneyPoint point);
+  /// (FR-15, FR-20); returns whether it was kept.
+  Future<bool> saveLocation(JourneyPoint point);
+
+  /// The journey [journeyId] as its monitoring needs it, with its user's
+  /// thresholds, the newest places on its trail and the safety checks it
+  /// already started; null once it has ended.
+  Future<MonitoredJourney?> monitored(String journeyId);
+}
+
+/// Sends a journey's summary to the backend: where to, when it started and
+/// ended, and its status; never the route or the trail (FR-21, CLAUDE.md
+/// §4.6).
+abstract interface class JourneySync {
+  Future<void> putJourney(Journey journey);
 }

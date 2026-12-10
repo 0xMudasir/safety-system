@@ -8,21 +8,24 @@ import 'package:safetysystem/core/time/clock.dart';
 import 'package:safetysystem/features/account/domain/auth_service.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
 import 'package:safetysystem/features/journey/domain/journey.dart';
+import 'package:safetysystem/features/journey/domain/journey_monitor.dart';
 import 'package:safetysystem/features/journey/domain/journey_point.dart';
 import 'package:safetysystem/features/journey/domain/journey_sources.dart';
 import 'package:safetysystem/features/journey/domain/planned_route.dart';
 import 'package:safetysystem/features/journey/domain/route_source.dart';
 
-/// Starts monitored journeys and keeps their trail (FR-13, FR-15, UC-05,
-/// UC-06). The driving route is taken when the journey starts and kept on
-/// the phone with it, so monitoring then works without internet (ADR-9);
-/// without a route, no journey starts.
+/// Starts monitored journeys, keeps their trail and gives what their
+/// monitoring needs (FR-13, FR-15 to FR-18, UC-05, UC-06). The driving route
+/// is taken when the journey starts and kept on the phone with it, so
+/// monitoring then works without internet (ADR-9); without a route, no
+/// journey starts.
 final class JourneyService {
   JourneyService({
     required this._auth,
     required this._local,
     required this._routes,
     required this._location,
+    required this._sync,
     required this._ids,
     required this._clock,
     required this._logger,
@@ -32,6 +35,7 @@ final class JourneyService {
   final LocalJourneys _local;
   final RouteSource _routes;
   final LocationSource _location;
+  final JourneySync _sync;
   final IdGenerator _ids;
   final Clock _clock;
   final AppLogger _logger;
@@ -55,9 +59,10 @@ final class JourneyService {
     }
   }
 
-  /// Starts a journey to [destination] along [route], kept on the phone. The
-  /// user is expected there the route's travel time from now (FR-17). While
-  /// a journey goes on, no other starts, and null is returned.
+  /// Starts a journey to [destination] along [route], kept on the phone, and
+  /// queues its summary for the backend (FR-21, D-047). The user is expected
+  /// there the route's travel time from now (FR-17). While a journey goes
+  /// on, no other starts, and null is returned.
   Future<Journey?> start(Destination destination, PlannedRoute route) async {
     final userId = _signedInUserId();
     if (await _local.activeId(userId) != null) {
@@ -73,6 +78,11 @@ final class JourneyService {
     );
     await _local.save(userId, journey);
     _logger.info('Journey started');
+    await runIsolated(
+      _logger,
+      () => _sync.putJourney(journey),
+      'The journey could not be queued for the backend',
+    );
     return journey;
   }
 
@@ -100,28 +110,55 @@ final class JourneyService {
       );
 
   /// One reading of the user's location during the journey [journeyId], kept
-  /// on the phone only (FR-15, FR-20). A location the phone doesn't give in
-  /// time, or doesn't report as valid, isn't used, and the next reading
-  /// tries again (UC-06 E1). Nothing is kept once the journey has ended. A failure is logged, and the
-  /// journey goes on (BR-14).
-  Future<void> recordLocation(String journeyId) => runIsolated(
-    _logger,
-    () => _recordLocation(journeyId),
-    'The location of a journey could not be kept',
-  );
+  /// on the phone only (FR-15, FR-20); returns the place kept, or null. A
+  /// location the phone doesn't give in time, or doesn't report as valid,
+  /// isn't used, and the next reading tries again (UC-06 E1). Nothing is kept
+  /// once the journey has ended. A failure is logged, and the journey goes on
+  /// (BR-14).
+  Future<GeoPoint?> recordLocation(String journeyId) async {
+    try {
+      return await _recordLocation(journeyId);
+    } on Exception catch (failure, stackTrace) {
+      _logger.error(
+        'The location of a journey could not be kept',
+        failure,
+        stackTrace,
+      );
+      return null;
+    }
+  }
 
-  Future<void> _recordLocation(String journeyId) async {
+  Future<GeoPoint?> _recordLocation(String journeyId) async {
     final fix = await _location.current(
       timeLimit: AppConstants.journeyLocationTimeLimit,
     );
     // TODO(J5): tell the user on SCR-11 when location is off during the
     // journey (FR-15, UC-06 E4).
     if (fix == null || !fix.isValid) {
-      return;
+      return null;
     }
-    await _local.saveLocation(
+    final kept = await _local.saveLocation(
       JourneyPoint(id: _ids.newId(), journeyId: journeyId, fix: fix),
     );
+    return kept ? GeoPoint(fix.latitude, fix.longitude) : null;
+  }
+
+  /// The monitoring of the journey [journeyId], from its route, its times,
+  /// the user's thresholds and the newest place on its trail (FR-16 to
+  /// FR-18); null once it has ended, or when it can't be read, which is
+  /// logged.
+  Future<JourneyMonitor?> monitorOf(String journeyId) async {
+    try {
+      final journey = await _local.monitored(journeyId);
+      return journey == null ? null : JourneyMonitor(journey, clock: _clock);
+    } on Exception catch (failure, stackTrace) {
+      _logger.error(
+        'The journey could not be read for its monitoring',
+        failure,
+        stackTrace,
+      );
+      return null;
+    }
   }
 
   String _signedInUserId() =>

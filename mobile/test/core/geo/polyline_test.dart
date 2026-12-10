@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:safetysystem/core/geo/geo_point.dart';
 import 'package:safetysystem/core/geo/polyline.dart';
 
+import '../../support/polyline_encoding.dart';
+
 /// Google's example of the encoded polyline format: at Mapbox's 6 decimal
 /// places, its points are a tenth of Google's.
 const _example = r'_p~iF~ps|U_ulLnnqC_mqNvxq`@';
@@ -41,6 +43,17 @@ void main() {
       // "?" carries 0 and "~" carries 31 with the "more" bit.
       expect(decodePolyline6('??'), const [GeoPoint(0, 0)]);
       expect(decodePolyline6('~??'), const [GeoPoint(-0.000016, 0)]);
+    });
+
+    test('a route encoded as Mapbox does is read back the same, also going '
+        'south and west', () {
+      const path = [
+        GeoPoint(33.6844, 73.0479),
+        GeoPoint(33.7138, 73.0247),
+        GeoPoint(-33.868820, -151.209295),
+      ];
+
+      expect(decodePolyline6(encodePolyline6(path)), path);
     });
   });
 

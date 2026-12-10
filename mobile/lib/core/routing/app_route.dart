@@ -32,7 +32,8 @@ enum AppRoute {
   /// SCR-08 App blocked (FR-55).
   appBlocked('/app-blocked', AppStage.blocked),
 
-  /// SCR-10 Start journey, the main screen of the Journey tab (J1).
+  /// The main screen of the Journey tab: SCR-11 Active journey while a
+  /// journey goes on, else SCR-10 Start journey.
   journey('/journey', AppStage.ready),
 
   /// SCR-16 Trusted contacts (FR-52), the main screen of the Contacts tab.
@@ -129,11 +130,22 @@ enum AppRoute {
 }
 
 /// Where to go instead of [path] at [stage], or null to stay: a screen of
-/// another stage is never shown (FR-53, FR-55, SEC-1).
-String? redirectFor(AppStage stage, String path) {
+/// another stage is never shown (FR-53, FR-55, SEC-1). "I'm safe" on a
+/// safety check returns to SCR-11 Active journey while a journey goes on
+/// ([journeyGoingOn]), and to Home otherwise (SRS 4.5).
+String? redirectFor(
+  AppStage stage,
+  String path, {
+  bool journeyGoingOn = false,
+}) {
   final route = AppRoute.at(path);
   if (route == null || route.stage == null || route.stage == stage) {
     return null;
+  }
+  if (route == AppRoute.safetyCheck &&
+      stage == AppStage.ready &&
+      journeyGoingOn) {
+    return AppRoute.journey.path;
   }
   return AppRoute.startOf(stage)?.path;
 }

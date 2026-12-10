@@ -13,6 +13,7 @@ import 'package:safetysystem/features/emergency/domain/safety_check.dart';
 import 'package:safetysystem/features/journey/data/queued_journey_sync.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
 import 'package:safetysystem/features/journey/domain/journey.dart';
+import 'package:safetysystem/features/journey/domain/journey_summary.dart';
 
 import '../../../support/database_rows.dart';
 import '../../../support/fake_backend.dart';
@@ -77,7 +78,7 @@ void main() {
   group('QueuedJourneySync (API-10, FR-21, BR-13, CLAUDE.md §4.6)', () {
     test('API-10 FR-21 a started journey is queued as its summary only, '
         'active: never its route or trail', () async {
-      await sync.putJourney(_journey());
+      await sync.putJourney(_journey().summary);
 
       final row = (await rows()).single;
       expect(row.id, 'journey:journey-1');
@@ -100,7 +101,7 @@ void main() {
     test('API-10 the start time is sent in UTC', () async {
       final startedAt = DateTime(2026, 12, 9, 22, 30);
 
-      await sync.putJourney(_journey(startedAt: startedAt));
+      await sync.putJourney(_journey(startedAt: startedAt).summary);
 
       final body = requestOf((await rows()).single).body! as Map;
       expect(body['startedAt'], startedAt.toUtc().toIso8601String());
@@ -108,16 +109,16 @@ void main() {
 
     test('BR-13 queuing the journey again replaces the unsent '
         'summary', () async {
-      await sync.putJourney(_journey());
+      await sync.putJourney(_journey().summary);
 
-      await sync.putJourney(_journey());
+      await sync.putJourney(_journey().summary);
 
       expect(await rows(), hasLength(1));
     });
 
     test('API-11 the journey reaches the backend before a safety check '
         'that names it', () async {
-      await sync.putJourney(_journey());
+      await sync.putJourney(_journey().summary);
       clock.advance(const Duration(minutes: 5));
       await QueuedSafetyCheckSync(queue).putRiskEvent(
         SafetyCheck(
@@ -131,6 +132,73 @@ void main() {
       final next = await QueuedOperationStore(database).next();
 
       expect(next?.id, 'journey:journey-1');
+    });
+  });
+
+  group('QueuedJourneySync ending (FR-14, FR-21, D-048)', () {
+    final endedAt = DateTime(2026, 12, 9, 23, 10);
+
+    JourneySummary ended() {
+      final started = _journey().summary;
+      return JourneySummary(
+        id: started.id,
+        destinationName: started.destinationName,
+        destination: started.destination,
+        startedAt: started.startedAt,
+        endedAt: endedAt,
+      );
+    }
+
+    Future<void> queueCheck() async {
+      clock.advance(const Duration(minutes: 5));
+      await QueuedSafetyCheckSync(queue).putRiskEvent(
+        SafetyCheck(
+          id: 'check-1',
+          reason: RiskEventReason.routeDeviation,
+          journeyId: 'journey-1',
+          occurredAt: clock.now(),
+        ),
+      );
+      clock.advance(const Duration(minutes: 5));
+    }
+
+    test('API-10 FR-14 an ended journey is queued with its end time in UTC '
+        'and the status ended', () async {
+      await sync.putJourney(ended());
+
+      final body = requestOf((await rows()).single).body! as Map;
+      expect(body['endedAt'], endedAt.toUtc().toIso8601String());
+      expect(body['status'], 'ended');
+      expect(body['startedAt'], '2026-12-09T17:30:00.000Z');
+    });
+
+    test('FR-21 BR-13 an end queued while the start still waits takes its '
+        'place, ahead of the journey\'s safety checks', () async {
+      await sync.putJourney(_journey().summary);
+      await queueCheck();
+
+      await sync.putJourney(ended());
+
+      final store = QueuedOperationStore(database);
+      final next = (await store.next())!;
+      expect(next.id, 'journey:journey-1');
+      expect((requestOf(next).body! as Map)['status'], 'ended');
+      expect(await rows(), hasLength(2));
+    });
+
+    test('FR-21 API-11 an end queued after the start was sent goes after '
+        'the journey\'s safety checks', () async {
+      final store = QueuedOperationStore(database);
+      await sync.putJourney(_journey().summary);
+      await store.complete((await store.next())!);
+      await queueCheck();
+
+      await sync.putJourney(ended());
+
+      final first = (await store.next())!;
+      expect(first.id, 'riskEvent:check-1');
+      await store.complete(first);
+      expect((await store.next())?.id, 'journey:journey-1');
     });
   });
 }

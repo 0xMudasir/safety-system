@@ -5,13 +5,15 @@ import 'package:safetysystem/core/domain/enums.dart';
 import 'package:safetysystem/core/geo/geo_point.dart';
 import 'package:safetysystem/core/geo/polyline.dart';
 import 'package:safetysystem/features/journey/domain/journey.dart';
+import 'package:safetysystem/features/journey/domain/journey_overview.dart';
 import 'package:safetysystem/features/journey/domain/journey_point.dart';
 import 'package:safetysystem/features/journey/domain/journey_sources.dart';
+import 'package:safetysystem/features/journey/domain/journey_summary.dart';
 import 'package:safetysystem/features/journey/domain/monitored_journey.dart';
 
-/// [LocalJourneys] in the encrypted database (FR-13, FR-15, FR-20). The
+/// [LocalJourneys] in the encrypted database (FR-13 to FR-15, FR-20). The
 /// route is kept as Mapbox gave it, in `polyline6`, and read back for the
-/// journey's monitoring (FR-16, FR-17).
+/// journey's monitoring (FR-16, FR-17) and for SCR-11.
 final class JourneyStore implements LocalJourneys {
   const JourneyStore(this._database);
 
@@ -54,6 +56,45 @@ final class JourneyStore implements LocalJourneys {
           status: JourneyStatus.active,
         ),
       );
+
+  /// Checked and changed in one transaction, so the end time is set once.
+  @override
+  Future<JourneySummary?> end(String journeyId, DateTime endedAt) =>
+      _database.transaction(() async {
+        final journey = await _activeRow(journeyId);
+        if (journey == null) {
+          return null;
+        }
+        await (_database.update(
+          _database.journeys,
+        )..where((row) => row.id.equals(journeyId))).write(
+          JourneysCompanion(
+            endedAt: Value(endedAt),
+            status: const Value(JourneyStatus.ended),
+          ),
+        );
+        return JourneySummary(
+          id: journey.id,
+          destinationName: journey.destinationName,
+          destination: _destinationOf(journey),
+          startedAt: journey.startedAt,
+          endedAt: endedAt,
+        );
+      });
+
+  @override
+  Future<JourneyOverview?> overview(String journeyId) async {
+    final journey = await _activeRow(journeyId);
+    return journey == null
+        ? null
+        : JourneyOverview(
+            id: journey.id,
+            destinationName: journey.destinationName,
+            destination: _destinationOf(journey),
+            path: decodePolyline6(journey.plannedRoute),
+            expectedArrivalAt: journey.expectedArrivalAt,
+          );
+  }
 
   /// The journey is checked in the same transaction as the save, so a
   /// reading that comes as the journey ends keeps nothing.
@@ -142,6 +183,9 @@ final class JourneyStore implements LocalJourneys {
 
   static GeoPoint _placeOf(JourneyLocationRow point) =>
       GeoPoint(point.latitude, point.longitude);
+
+  static GeoPoint _destinationOf(JourneyRow journey) =>
+      GeoPoint(journey.destinationLatitude, journey.destinationLongitude);
 
   Future<JourneyRow?> _activeRow(String journeyId) =>
       (_database.select(_database.journeys)..where(

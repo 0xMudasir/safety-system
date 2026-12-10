@@ -174,6 +174,35 @@ void main() {
     });
   });
 
+  group('The user\'s place (FR-14, SCR-11)', () {
+    test('FR-14 before any place is kept, none shows', () {
+      expect(monitorOf().progress.place, isNull);
+    });
+
+    test('FR-14 FR-15 each place kept shows where the user is', () {
+      final monitor = monitorOf()..evaluate(_bend);
+
+      expect(monitor.progress.place, _bend);
+
+      monitor.evaluate(_offRoute);
+
+      expect(monitor.progress.place, _offRoute);
+    });
+
+    test('UC-06 E1 a reading without a place leaves the last one '
+        'shown', () {
+      final monitor = monitorOf()
+        ..evaluate(_bend)
+        ..evaluate(null);
+
+      expect(monitor.progress.place, _bend);
+    });
+
+    test('FR-20 after a restart, the last place kept shows at once', () {
+      expect(monitorOf(lastPlace: _bend).progress.place, _bend);
+    });
+  });
+
   group('Arrival time (FR-17)', () {
     test('FR-17 before the first place, the whole route is left and the '
         'user is expected when planned', () {
@@ -374,7 +403,7 @@ void main() {
 
   group('A route that can\'t be measured (UC-06 E2)', () {
     test('UC-06 E2 a route without length finds no anomaly, and nothing is '
-        'worked out', () {
+        'worked out: only the user\'s place shows', () {
       final monitor = monitorOf(path: [_routeStart]);
       clock.advance(const Duration(hours: 1));
 
@@ -385,6 +414,7 @@ void main() {
       expect(
         monitor.progress,
         const JourneyProgress(
+          place: _offRoute,
           onRoute: null,
           distanceLeftMeters: null,
           expectedArrival: null,
@@ -393,7 +423,7 @@ void main() {
     });
 
     test('UC-06 E2 after a restart on a route without points, nothing is '
-        'measured or shown', () {
+        'measured: only the user\'s place shows', () {
       final monitor = monitorOf(
         path: const [],
         lastPlace: _offRoute,
@@ -404,6 +434,7 @@ void main() {
       expect(
         monitor.progress,
         const JourneyProgress(
+          place: _offRoute,
           onRoute: null,
           distanceLeftMeters: null,
           expectedArrival: null,

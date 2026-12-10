@@ -26,6 +26,7 @@ import 'package:safetysystem/features/journey/domain/monitored_journey.dart';
 final class JourneyMonitor {
   JourneyMonitor(this._journey, {required this._clock})
     : _route = RouteLine(_journey.path),
+      _lastPlace = _journey.lastPlace,
       _deviationChecked = _journey.deviationAsked,
       _delayChecked = _journey.delayAsked {
     if (!_route.isUsable) {
@@ -46,7 +47,8 @@ final class JourneyMonitor {
   final Clock _clock;
   final RouteLine _route;
 
-  /// Where the last place kept is against the route.
+  /// The last place kept, and where it is against the route.
+  GeoPoint? _lastPlace;
   RoutePosition? _position;
   int _readingsOff = 0;
   bool _deviationChecked;
@@ -55,6 +57,7 @@ final class JourneyMonitor {
   String get journeyId => _journey.id;
 
   JourneyProgress get progress => JourneyProgress(
+    place: _lastPlace,
     onRoute: _position == null ? null : !_offRoute,
     distanceLeftMeters: _route.isUsable ? _distanceLeft : null,
     expectedArrival: _expectedArrival,
@@ -64,6 +67,7 @@ final class JourneyMonitor {
   /// reason for a safety check to start now, if any (FR-19). A deviation
   /// comes before a delay.
   RiskEventReason? evaluate(GeoPoint? place) {
+    _lastPlace = place ?? _lastPlace;
     if (!_route.isUsable) {
       return null;
     }

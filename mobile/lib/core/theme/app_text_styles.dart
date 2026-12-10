@@ -74,6 +74,13 @@ abstract final class AppTextStyles {
     color: AppColors.onInk,
   );
 
+  /// "SOS" on the small SOS button of SCR-11 Active journey.
+  static const smallSosLabel = TextStyle(
+    fontSize: 18,
+    fontWeight: _bold,
+    color: AppColors.onInk,
+  );
+
   /// "Hold 2 sec" under [sosLabel].
   static const sosHint = TextStyle(
     fontSize: 13,

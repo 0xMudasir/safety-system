@@ -1,4 +1,6 @@
+import 'package:safetysystem/core/geo/geo_point.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
+import 'package:safetysystem/features/journey/domain/journey_summary.dart';
 import 'package:safetysystem/features/journey/domain/planned_route.dart';
 
 /// A monitored journey (SRS 4.4 Journey) while it goes on: where to, by which
@@ -21,6 +23,14 @@ final class Journey {
 
   /// UTC (FR-17).
   final DateTime expectedArrivalAt;
+
+  /// What the backend receives of it as it starts (API-10).
+  JourneySummary get summary => JourneySummary(
+    id: id,
+    destinationName: destination.name,
+    destination: GeoPoint(destination.latitude, destination.longitude),
+    startedAt: startedAt,
+  );
 
   @override
   bool operator ==(Object other) =>

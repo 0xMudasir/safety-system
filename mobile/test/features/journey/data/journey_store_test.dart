@@ -9,6 +9,7 @@ import 'package:safetysystem/features/journey/data/journey_store.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
 import 'package:safetysystem/features/journey/domain/journey.dart';
 import 'package:safetysystem/features/journey/domain/journey_point.dart';
+import 'package:safetysystem/features/journey/domain/journey_summary.dart';
 
 import '../../../support/database_rows.dart';
 import '../../../support/fake_route_source.dart';
@@ -80,6 +81,89 @@ void main() {
       await pumpEventQueue();
 
       expect(changes, hasLength(1));
+    });
+  });
+
+  group('JourneyStore ending and SCR-11 (FR-14, FR-20)', () {
+    final endedAt = testTime.add(const Duration(minutes: 20));
+
+    test('FR-14 FR-20 keeps the end of the journey once, and gives its '
+        'summary as ended', () async {
+      await store.save(testUserId, _journey('journey-1'));
+
+      final summary = await store.end('journey-1', endedAt);
+
+      expect(
+        summary,
+        JourneySummary(
+          id: 'journey-1',
+          destinationName: 'Air University',
+          destination: const GeoPoint(33.7138, 73.0247),
+          startedAt: testTime,
+          endedAt: endedAt,
+        ),
+      );
+      final row = await database.select(database.journeys).getSingle();
+      expect(row.endedAt, endedAt);
+      expect(row.status, JourneyStatus.ended);
+      expect(await store.activeId(testUserId), isNull);
+    });
+
+    test('FR-14 a journey that has already ended keeps its first end '
+        'time', () async {
+      await store.save(testUserId, _journey('journey-1'));
+      await store.end('journey-1', endedAt);
+
+      final again = await store.end(
+        'journey-1',
+        endedAt.add(const Duration(minutes: 1)),
+      );
+
+      expect(again, isNull);
+      final row = await database.select(database.journeys).getSingle();
+      expect(row.endedAt, endedAt);
+    });
+
+    test('FR-14 ending one journey leaves another user\'s going on', () async {
+      await store.save(testUserId, _journey('journey-1'));
+      await store.save('someone-else', _journey('journey-2'));
+
+      await store.end('journey-1', endedAt);
+
+      expect(await store.activeId('someone-else'), 'journey-2');
+      final other = await (database.select(
+        database.journeys,
+      )..where((row) => row.id.equals('journey-2'))).getSingle();
+      expect(other.endedAt, isNull);
+    });
+
+    test('ending a journey that isn\'t kept changes nothing', () async {
+      await store.save(testUserId, _journey('journey-1'));
+
+      expect(await store.end('journey-2', endedAt), isNull);
+      final row = await database.select(database.journeys).getSingle();
+      expect(row.status, JourneyStatus.active);
+      expect(row.endedAt, isNull);
+    });
+
+    test('FR-14 gives the journey going on as SCR-11 shows it', () async {
+      await store.save(testUserId, _journey('journey-1'));
+
+      final overview = await store.overview('journey-1');
+
+      expect(overview?.id, 'journey-1');
+      expect(overview?.destinationName, 'Air University');
+      expect(overview?.destination, const GeoPoint(33.7138, 73.0247));
+      expect(overview?.path, testRoutePath);
+      expect(overview?.expectedArrivalAt, testTime.add(testRoute.travelTime));
+    });
+
+    test('FR-14 an ended journey or another one has no overview', () async {
+      await store.save(testUserId, _journey('journey-1'));
+      await store.end('journey-1', endedAt);
+
+      expect(await store.overview('journey-1'), isNull);
+      expect(await store.overview('journey-2'), isNull);
     });
   });
 

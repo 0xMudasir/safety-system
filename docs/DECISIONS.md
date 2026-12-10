@@ -1722,6 +1722,63 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 
 ---
 
+### D-048 · Active journey screen, ending and sync (step J5)
+- Date: 2026-12-10 · Step: J5 · Decided by: developer (within FR-14, FR-15, FR-20, FR-21, UC-05, UC-06 E4, SRS 4.5 and D-045 to D-047; the screen from the team's Figma screenshot of frame 11, as the Figma connection was at its plan's limit)
+- Decision:
+  - **SCR-11 Active journey (FR-14 to FR-17, SRS 4.5 Fig. 5.11):** as in the Figma:
+    - the header "Journey active";
+    - the dark offline strip "You're offline. Monitoring continues on your phone." while the phone is offline;
+    - the map with the route kept at the start, the user at the last place kept on the trail, and the destination;
+    - a card with "To" and the destination, the status chip, "Arrival" and "Distance left";
+    - End journey (outline, flag) beside a small SOS button;
+    - the line "Hold SOS for 2 seconds for help."
+  - **The figures:**
+    - The arrival time is J4's current one (the rest of the route at the planned pace). The distance left is measured along the route from the last place.
+    - **On route** is green with a tick. **Off route** is grey with a "route off" icon, since red is only for SOS, Hold to talk and "I need help" (§4 item 15). No chip shows before the first place.
+    - The screen shows what the phone already knows as soon as the journey is read: the last place kept and its figures. It doesn't wait up to 10 s for the first reading. Before any place, the arrival time is the one planned at the start.
+  - **The small SOS (FR-1):** the Home button, 60 px, with only "SOS". It is held for 2 seconds, as on Home, and starts the same manual emergency. The Figma shows no ring around it, so the red ring that fills during the hold appears only while it is held.
+  - **The Journey tab:** it shows SCR-11 while a journey goes on, and SCR-10 Start journey otherwise. Without a journey there is no end option (FR-14's invalid input).
+    - Start monitoring now leads straight to SCR-11 ("Start journey → Active journey", SRS 4.5); J2 went Home.
+    - Home's journey card, while a journey goes on, says "Journey active" and "To <destination>", with **View journey**, which opens the Journey tab. The Figma has no frame for this, so the card keeps its layout and only the texts and the button change.
+  - **"I'm safe" returns to Active journey (SRS 4.5):** after a safety check answered "I'm safe" while a journey goes on, the app goes to the Journey tab, so SCR-11. Without a journey, it goes Home as before (E3). The end of an emergency still goes Home ("I'm safe → End emergency → Home").
+  - **End journey (FR-14, USE-4, UI-5):** the button asks to confirm in a dialog like SCR-15 ("End this journey?", "Monitoring of this journey stops.", Cancel / End journey), then ends the journey and goes Home ("End journey → Home", SRS 4.5). That is 2 taps from the journey interface.
+    - **The dialog is not in the Figma:** it guards a stop of monitoring against a mis-tap, as SCR-15 guards the end of an emergency. The team can drop it; ending would then be one tap.
+  - **What ending does (FR-14, FR-20):**
+    - The end time (UTC) and the status `ended` are kept on the phone once, checked and written in one transaction. An end already kept is kept as it was and isn't queued again.
+    - The change to the journeys stops the tracking (J3's journey following). Background location and its notification go when nothing else needs them, as in D-046.
+    - The trail is now deleted 30 days after this end time (F4's clean-up at start-up).
+    - An end that can't be kept on the phone is logged and shown on SCR-11 ("The journey couldn't be ended. Try again."), and the journey goes on.
+  - **The ended summary (API-10, FR-21, BR-13, REL-5):** the summary is queued again with `endedAt` and status `ended` under the same `journey:<id>`, so the queue holds one operation per journey (FR-44). It reaches the backend after the safety checks it led to, or ahead of them when the start was never sent. Either way the journey reaches the backend before its checks (API-11). The queue's existing rule settles which:
+    - **Offline from the start:** the end replaces the unsent start in its place in the queue, ahead of the journey's checks. The backend gets the ended summary, then the checks.
+    - **The start was sent:** the end is queued after the checks, so they come first.
+    - **Either way:** internet coming back sends everything at once (FR-48, PER-6). A failed send stays queued and goes again, and the PUT with the phone's ID makes no duplicate.
+    - A summary that can't be queued is logged; the journey still ends (BR-14).
+  - **SCR-11's map is built with the screen (found on the emulator):** Start monitoring replaces SCR-10 with SCR-11 on the Journey tab. When SCR-11 waited for the journey to be read before building its map, the new Mapbox map took the channel number of SCR-10's closing map while Mapbox was still releasing it, and the release then removed the new map's handler. The map never started: it showed the style's own place (New York), with no route and its scale bar, every time. SCR-11 now builds its map in its first frame, with nothing on it until the journey is read, so the two maps never share a channel. The same map then frames the route.
+  - **Location turned off during a journey (FR-15, UC-06 E4, FR-55):**
+    - F7's access check already runs on every return to the app. When the location permission is off while a journey goes on, SCR-11 shows a note ("Location is turned off for the app. Allow it all the time in phone settings so monitoring can follow your journey.") with **Open phone settings** (USE-6). The journey goes on, and F7 blocks the app once it ends.
+    - The phone's location switch (not the permission) is FR-15's "location unavailable": the readings are skipped and tracking resumes when it returns (J3). There is no note for it.
+- Checked:
+  - 1,172 mobile tests (53 new), `flutter analyze` clean.
+  - 61 mutations: 50 caught; 9 more after new tests (the UTC end time, the end of one user's journey only, the summary's and the progress's equality, a journey no longer followed when it is read, the arrival time along the route, and the small SOS's ring and text); 1 caught on its own run (the first run's Flutter tool hung); 1 caught once written to compile.
+  - On the Android 16 emulator:
+    - Start monitoring opened SCR-11, and the backend had the journey as active. The map started on 3 of 3 starts with the fix, and on 0 of 3 without it.
+    - Left at the start, the journey's delay check came 30 min 4 s after the start (threshold 30 min). Unanswered, it escalated exactly 60 s later.
+    - Offline, the strip showed. 330 m off the route, the deviation check came 38 s later; "I'm safe" returned to SCR-11, Off route, with the user beside the route.
+    - Ended offline: the dialog, then Home, "PINGO is running" gone. Back online, the backend had the journey `ended` with its `endedAt` and the check `safe`. On a second journey, the ended summary arrived 2.1 s after airplane mode went off.
+    - With "all the time" location revoked, the note showed on SCR-11, and Open phone settings opened PINGO's settings. Ended, the app was blocked on SCR-08 until location was allowed again.
+    - The small SOS, held, opened SCR-13 with its map (trigger `manual`).
+    - Test account deleted.
+- Reason:
+  - Showing SCR-11 on the Journey tab keeps the end option only where a journey goes on, and needs no new route.
+  - A confirmation costs one tap within USE-4's three and stops an accidental end of monitoring.
+  - Queuing the end under the journey's operation ID keeps one summary per journey. The queue's order rules already place it right in both cases, with no change to the queue.
+- SRS impact:
+  - SRS 4.5 SCR-11: the confirmation before End journey (if the team keeps it); the Off route chip is grey; the small SOS has no ring at rest.
+  - SRS 4.5 SCR-09: Home's journey card while a journey goes on ("Journey active", "To <destination>", View journey).
+  - FR-21, API-10: the summary is sent at the start (D-047) and again at the end, with the end time.
+
+---
+
 ## D. SRS sections to complete or correct after development
 
 The team asked to finish the pending SRS sections after development. This list says **what** is needed and **which step produces the input**. Step Q3 turns it into SRS-ready text.

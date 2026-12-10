@@ -901,6 +901,76 @@
       }
     }
   },
+  "journeyActiveTitle": "Journey active",
+  "@journeyActiveTitle": {
+    "description": "Title of SCR-11 Active journey, and of the journey card on SCR-09 Home while a journey is monitored (FR-14)."
+  },
+  "journeyToDestination": "To {destination}",
+  "@journeyToDestination": {
+    "description": "SCR-09 Home: under the journey card's title while a journey is monitored, where to.",
+    "placeholders": {
+      "destination": {
+        "type": "String",
+        "example": "Home"
+      }
+    }
+  },
+  "viewJourney": "View journey",
+  "@viewJourney": {
+    "description": "SCR-09 Home: the journey card's button while a journey is monitored; it opens SCR-11 Active journey."
+  },
+  "journeyOffline": "You're offline. Monitoring continues on your phone.",
+  "@journeyOffline": {
+    "description": "SCR-11 Active journey: the strip under the header while the phone is offline (FR-42, ADR-9)."
+  },
+  "activeJourneyMapLabel": "Map of the route and your position",
+  "@activeJourneyMapLabel": {
+    "description": "Screen-reader label of the map on SCR-11 Active journey (UI-7)."
+  },
+  "journeyToLabel": "To",
+  "@journeyToLabel": {
+    "description": "SCR-11 Active journey: the label above the destination's name."
+  },
+  "onRoute": "On route",
+  "@onRoute": {
+    "description": "SCR-11 Active journey: the status while the user is on the planned route (FR-16)."
+  },
+  "offRoute": "Off route",
+  "@offRoute": {
+    "description": "SCR-11 Active journey: the status once the user has left the planned route (FR-16)."
+  },
+  "arrivalTimeLabel": "Arrival",
+  "@arrivalTimeLabel": {
+    "description": "SCR-11 Active journey: the label above the time the user is expected at the destination (FR-17)."
+  },
+  "distanceLeftLabel": "Distance left",
+  "@distanceLeftLabel": {
+    "description": "SCR-11 Active journey: the label above the distance left along the route."
+  },
+  "endJourney": "End journey",
+  "@endJourney": {
+    "description": "SCR-11 Active journey: the button that ends the journey (FR-14), and the button of its dialog that confirms it."
+  },
+  "journeySosHint": "Hold SOS for 2 seconds for help.",
+  "@journeySosHint": {
+    "description": "SCR-11 Active journey: the line under the small SOS button (FR-1)."
+  },
+  "journeyLocationOff": "Location is turned off for the app. Allow it all the time in phone settings so monitoring can follow your journey.",
+  "@journeyLocationOff": {
+    "description": "SCR-11 Active journey: location was turned off during the journey, which goes on (FR-15, UC-06 E4, USE-6)."
+  },
+  "endJourneyTitle": "End this journey?",
+  "@endJourneyTitle": {
+    "description": "Title of the dialog that confirms End journey on SCR-11 (FR-14)."
+  },
+  "endJourneyMessage": "Monitoring of this journey stops.",
+  "@endJourneyMessage": {
+    "description": "The dialog that confirms End journey: what ending it does (FR-14)."
+  },
+  "journeyEndFailed": "The journey couldn't be ended. Try again.",
+  "@journeyEndFailed": {
+    "description": "SCR-11 Active journey: the end couldn't be kept on the phone, so the journey goes on (UI-5, USE-6)."
+  },
   "sharedLocationMapLabel": "Map of the shared location",
   "@sharedLocationMapLabel": {
     "description": "Screen-reader label of the map with an emergency's location on SCR-13 and SCR-20 (UI-7)."

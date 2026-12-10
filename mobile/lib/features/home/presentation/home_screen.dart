@@ -18,6 +18,7 @@ import 'package:safetysystem/features/home/domain/greeting.dart';
 import 'package:safetysystem/features/home/home_providers.dart';
 import 'package:safetysystem/features/home/presentation/journey_card.dart';
 import 'package:safetysystem/features/home/presentation/sos_button.dart';
+import 'package:safetysystem/features/journey/presentation/active_journey_controller.dart';
 
 /// SCR-09 Home: the main emergency interface (FR-1, FR-49, UC-02).
 class HomeScreen extends ConsumerWidget {
@@ -26,6 +27,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final journeyActive = ref.watch(activeJourneyProvider) != null;
     return Scaffold(
       appBar: AppHeader(title: AppTab.home.label(l10n)),
       body: ScreenBody(
@@ -50,7 +52,13 @@ class HomeScreen extends ConsumerWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppSpacing.md),
-          JourneyCard(onStart: () => context.go(AppRoute.journey.path)),
+          JourneyCard(
+            active: journeyActive,
+            destinationName: journeyActive
+                ? ref.watch(journeyOverviewProvider).value?.destinationName
+                : null,
+            onOpen: () => context.go(AppRoute.journey.path),
+          ),
         ],
         actions: const [],
       ),

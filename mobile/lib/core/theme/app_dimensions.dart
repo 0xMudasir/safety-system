@@ -77,6 +77,11 @@ abstract final class AppSizes {
   /// The SOS button on SCR-09 Home, and the ring around it.
   static const sosButton = 176.0;
   static const sosRing = 212.0;
+
+  /// The small SOS button of SCR-11 Active journey, and the ring that fills
+  /// around it while it is held.
+  static const smallSosButton = 60.0;
+  static const smallSosRing = 68.0;
   static const smallButtonHeight = 32.0;
   static const fieldHeight = 52.0;
   static const chipHeight = 26.0;

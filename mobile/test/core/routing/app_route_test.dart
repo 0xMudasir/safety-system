@@ -103,6 +103,46 @@ void main() {
       );
     });
 
+    test('SRS 4.5 UC-07 "I\'m safe" on a safety check returns to Active '
+        'journey while a journey goes on, else Home', () {
+      expect(
+        redirectFor(
+          AppStage.ready,
+          AppRoute.safetyCheck.path,
+          journeyGoingOn: true,
+        ),
+        AppRoute.journey.path,
+      );
+      expect(
+        redirectFor(AppStage.ready, AppRoute.safetyCheck.path),
+        AppRoute.home.path,
+      );
+    });
+
+    test('a journey going on changes no other way: the emergency leads to '
+        'SCR-13, its end to Home, and the ready user stays', () {
+      expect(
+        redirectFor(
+          AppStage.emergency,
+          AppRoute.safetyCheck.path,
+          journeyGoingOn: true,
+        ),
+        AppRoute.emergencyActive.path,
+      );
+      expect(
+        redirectFor(
+          AppStage.ready,
+          AppRoute.emergencyActive.path,
+          journeyGoingOn: true,
+        ),
+        AppRoute.home.path,
+      );
+      expect(
+        redirectFor(AppStage.ready, AppRoute.home.path, journeyGoingOn: true),
+        isNull,
+      );
+    });
+
     test('SRS 4.5 an unknown path is left to the router', () {
       expect(AppRoute.at('/nowhere'), isNull);
       expect(redirectFor(AppStage.signedOut, '/nowhere'), isNull);

@@ -17,7 +17,6 @@ import 'package:safetysystem/core/widgets/app_card.dart';
 import 'package:safetysystem/core/widgets/app_map.dart';
 import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
 import 'package:safetysystem/core/widgets/banners.dart';
-import 'package:safetysystem/features/home/presentation/home_screen.dart';
 import 'package:safetysystem/features/journey/data/journey_store.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
 import 'package:safetysystem/features/journey/domain/destination_search.dart';
@@ -25,6 +24,7 @@ import 'package:safetysystem/features/journey/domain/journey_service.dart';
 import 'package:safetysystem/features/journey/domain/place_search.dart';
 import 'package:safetysystem/features/journey/domain/route_source.dart';
 import 'package:safetysystem/features/journey/journey_providers.dart';
+import 'package:safetysystem/features/journey/presentation/active_journey_screen.dart';
 import 'package:safetysystem/features/journey/presentation/start_journey_screen.dart';
 
 import '../../../support/account_app.dart';
@@ -527,8 +527,8 @@ void main() {
     });
     tearDown(() => harness.close());
 
-    testWidgets('UC-05 FR-13 Start monitoring starts the journey, kept on the '
-        'phone, and the user goes Home', (tester) async {
+    testWidgets('UC-05 FR-13 FR-14 Start monitoring starts the journey, kept '
+        'on the phone, and the Journey tab shows it', (tester) async {
       tester.view
         ..physicalSize = const Size(1080, 2340)
         ..devicePixelRatio = 3;
@@ -558,7 +558,8 @@ void main() {
       await app.tap(find.text(_placeAddress));
       await app.tapButton(app.l10n.startMonitoring);
 
-      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(ActiveJourneyScreen), findsOneWidget);
+      expect(find.byType(StartJourneyScreen), findsNothing);
       final journey = await harness.database
           .select(harness.database.journeys)
           .getSingle();

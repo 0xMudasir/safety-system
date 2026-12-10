@@ -19,6 +19,7 @@ import 'package:safetysystem/features/emergency/domain/emergency_state.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_controller.dart';
 import 'package:safetysystem/features/emergency/presentation/emergency_location_sharing_provider.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
+import 'package:safetysystem/features/journey/domain/journey_progress.dart';
 import 'package:safetysystem/features/journey/domain/journey_tracking.dart';
 import 'package:safetysystem/features/journey/journey_providers.dart';
 import 'package:safetysystem/features/journey/presentation/active_journey_controller.dart';
@@ -531,6 +532,40 @@ void main() {
       expect(container.read(journeyProgressProvider), isNull);
     });
 
+    test('FR-14 SCR-11 shows what is known as soon as the journey is read, '
+        'before its first reading ends', () async {
+      final container = await tracking();
+      final hold = harness.location.holdAnswer = Completer<void>();
+      findAt(onRouteTrace[2]);
+
+      await startJourney(container);
+
+      final known = container.read(journeyProgressProvider)!;
+      expect(known.place, isNull);
+      expect(known.onRoute, isNull);
+      expect(known.distanceLeftMeters, closeTo(4327.9, 1));
+      hold.complete();
+      await pumpEventQueue();
+      expect(container.read(journeyProgressProvider)?.place, onRouteTrace[2]);
+    });
+
+    test('FR-20 FR-14 after a restart, the last place kept shows at once, '
+        'before the first reading ends', () async {
+      final first = await tracking();
+      findAt(onRouteTrace[2]);
+      await startJourney(first);
+      first.dispose();
+      final hold = harness.location.holdAnswer = Completer<void>();
+      addTearDown(hold.complete);
+      findAt(onRouteTrace[4]);
+
+      final container = await tracking();
+
+      final progress = container.read(journeyProgressProvider)!;
+      expect(progress.place, onRouteTrace[2]);
+      expect(progress.onRoute, isTrue);
+    });
+
     test('a reading under way when the journey ends checks nothing', () async {
       final container = await tracking();
       findAt(offRouteTrace[6]);
@@ -561,6 +596,30 @@ void main() {
 
       expect(await safetyChecks(), isEmpty);
       expect(errorsLogged(), isEmpty);
+    });
+
+    test('FR-14 a journey no longer followed by the time it is read shows no '
+        'progress', () async {
+      final container = await tracking();
+      final shown = <JourneyProgress?>[];
+      final tracker = JourneyTracking(
+        journeys: container.read(journeyServiceProvider),
+        background: container.read(backgroundLocationKeeperProvider),
+        timers: timers.start,
+        startSafetyCheck: (_, {required journeyId}) async {},
+        showProgress: shown.add,
+        logger: harness.logger,
+      );
+      addTearDown(tracker.dispose);
+      final journeyId = await startJourney(container);
+      container.dispose();
+
+      tracker
+        ..follow(journeyId)
+        ..follow(null);
+      await pumpEventQueue();
+
+      expect(shown, [null]);
     });
 
     test('BR-14 a safety check that can\'t start is logged, and the journey '

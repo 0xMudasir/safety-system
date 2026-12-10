@@ -9,13 +9,15 @@ import 'package:safetysystem/features/account/domain/auth_service.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
 import 'package:safetysystem/features/journey/domain/journey.dart';
 import 'package:safetysystem/features/journey/domain/journey_monitor.dart';
+import 'package:safetysystem/features/journey/domain/journey_overview.dart';
 import 'package:safetysystem/features/journey/domain/journey_point.dart';
 import 'package:safetysystem/features/journey/domain/journey_sources.dart';
+import 'package:safetysystem/features/journey/domain/journey_summary.dart';
 import 'package:safetysystem/features/journey/domain/planned_route.dart';
 import 'package:safetysystem/features/journey/domain/route_source.dart';
 
-/// Starts monitored journeys, keeps their trail and gives what their
-/// monitoring needs (FR-13, FR-15 to FR-18, UC-05, UC-06). The driving route
+/// Starts and ends monitored journeys, keeps their trail and gives what
+/// their monitoring needs (FR-13 to FR-18, UC-05, UC-06). The driving route
 /// is taken when the journey starts and kept on the phone with it, so
 /// monitoring then works without internet (ADR-9); without a route, no
 /// journey starts.
@@ -80,10 +82,40 @@ final class JourneyService {
     _logger.info('Journey started');
     await runIsolated(
       _logger,
-      () => _sync.putJourney(journey),
+      () => _sync.putJourney(journey.summary),
       'The journey could not be queued for the backend',
     );
     return journey;
+  }
+
+  /// "End journey" (FR-14): the end is kept on the phone, once, which stops
+  /// the journey's tracking, and its summary is queued for the backend with
+  /// the end time (FR-20, FR-21). The queue sends it after the safety checks
+  /// the journey led to, and offline, when the connection comes back
+  /// (DECISIONS D-048). Returns false when the end couldn't be kept, which is
+  /// logged, so the journey goes on and the user can try again; a journey
+  /// that has already ended counts as ended.
+  Future<bool> end(String journeyId) async {
+    final JourneySummary? ended;
+    try {
+      ended = await _local.end(journeyId, _clock.now().toUtc());
+    } on Exception catch (failure, stackTrace) {
+      _logger.error(
+        'The end of a journey could not be kept',
+        failure,
+        stackTrace,
+      );
+      return false;
+    }
+    if (ended case final summary?) {
+      _logger.info('Journey ended');
+      await runIsolated(
+        _logger,
+        () => _sync.putJourney(summary),
+        'The end of a journey could not be queued for the backend',
+      );
+    }
+    return true;
   }
 
   /// The ID of the signed-in user's journey going on, kept on the phone, so
@@ -132,8 +164,6 @@ final class JourneyService {
     final fix = await _location.current(
       timeLimit: AppConstants.journeyLocationTimeLimit,
     );
-    // TODO(J5): tell the user on SCR-11 when location is off during the
-    // journey (FR-15, UC-06 E4).
     if (fix == null || !fix.isValid) {
       return null;
     }
@@ -157,6 +187,17 @@ final class JourneyService {
         failure,
         stackTrace,
       );
+      return null;
+    }
+  }
+
+  /// The journey [journeyId] as SCR-11 and Home show it; null once it has
+  /// ended, or when it can't be read, which is logged.
+  Future<JourneyOverview?> overviewOf(String journeyId) async {
+    try {
+      return await _local.overview(journeyId);
+    } on Exception catch (failure, stackTrace) {
+      _logger.error('The journey could not be read', failure, stackTrace);
       return null;
     }
   }

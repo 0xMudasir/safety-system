@@ -1,13 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:safetysystem/core/formatting/route_lengths.dart';
 import 'package:safetysystem/core/l10n/l10n.dart';
-import 'package:safetysystem/core/routing/app_route.dart';
 import 'package:safetysystem/core/theme/app_colors.dart';
 import 'package:safetysystem/core/theme/app_dimensions.dart';
-import 'package:safetysystem/core/theme/app_text_styles.dart';
 import 'package:safetysystem/core/widgets/app_button.dart';
 import 'package:safetysystem/core/widgets/app_card.dart';
 import 'package:safetysystem/core/widgets/app_header.dart';
@@ -17,11 +16,13 @@ import 'package:safetysystem/core/widgets/banners.dart';
 import 'package:safetysystem/core/widgets/screen_body.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
 import 'package:safetysystem/features/journey/domain/planned_route.dart';
+import 'package:safetysystem/features/journey/presentation/route_figure.dart';
 import 'package:safetysystem/features/journey/presentation/start_journey_controller.dart';
 
 /// SCR-10 Start journey (FR-13): the destination search, the places it finds,
 /// the map with the user, the chosen destination and the driving route, the
-/// route's distance and travel time, and Start monitoring.
+/// route's distance and travel time, and Start monitoring. The Journey tab
+/// shows it while no journey goes on.
 class StartJourneyScreen extends ConsumerStatefulWidget {
   const StartJourneyScreen({super.key});
 
@@ -78,7 +79,11 @@ class _StartJourneyScreenState extends ConsumerState<StartJourneyScreen> {
           AppButton(
             label: l10n.startMonitoring,
             icon: TablerIcons.player_play,
-            onPressed: journey.canStart ? _startMonitoring : null,
+            // Once the journey starts, the Journey tab shows SCR-11 Active
+            // journey in place of this screen.
+            onPressed: journey.canStart
+                ? () => unawaited(controller.startMonitoring())
+                : null,
           ),
         ],
       ),
@@ -156,16 +161,6 @@ class _StartJourneyScreenState extends ConsumerState<StartJourneyScreen> {
     FocusScope.of(context).unfocus();
     ref.read(startJourneyProvider.notifier).choose(place);
   }
-
-  Future<void> _startMonitoring() async {
-    final started = await ref
-        .read(startJourneyProvider.notifier)
-        .startMonitoring();
-    if (started && mounted) {
-      // TODO(J5): open SCR-11 Active journey instead.
-      context.go(AppRoute.home.path);
-    }
-  }
 }
 
 /// The route's distance and how long the drive takes (FR-13, FR-17). Screen
@@ -184,14 +179,14 @@ class _RouteCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: _RouteFigure(
+              child: RouteFigure(
                 label: l10n.drivingRouteLabel,
                 value: distanceOf(l10n, route.distanceMeters),
               ),
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
-              child: _RouteFigure(
+              child: RouteFigure(
                 label: l10n.arrivalLabel,
                 value: travelTimeOf(l10n, route.travelTime),
                 atEnd: true,
@@ -200,34 +195,6 @@ class _RouteCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// A label with its value under it, at the card's start or, as in the
-/// Figma, at its end.
-class _RouteFigure extends StatelessWidget {
-  const _RouteFigure({
-    required this.label,
-    required this.value,
-    this.atEnd = false,
-  });
-
-  final String label;
-  final String value;
-  final bool atEnd;
-
-  @override
-  Widget build(BuildContext context) {
-    final textAlign = atEnd ? TextAlign.end : TextAlign.start;
-    return Column(
-      crossAxisAlignment: atEnd
-          ? CrossAxisAlignment.end
-          : CrossAxisAlignment.start,
-      children: [
-        Text(label, style: AppTextStyles.rowSubtitle, textAlign: textAlign),
-        Text(value, style: AppTextStyles.cardValue, textAlign: textAlign),
-      ],
     );
   }
 }

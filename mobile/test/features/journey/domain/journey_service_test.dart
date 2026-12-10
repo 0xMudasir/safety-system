@@ -11,9 +11,11 @@ import 'package:safetysystem/core/platform/location_source.dart';
 import 'package:safetysystem/features/journey/data/journey_store.dart';
 import 'package:safetysystem/features/journey/domain/destination.dart';
 import 'package:safetysystem/features/journey/domain/journey.dart';
+import 'package:safetysystem/features/journey/domain/journey_overview.dart';
 import 'package:safetysystem/features/journey/domain/journey_point.dart';
 import 'package:safetysystem/features/journey/domain/journey_service.dart';
 import 'package:safetysystem/features/journey/domain/journey_sources.dart';
+import 'package:safetysystem/features/journey/domain/journey_summary.dart';
 import 'package:safetysystem/features/journey/domain/monitored_journey.dart';
 import 'package:safetysystem/features/journey/domain/route_source.dart';
 
@@ -133,7 +135,7 @@ void main() {
         'backend at once, before any safety check it leads to', () async {
       final journey = await service.start(_airUniversity, testRoute);
 
-      expect(sync.journeys, [journey]);
+      expect(sync.journeys, [journey!.summary]);
     });
 
     test('BR-14 a journey whose summary can\'t be queued still starts, and '
@@ -355,6 +357,139 @@ void main() {
     });
   });
 
+  group('Ending the journey (FR-14, FR-20, FR-21)', () {
+    JourneyService refusingService() => JourneyService(
+      auth: auth,
+      local: _RefusingJourneys(),
+      routes: routes,
+      location: location,
+      sync: sync,
+      ids: CountingIds('journey'),
+      clock: clock,
+      logger: logger,
+    );
+
+    test('FR-14 FR-20 the end is kept on the phone, so the journey no '
+        'longer goes on', () async {
+      final journey = (await service.start(_airUniversity, testRoute))!;
+      clock.advance(const Duration(minutes: 20));
+
+      expect(await service.end(journey.id), isTrue);
+
+      final row = await database.select(database.journeys).getSingle();
+      expect(row.endedAt, DateTime.utc(2026, 12, 9, 17, 50));
+      expect(row.status, JourneyStatus.ended);
+      expect(await service.activeJourneyId(), isNull);
+      expect(logger.entries.last, (LogLevel.info, 'Journey ended'));
+    });
+
+    test('FR-21 API-10 the ended summary is queued for the backend, with '
+        'the end time in UTC', () async {
+      final journey = (await service.start(_airUniversity, testRoute))!;
+      clock.advance(const Duration(minutes: 20));
+
+      await service.end(journey.id);
+
+      expect(sync.journeys, [
+        journey.summary,
+        JourneySummary(
+          id: journey.id,
+          destinationName: 'Air University',
+          destination: const GeoPoint(33.7138, 73.0247),
+          startedAt: journey.startedAt,
+          endedAt: DateTime.utc(2026, 12, 9, 17, 50),
+        ),
+      ]);
+      expect(sync.journeys.last.endedAt!.isUtc, isTrue);
+      expect(sync.journeys.last.status, JourneyStatus.ended);
+    });
+
+    test('FR-14 the end time is kept and sent in UTC', () async {
+      clock = FakeClock(DateTime(2026, 12, 9, 22, 30));
+      service = JourneyService(
+        auth: auth,
+        local: JourneyStore(database),
+        routes: routes,
+        location: location,
+        sync: sync,
+        ids: CountingIds('journey'),
+        clock: clock,
+        logger: logger,
+      );
+      final journey = (await service.start(_airUniversity, testRoute))!;
+
+      await service.end(journey.id);
+
+      final endedAt = sync.journeys.last.endedAt!;
+      expect(endedAt.isUtc, isTrue);
+      expect(endedAt, DateTime(2026, 12, 9, 22, 30).toUtc());
+    });
+
+    test('FR-14 a journey that has already ended counts as ended: its end '
+        'is neither kept nor queued again', () async {
+      final journey = (await service.start(_airUniversity, testRoute))!;
+      await service.end(journey.id);
+      clock.advance(const Duration(minutes: 1));
+      logger.entries.clear();
+
+      expect(await service.end(journey.id), isTrue);
+
+      expect(sync.journeys, hasLength(2));
+      final row = await database.select(database.journeys).getSingle();
+      expect(row.endedAt, DateTime.utc(2026, 12, 9, 17, 30));
+      expect(logger.entries, isEmpty);
+    });
+
+    test('BR-14 an end that can\'t be queued still ends the journey, and '
+        'the failure is logged', () async {
+      final journey = (await service.start(_airUniversity, testRoute))!;
+      sync.failing = true;
+
+      expect(await service.end(journey.id), isTrue);
+
+      expect(await service.activeJourneyId(), isNull);
+      expect(logger.entries.skip(1), [
+        (LogLevel.info, 'Journey ended'),
+        (
+          LogLevel.error,
+          'The end of a journey could not be queued for the backend',
+        ),
+      ]);
+    });
+
+    test('UI-5 an end that can\'t be kept leaves the journey going on, and '
+        'is logged, so the user can try again', () async {
+      service = refusingService();
+
+      expect(await service.end('journey-1'), isFalse);
+
+      expect(sync.journeys, isEmpty);
+      expect(logger.entries, [
+        (LogLevel.error, 'The end of a journey could not be kept'),
+      ]);
+    });
+
+    test('FR-14 the journey going on is read as SCR-11 shows it', () async {
+      final journey = (await service.start(_airUniversity, testRoute))!;
+
+      final overview = await service.overviewOf(journey.id);
+
+      expect(overview?.destinationName, 'Air University');
+      expect(overview?.path, testRoutePath);
+      expect(overview?.expectedArrivalAt, journey.expectedArrivalAt);
+    });
+
+    test('BR-14 a journey that can\'t be read has no overview, and the '
+        'failure is logged', () async {
+      service = refusingService();
+
+      expect(await service.overviewOf('journey-1'), isNull);
+      expect(logger.entries, [
+        (LogLevel.error, 'The journey could not be read'),
+      ]);
+    });
+  });
+
   group('Monitoring the journey (FR-16 to FR-18, UC-06)', () {
     test('FR-16 FR-17 the journey going on is monitored along its route, '
         'with the user\'s thresholds', () async {
@@ -419,6 +554,14 @@ final class _RefusingJourneys implements LocalJourneys {
 
   @override
   Future<void> save(String userId, Journey journey) async {}
+
+  @override
+  Future<JourneySummary?> end(String journeyId, DateTime endedAt) async =>
+      throw Exception('disk full');
+
+  @override
+  Future<JourneyOverview?> overview(String journeyId) async =>
+      throw Exception('disk busy');
 
   @override
   Future<bool> saveLocation(JourneyPoint point) async =>

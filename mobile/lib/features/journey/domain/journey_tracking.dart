@@ -60,9 +60,12 @@ final class JourneyTracking {
       // The journey followed until now shows no progress any more.
       _showProgress(null);
     }
-    _monitor = journeyId == null ? null : _journeys.monitorOf(journeyId);
+    final monitoring = _monitor = journeyId == null
+        ? null
+        : _journeys.monitorOf(journeyId);
     _background.need(BackgroundLocationNeed.journey, needed: journeyId != null);
-    if (journeyId != null) {
+    if (journeyId != null && monitoring != null) {
+      unawaited(_showKnownProgress(monitoring));
       _read(journeyId);
     }
   }
@@ -86,6 +89,16 @@ final class JourneyTracking {
         journeyId,
         monitoring,
       ).whenComplete(() => _reading = null);
+    }
+  }
+
+  /// Shows where the user was at the last place kept, as soon as the
+  /// journey is read, so SCR-11 doesn't wait for the first reading; unless
+  /// the journey changed meanwhile.
+  Future<void> _showKnownProgress(Future<JourneyMonitor?> monitoring) async {
+    final monitor = await monitoring;
+    if (monitor != null && identical(monitoring, _monitor)) {
+      _showProgress(monitor.progress);
     }
   }
 

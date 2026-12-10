@@ -30,6 +30,16 @@ void main() {
       expect(accessCheck().allDone, isTrue);
     });
 
+    test('FR-15 UC-06 E4 tells whether an item is turned off; one this '
+        'phone doesn\'t have never is', () {
+      final check = accessCheck(statuses: someMissing);
+
+      expect(check.isOff(RequiredAccess.location), isFalse);
+      expect(check.isOff(RequiredAccess.contacts), isTrue);
+      expect(check.isOff(RequiredAccess.microphone), isTrue);
+      expect(check.isOff(RequiredAccess.notifications), isFalse);
+    });
+
     test('FR-55 a missing item blocks the app only after onboarding, and not '
         'while an emergency or a journey is going on', () {
       expect(accessCheck(statuses: someMissing).isBlocked, isTrue);

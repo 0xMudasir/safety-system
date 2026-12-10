@@ -1,10 +1,17 @@
-/// Where the user is on their journey, for SCR-11 (FR-14, FR-17; J5).
+import 'package:safetysystem/core/geo/geo_point.dart';
+
+/// Where the user is on their journey, for SCR-11 (FR-14, FR-17).
 final class JourneyProgress {
   const JourneyProgress({
     required this.onRoute,
     required this.distanceLeftMeters,
     required this.expectedArrival,
+    this.place,
   });
+
+  /// The last place kept on the trail, where the map shows the user; null
+  /// before the first one.
+  final GeoPoint? place;
 
   /// Whether the user is on the route; false once a deviation is identified
   /// (FR-16, BR-3); null before the first place is found or when the route
@@ -23,15 +30,17 @@ final class JourneyProgress {
   @override
   bool operator ==(Object other) =>
       other is JourneyProgress &&
+      other.place == place &&
       other.onRoute == onRoute &&
       other.distanceLeftMeters == distanceLeftMeters &&
       other.expectedArrival == expectedArrival;
 
   @override
-  int get hashCode => Object.hash(onRoute, distanceLeftMeters, expectedArrival);
+  int get hashCode =>
+      Object.hash(place, onRoute, distanceLeftMeters, expectedArrival);
 
   @override
   String toString() =>
-      'JourneyProgress(onRoute: $onRoute, left: $distanceLeftMeters m, '
-      'arrival: $expectedArrival)';
+      'JourneyProgress(at: $place, onRoute: $onRoute, '
+      'left: $distanceLeftMeters m, arrival: $expectedArrival)';
 }

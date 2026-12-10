@@ -29,6 +29,13 @@ final class AccessCheck {
 
   int get doneCount => statuses.length - missing.length;
 
+  /// Whether [access] is on this phone and not done, such as location turned
+  /// off during a journey, which goes on (FR-15, UC-06 E4).
+  bool isOff(RequiredAccess access) {
+    final status = statuses[access];
+    return status != null && status != AccessStatus.granted;
+  }
+
   /// Continue on SCR-07 is enabled only now (FR-50).
   bool get allDone => missing.isEmpty;
 

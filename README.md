@@ -4,7 +4,20 @@ Final Year Project (FYP2 → FYP3), BS Software Engineering, Air University Isla
 
 A mobile personal safety system for **Android and iOS**. It helps a person (the *safety user*) get help from people they trust (*trusted contacts*) before, during and after an unsafe situation. Critical safety functions run **on the phone and keep working without internet**. A backend handles alerts, sync and voice setup, and a web **admin dashboard** lets administrators run the system without seeing anyone's personal safety data.
 
-> **Status:** development starting. Progress is tracked in [`CLAUDE.md`](CLAUDE.md) and the full plan in [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md).
+> **Status:** the backend is complete, and the mobile app has Emergency Activation, Emergency Communication and Journey Monitoring working; module tests for the 60 % checkpoint are next. Progress is tracked in [`CLAUDE.md`](CLAUDE.md) and the full plan in [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md).
+
+<!-- Screenshots: add phone screenshots of Home, the SOS screen and the active journey to docs/images/ and show them here. -->
+
+## Features built so far
+
+- **Three ways to call for help:** hold the SOS button for 2 seconds, press the power button 3 times (Android), or a discreet triple tap on the Home greeting.
+- **Safety checks:** "Are you safe?" with a countdown; no answer, or "I need help", starts the emergency automatically.
+- **Alerts that work offline:** push alerts through Firebase Cloud Messaging when online, SMS with a Google Maps link when not, retries with back-off and a delivery status for every contact.
+- **Live location during an emergency:** shared every 15 seconds with the chosen contacts, kept running in the background by an Android foreground service.
+- **Journey monitoring:** Mapbox destination search and driving route, on-device tracking, route-deviation and delay detection that keep working without internet, and sync when the connection returns.
+- **Trusted contacts:** picked from the phone's contacts and invited by SMS with an invite code.
+- **Privacy by default:** encrypted local database (SQLCipher), journey trails kept only on the phone, English and Urdu (right-to-left).
+- **Backend:** Express 5 and TypeScript REST API (API-01 to API-36), Socket.IO voice signaling, admin API and OpenAPI documentation checked by the tests.
 
 ---
 
@@ -65,7 +78,7 @@ Most safety apps depend on the user noticing the danger and pressing SOS, and ma
 
 ---
 
-## Technology stack (finalized: do not change without team approval)
+## Technology stack
 
 | # | Item | Choice |
 |---|---|---|
@@ -141,12 +154,12 @@ Together they form one complete story for the demo: *start a journey → go off 
 
 ---
 
-## Getting started (filled in as steps are completed)
+## Getting started
 
 Prerequisites: Git, Node.js 24 LTS, Docker Desktop, Flutter SDK 3.50.2, Android Studio (Android SDK and an emulator), and VS Code with the extensions it recommends from `.vscode/extensions.json`.
 
 ```bash
-# clone (private repository: ask the owner to add you as a collaborator)
+# clone
 git clone https://github.com/0xMudasir/safety-system.git
 cd safety-system
 git config core.hooksPath .githooks       # once per clone: turn on the commit message check
@@ -272,3 +285,26 @@ One Flutter app for Android (API 29 to 36) and iOS 15+, shown on the phone as **
 | [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) | Full step-by-step plan, accounts needed, checkpoint definition |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Every decision taken during development, and the SRS sections to complete afterwards |
 | [`docs/srs/SRS.md`](docs/srs/SRS.md) | Searchable copy of the SRS & SDS |
+
+---
+
+## Roadmap
+
+- [x] Complete backend (API-01 to API-36, signaling, admin API, scheduled jobs)
+- [x] Mobile foundation: accounts, onboarding, encrypted storage, sync queue, push, trusted contacts
+- [x] M1 Emergency Activation, M4 Emergency Communication, M3 Smart Journey Monitoring
+- [ ] Module tests and the 60 % checkpoint demo on real phones
+- [ ] M6 Evidence and incidents
+- [ ] M2 Risk detection and profile backup
+- [ ] M5 Instant SOS voice
+- [ ] M7 reliability, settings and language
+- [ ] Admin dashboard
+- [ ] Deployment and final testing
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+## Contact
+
+Mudasir Ali, Air University, Islamabad · GitHub [@0xMudasir](https://github.com/0xMudasir)

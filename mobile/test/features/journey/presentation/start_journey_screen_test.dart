@@ -14,6 +14,7 @@ import 'package:safetysystem/core/platform/map_view.dart';
 import 'package:safetysystem/core/theme/app_dimensions.dart';
 import 'package:safetysystem/core/widgets/app_button.dart';
 import 'package:safetysystem/core/widgets/app_card.dart';
+import 'package:safetysystem/core/widgets/app_header.dart';
 import 'package:safetysystem/core/widgets/app_map.dart';
 import 'package:safetysystem/core/widgets/app_navigation_bar.dart';
 import 'package:safetysystem/core/widgets/banners.dart';
@@ -60,6 +61,13 @@ final _here = LocationFix(
 const _placeAddress = 'Islamabad Capital Territory, Pakistan';
 
 Finder get _startMonitoring => find.byType(AppButton);
+
+Future<void> _expectGuidelinesMet(WidgetTester tester) async {
+  await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(textContrastGuideline));
+}
 
 void main() {
   late FakePlaceSearch places;
@@ -311,6 +319,29 @@ void main() {
   });
 
   group('SCR-10 accessibility (UI-3, UI-6, UI-7)', () {
+    testWidgets('UI-7 SCR-10 meets the tap target, label and contrast '
+        'guidelines with places found, then with the route, and its title is '
+        'read as a heading', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final l10n = await open(tester);
+
+      expect(
+        tester.getSemantics(
+          find.descendant(
+            of: find.byType(AppHeader),
+            matching: find.text(l10n.startJourney),
+          ),
+        ),
+        matchesSemantics(label: l10n.startJourney, isHeader: true),
+      );
+      await search(tester, 'Air University');
+      await _expectGuidelinesMet(tester);
+      await tester.tap(find.text(_placeAddress));
+      await tester.pumpAndSettle();
+      await _expectGuidelinesMet(tester);
+      semantics.dispose();
+    });
+
     testWidgets('UI-3 UI-7 fits a small phone at twice the text size, with '
         'places found', (tester) async {
       await open(tester, textScale: 2);

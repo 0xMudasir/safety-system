@@ -123,7 +123,7 @@ jobs:
             echo "$changed"
             exit 1
           fi
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart format --output=none --set-exit-if-changed lib test integration_test test_driver
       - run: flutter analyze --fatal-infos
       - run: flutter test
 

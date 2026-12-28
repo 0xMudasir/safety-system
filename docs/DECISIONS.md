@@ -1779,6 +1779,60 @@ One entry per decision, newest at the bottom. Every entry says which SRS text it
 
 ---
 
+### D-049 · Journey module tests and performance check (step J6)
+- Date: 2026-12-11 · Step: J6 · Decided by: developer (within PER-1 to PER-3, USE-2, DEP-7, FR-1, FR-6, FR-16, FR-19, UC-05 to UC-07, DECISIONS A3.14; no change to the app's code)
+- Decision:
+  - **Widget tests for SCR-10 to SCR-12:** most were written with J1 to J5 and E3. J6 adds what was missing:
+    - SCR-10 and SCR-11 meet the tap target, label and contrast guidelines (UI-7):
+      - SCR-10 with places found, then with the route;
+      - SCR-11 offline and with location off, so the strip and the note are checked too.
+    - Their titles are read as headings.
+    - SCR-12 shows the words of each of the three reasons (`risk_threshold`, `route_deviation`, `journey_delay`), and only those.
+    - The shared header marks its title as a heading but doesn't name the route, as Material's own header does on Android. SCR-12 and the dialogs name theirs. This was left as it is: changing it would touch every screen, and no requirement asks for it.
+  - **The integration test (`mobile/integration_test/journey_flow_test.dart`, `integration_test`, A3.14):** it runs on an Android phone or emulator in real time:
+    - the app's screens, services and timers, and an SQLCipher database file on the phone;
+    - the same fakes as the widget tests for Firebase, the backend, the queue, Mapbox and the map view;
+    - for the GPS, a **simulated drive** (DEP-7): J4's recorded `offRouteTrace` replayed at one reading every 15 s from Start monitoring, each reading stamped with the time it is given.
+    - **Test 1:**
+      - SCR-10, then Start monitoring, then SCR-11.
+      - The third reading in a row beyond 100 m starts the `route_deviation` check on SCR-12.
+      - No answer: after the user's 60 s the emergency starts (trigger `safety_check`) on SCR-13.
+      - PER-2: the gaps between the stored points.
+      - PER-3: from each reading to its progress shown, and from the confirming reading to the check.
+    - **Test 2:** the SOS button held with a real touch, 20 times, timed from the end of the 2-second hold:
+      - to the emergency state (PER-1);
+      - to SCR-13 (USE-2).
+    - **The figures:** the driver (`test_driver/integration_test.dart`) writes them to `build/integration_response_data.json`. The test fails when a limit isn't met.
+    - **The harness:** `AccountHarness` takes an optional database, clock and location, so the same fakes serve the device test. The widget tests are unchanged.
+  - **CI:** the integration test needs a phone, so CI doesn't run it. CI now checks its formatting, and `flutter analyze` checks its code.
+  - **Results:** in `docs/test-results/J6-journey-performance.md`, with the raw figures beside it.
+- Checked:
+  - 1,177 mobile tests (5 new), `flutter analyze` clean.
+  - 6 mutations, all caught:
+    - each reason's words swapped (3);
+    - the header no longer a heading;
+    - the clear button without a label;
+    - the offline strip's text the colour of the strip.
+  - On the Android 16 emulator (debug build), both integration tests passed:
+    - **The deviation:** the check came at the 8th reading, 62 ms after it.
+    - **The escalation:** 60.03 s after the check's start.
+    - **PER-2:** 11 gaps of 14.96 s to 15.00 s.
+    - **PER-3:** 10 ms to 208 ms per reading. The 208 ms was the first reading, which also reads the journey from the database.
+    - **PER-1:** 20 of 20 within 129 ms to 163 ms of the hold's end.
+    - **USE-2:** 20 of 20 shown within 205 ms.
+  - Two flaky runs were fixed in the test itself before the passing run:
+    - The emulator's keyboard was still closing when the test tapped Start monitoring. The test now waits for it to go.
+    - The 60 s was timed from the screen's change, a few milliseconds after the check's recorded start. It is now timed from the check's start to the emergency's.
+- Reason:
+  - A recorded drive replayed in real time exercises the same code a real drive does: the timers, the encrypted database and the screens. It is also repeatable, which a drive in traffic is not.
+  - Timing from the end of the hold leaves out the user's own 2 seconds, which PER-1 doesn't count.
+  - It does include Flutter's delay before reporting the press, so the figures are, if anything, high.
+- SRS impact:
+  - SRS 5.1 PER-1 to PER-3 and USE-2: the measured values for the verification section. The real-phone runs are still to come (CLAUDE.md §9).
+  - DEP-7: the test journey data is `offRouteTrace` (and J4's `onRouteTrace` and `gpsJumpTrace`) on the Islamabad test route.
+
+---
+
 ## D. SRS sections to complete or correct after development
 
 The team asked to finish the pending SRS sections after development. This list says **what** is needed and **which step produces the input**. Step Q3 turns it into SRS-ready text.

@@ -262,8 +262,9 @@ One Flutter app for Android (API 29 to 36) and iOS 15+, shown on the phone as **
 | `flutter run --dart-define-from-file=env/dev.json` | Runs the app on the emulator or a connected phone |
 | `flutter run --dart-define-from-file=env/dev.json --route /dev/widgets` | Opens the widget gallery (debug builds only) |
 | `flutter test` | Unit and widget tests |
+| `flutter drive --driver=test_driver/integration_test.dart --target=integration_test/journey_flow_test.dart -d <device>` | The on-device test of a journey that leaves its route, through the safety check to the emergency, with the SOS and journey timings (PER-1 to PER-3) written to `build/integration_response_data.json`; about 5 minutes on an Android phone or emulator. Results are kept in [`docs/test-results/`](docs/test-results/) |
 | `flutter analyze` | Static analysis; must report no issues |
-| `dart format lib test` | Formats the code (CI fails on unformatted code) |
+| `dart format lib test integration_test test_driver` | Formats the code (CI fails on unformatted code) |
 | `dart run build_runner build` | Regenerates the database code after a table changes |
 
 ---
